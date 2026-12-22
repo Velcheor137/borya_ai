@@ -36,12 +36,6 @@ jobs:
           - target: 1.20.1-neoforge
             dir: versions/forge-1.20.1/forge
             loader: neoforge
-          - target: 1.16.5-fabric
-            dir: versions/1.16.5/fabric
-          # Собирается не Gradle, а конвейером на двух JDK.
-          - target: 1.16.5-forge
-            dir: versions/1.16.5/forge
-            legacy: true
 
     steps:
       - uses: actions/checkout@v4
@@ -50,9 +44,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: |
-            8
-            21
+          java-version: "21"
 
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -65,19 +57,12 @@ jobs:
           echo "VER=${base}-dev+$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
       - name: Сборка Gradle
-        if: ${{ !matrix.legacy }}
         working-directory: ${{ matrix.dir }}
         env:
           LOADER: ${{ matrix.loader || 'forge' }}
         run: |
           chmod +x gradlew
           ./gradlew build --console=plain --no-daemon -Pmod_version="$VER" -Ploader="$LOADER"
-
-      - name: Сборка Forge 1.16.5
-        if: ${{ matrix.legacy }}
-        run: |
-          python3 -u versions/1.16.5/tools/forge_pipeline.py \
-            --jdk8 "$JAVA_HOME_8_X64" --jdk21 "$JAVA_HOME_21_X64" --version "$VER"
 
       - name: Взять готовый jar
         env:

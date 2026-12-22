@@ -38,15 +38,7 @@ publish_targets() {
 1.21.1-forge 1.21.1 forge 21
 1.21.1-neoforge 1.21.1 neoforge 21
 1.20.1-forge 1.20.1 forge 17
-1.16.5-fabric 1.16.5 fabric 16
-EOF
-  # Повторная публикация релизов до 1.0.5 использует прежние пять файлов.
-  case "${TAG:-}" in
-    v1.0.[0-4]|v1.0.[0-4]-*) return 0 ;;
-  esac
-  cat <<'EOF'
 1.20.1-neoforge 1.20.1 neoforge 17
-1.16.5-forge 1.16.5 forge 8
 EOF
 }
 
