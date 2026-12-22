@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.debug.ActionLog;
 import net.donila.friend.debug.FromWhere;
 import net.donila.friend.entity.BoryaEntity;
@@ -52,6 +53,11 @@ public final class Bubble {
     private Map<String, String> translations = Map.of();
     private String howNow = "спокойно";
     private int numberNow;
+
+    /** Owner of the lines of the chat with the player: they go neither into the world nor into the log. */
+    private static final Object TALK = new Object();
+    private int accepted;
+    private String lastAccepted = "";
 
     private static final int HISTORY_LIMIT = 32;
     private final ListTag history = new ListTag();
@@ -147,7 +153,12 @@ public final class Bubble {
             if (!(this.who instanceof BoryaEntity borya && borya.angrySilent(whose))) {
                 if (this.who instanceof BoryaEntity quiet && quiet.silentWithoutYouDat()) {
                     this.inLogBook("не сказана: дома, тебя рядом нет", phrase, whose, place3);
-                } else if (this.say()) {
+                    return;
+                }
+
+                this.accepted++;
+                this.lastAccepted = phrase.text();
+                if (this.say()) {
                     this.wait.add(new Bubble.Awaits(phrase, whose, faceSkin, fromWhere, place3));
                     this.inLogBook("ждёт очереди", phrase, whose, place3);
                 } else {
@@ -164,7 +175,7 @@ public final class Bubble {
                     "Боря: фраза {} — «{}» ({}{}, {})",
                     new Object[]{
                         what,
-                        phrase.text(),
+                        whose == TALK ? "разговор" : phrase.text(),
                         place3 == null ? "" : place3 + ", ",
                         phrase.youDat() ? "тебе" : "в пространство",
                         whose == null ? "ничья" : whose.getClass().getSimpleName()
@@ -225,7 +236,12 @@ public final class Bubble {
                 this.phraseNow = phrase;
                 this.faceSkinNow = 0;
                 this.inLogBook("говорит", phrase, whose, place3);
-                this.remember(phrase);
+                if (whose != TALK) {
+                    this.remember(phrase);
+                    if (this.who instanceof BoryaEntity speaking) {
+                        BoryaChat.echo(speaking, phrase.text());
+                    }
+                }
                 if ("stare".equals(place3) && this.who instanceof BoryaEntity) {
                     ((BoryaEntity) this.who).watched().awaitAnswer(phrase.text());
                 }
@@ -278,6 +294,25 @@ public final class Bubble {
         }
 
         this.say2(new Lines.Phrase(piece2, 0, how), whose);
+    }
+
+    /** A line of the chat with the player. */
+    public void talk(String phrase) {
+        this.say2(phrase, "спокойно", TALK);
+    }
+
+    /** True while a line of that chat is in the bubble: its text must not get into the logs. */
+    public boolean talking() {
+        return this.whose == TALK;
+    }
+
+    /** Grows with every line that was not dropped, so a caller can tell whether he said anything. */
+    public int accepted() {
+        return this.accepted;
+    }
+
+    public String lastAccepted() {
+        return this.lastAccepted;
     }
 
     public void say2(String phrase, String mood) {

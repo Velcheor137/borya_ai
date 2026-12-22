@@ -95,6 +95,7 @@ public final class Faint implements Task {
             McFriend.LOGGER.info("Боря: перезашли — лежу в обмороке дальше");
         } else {
             long now2 = who.level().getGameTime();
+            who.memories().story("Боря однажды упал в обморок от усталости", now2);
             who.diary().write(now2, "обморок", "упал в обморок", "", 1, this.name(), who.isInWater() ? "кончились силы в воде" : "кончились силы");
             if (who.level() instanceof ServerLevel world3) {
                 world3.getServer().getPlayerList().broadcastSystemMessage(Component.translatable(who.isInWater() ? "mcfriend.faint.water" : "mcfriend.faint"), false);

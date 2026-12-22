@@ -62,6 +62,10 @@ public final class Request {
     public boolean shiftN;
     public int changesWas = -1;
     public Vec3 goFromWhere;
+    /** Ordered in the chat: hand over exactly this many logs, zero when the number does not matter. */
+    public int exact;
+    /** Ordered in the chat: only this wood such as {@code oak}, empty when any will do. */
+    public String species = "";
     public static final String AXE = "топор";
     public static final String YOUR = "твоё";
     public static final String CHEST = "сундук";
@@ -132,6 +136,8 @@ public final class Request {
         t.putInt("selfNeed", this.oneselfMust);
         t.putInt("ownLogs", this.own);
         t.putInt("ownSticks", this.ownStick);
+        t.putInt("exact", this.exact);
+        t.putString("species", this.species);
         return t;
     }
 
@@ -205,6 +211,8 @@ public final class Request {
         r2.oneselfMust = t.getIntOr("selfNeed", 0);
         r2.own = t.getIntOr("ownLogs", 0);
         r2.ownStick = t.getIntOr("ownSticks", 0);
+        r2.exact = t.getIntOr("exact", 0);
+        r2.species = t.getStringOr("species", "");
         return r2;
     }
 

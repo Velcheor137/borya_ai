@@ -25,6 +25,11 @@ public class Settings {
     public String apiKey = "";
     /** Keys kept per provider so a switch does not send one service's secret to another. */
     public Map<String, String> providerKeys = new LinkedHashMap<String, String>();
+    public boolean chat = false;
+    public boolean eyes = false;
+    /** Models that refused a function or a picture when they were checked. */
+    public String wordsOnlyModel = "";
+    public String blindModel = "";
     public boolean reactToHits = true;
     public double hearingRange = 16.0;
     public boolean explain = true;

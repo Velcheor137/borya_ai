@@ -3,6 +3,7 @@ package net.donila.friend.client;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import net.donila.friend.chat.ChatCheck;
 import net.donila.friend.client.glow.GlowConfigScreen;
 import net.donila.friend.platform.ClientOnly;
 import net.donila.friend.settings.AiProvider;
@@ -55,6 +56,7 @@ public final class ModSettingsScreen extends Screen {
     private int statusY;
     private int noteY = -1;
     private String statusKey = "mcfriend.settings.ai.ok";
+    private String checkKey = "mcfriend.settings.ai.ok";
 
     public ModSettingsScreen(Screen parent) {
         this(parent, false, View.HUB);
@@ -128,6 +130,7 @@ public final class ModSettingsScreen extends Screen {
             case WELCOME -> initWelcome();
             case APPEARANCE -> initAppearance();
             case AI -> initAi();
+            case CHAT -> initChat();
             case BEHAVIOR -> initBehavior();
             case INTEGRATIONS -> initIntegrations();
             case FINISH -> initFinish();
@@ -135,7 +138,7 @@ public final class ModSettingsScreen extends Screen {
     }
 
     private void initHub() {
-        int body = remote ? row + 26 + 16 + 2 * row : 4 * row + 16 + 2 * row;
+        int body = remote ? row + 26 + 16 + 2 * row : 5 * row + 16 + 2 * row;
         place(body, false);
         int x = innerX();
         int w = innerW();
@@ -146,6 +149,7 @@ public final class ModSettingsScreen extends Screen {
             y += 26;
         } else {
             y = link(x, y, w, "mcfriend.settings.group.ai", View.AI);
+            y = link(x, y, w, "mcfriend.settings.group.chat", View.CHAT);
             y = link(x, y, w, "mcfriend.settings.group.behavior", View.BEHAVIOR);
             y = link(x, y, w, "mcfriend.settings.group.integrations", View.INTEGRATIONS);
         }
@@ -314,6 +318,39 @@ public final class ModSettingsScreen extends Screen {
         nav(true, onboarding, false);
     }
 
+    private void initChat() {
+        place(4 * row + 68, true);
+        int x = innerX();
+        int w = innerW();
+        int y = contentY;
+        y = toggle(x, y, w, "mcfriend.settings.chat.enabled", "mcfriend.settings.chat.enabled.hint",
+            AiSettings::chat, AiSettings::toggleChat);
+        y = toggle(x, y, w, "mcfriend.settings.chat.eyes", "mcfriend.settings.chat.eyes.hint",
+            AiSettings::eyes, AiSettings::toggleEyes);
+        refreshStatus();
+        checkKey = statusKey;
+        addPress(Component.translatable("mcfriend.settings.chat.check"), button -> {
+            refreshStatus();
+            checkKey = statusKey;
+            if ("mcfriend.settings.ai.ok".equals(statusKey)) {
+                checkKey = "mcfriend.chat.check.wait";
+                button.active = false;
+                ChatCheck.run(key -> Minecraft.getInstance().execute(() -> {
+                    checkKey = key;
+                    button.active = true;
+                }));
+            }
+        }, x, y, w);
+        y += row;
+        addPress(Component.translatable("mcfriend.settings.chat.forget"), button -> {
+            AiSettings.forgetKey();
+            refreshStatus();
+            checkKey = statusKey;
+        }, x, y, w);
+        noteY = y + row;
+        nav(true, false, false);
+    }
+
     private void place(int body, boolean footer) {
         int top = HEADER + 6;
         int bottom = footer ? 32 : 10;
@@ -431,7 +468,7 @@ public final class ModSettingsScreen extends Screen {
             case BEHAVIOR -> View.AI;
             case INTEGRATIONS -> View.BEHAVIOR;
             case FINISH -> remote ? View.APPEARANCE : View.INTEGRATIONS;
-            case WELCOME, HUB -> view;
+            case WELCOME, HUB, CHAT -> view;
         };
         rebuildWidgets();
     }
@@ -443,7 +480,7 @@ public final class ModSettingsScreen extends Screen {
             case AI -> View.BEHAVIOR;
             case BEHAVIOR -> View.INTEGRATIONS;
             case INTEGRATIONS -> View.FINISH;
-            case FINISH, HUB -> view;
+            case FINISH, HUB, CHAT -> view;
         };
         rebuildWidgets();
     }
@@ -483,6 +520,8 @@ public final class ModSettingsScreen extends Screen {
                     drawWrapped(graphics, statusText(statusKey), statusY, statusColor(statusKey));
                 }
             }
+            case CHAT -> drawWrapped(graphics, Component.translatable("mcfriend.settings.chat.note"),
+                drawWrapped(graphics, Component.translatable(checkKey), noteY, 0xFFE6D7B8) + 3, 0xFFC8B48A);
             case INTEGRATIONS -> {
                 if (noteY >= 0) {
                     Component note = IntegrationOptions.available().isEmpty()
@@ -547,6 +586,7 @@ public final class ModSettingsScreen extends Screen {
             case FINISH -> Component.translatable("mcfriend.settings.onboarding.ready");
             case APPEARANCE -> Component.translatable("mcfriend.settings.group.appearance");
             case AI -> Component.translatable("mcfriend.settings.group.ai");
+            case CHAT -> Component.translatable("mcfriend.settings.group.chat");
             case BEHAVIOR -> Component.translatable("mcfriend.settings.group.behavior");
             case INTEGRATIONS -> Component.translatable("mcfriend.settings.group.integrations");
         };
@@ -560,7 +600,7 @@ public final class ModSettingsScreen extends Screen {
             case BEHAVIOR -> 4;
             case INTEGRATIONS -> 5;
             case FINISH -> remote ? REMOTE_STEPS : STEPS;
-            case HUB -> 1;
+            case HUB, CHAT -> 1;
         };
     }
 
@@ -610,6 +650,7 @@ public final class ModSettingsScreen extends Screen {
             case OLLAMA -> Component.translatable("mcfriend.settings.ai.provider.ollama");
             case OPENAI -> Component.translatable("mcfriend.settings.ai.provider.openai");
             case OPENROUTER -> Component.translatable("mcfriend.settings.ai.provider.openrouter");
+            case DEEPSEEK -> Component.translatable("mcfriend.settings.ai.provider.deepseek");
             case LMSTUDIO -> Component.translatable("mcfriend.settings.ai.provider.lmstudio");
             case COMPATIBLE -> Component.translatable("mcfriend.settings.ai.provider.compatible");
         };
@@ -663,6 +704,7 @@ public final class ModSettingsScreen extends Screen {
         WELCOME,
         APPEARANCE,
         AI,
+        CHAT,
         BEHAVIOR,
         INTEGRATIONS,
         FINISH

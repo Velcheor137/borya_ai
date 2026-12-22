@@ -2,6 +2,7 @@ package net.donila.friend.settings;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.donila.friend.chat.ChatApi;
 import net.donila.friend.mind.Settings;
 
 /** Reads and writes the AI block of mcfriend.json without logging the API key. */
@@ -40,6 +41,9 @@ public final class AiSettings {
             settings.url = next.suggestedUrl();
         }
         settings.apiKey = next.usesKey() ? storedKey(settings, next) : "";
+        if (next.suggestedModel() != null) {
+            settings.model = next.suggestedModel();
+        }
         settings.save();
     }
 
@@ -51,6 +55,52 @@ public final class AiSettings {
         Settings settings = Settings.get();
         settings.enabled = !settings.enabled;
         settings.save();
+    }
+
+    public static boolean chat() {
+        return Settings.get().chat;
+    }
+
+    public static void toggleChat() {
+        Settings settings = Settings.get();
+        settings.chat = !settings.chat;
+        settings.save();
+    }
+
+    public static boolean eyes() {
+        return Settings.get().eyes;
+    }
+
+    public static void toggleEyes() {
+        Settings settings = Settings.get();
+        settings.eyes = !settings.eyes;
+        settings.save();
+    }
+
+    /** The player allowed it and the model has not refused a picture. */
+    public static boolean canSee() {
+        return eyes() && !wordsOnly() && !model().equals(Settings.get().blindModel);
+    }
+
+    public static boolean wordsOnly() {
+        return model().equals(Settings.get().wordsOnlyModel);
+    }
+
+    /** What the check of the current model has shown. */
+    public static void checked(boolean functions, boolean pictures) {
+        Settings settings = Settings.get();
+        settings.wordsOnlyModel = functions ? "" : model();
+        settings.blindModel = pictures ? "" : model();
+        settings.save();
+    }
+
+    public static ChatApi.Access access() {
+        Settings settings = Settings.get();
+        return new ChatApi.Access(url(), model(), apiKey(), settings.temperature, settings.maxTokens, displayed() == AiProvider.DEEPSEEK);
+    }
+
+    public static void forgetKey() {
+        setApiKey("");
     }
 
     public static String url() {

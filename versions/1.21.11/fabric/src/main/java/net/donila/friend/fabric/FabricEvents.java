@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -68,6 +69,11 @@ public final class FabricEvents implements Events {
     @Override
     public void playerDisconnect(BiConsumer<ServerPlayer, MinecraftServer> callback) {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> callback.accept(handler.getPlayer(), server));
+    }
+
+    @Override
+    public void playerChat(BiConsumer<ServerPlayer, String> callback) {
+        ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> callback.accept(sender, message.signedContent()));
     }
 
     @Override

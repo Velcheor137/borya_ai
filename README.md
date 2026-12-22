@@ -54,6 +54,18 @@ These changes came from the Kenshelent fork:
 - **`H` preview fix:** no shaking of the model and head (including with `EntityCulling`),
   the blue channel of the sky color is fixed.
 
+### Chat with Borya (Fabric 1.21.11 only)
+
+In single player you can talk to Borya in the ordinary chat, in Russian: ask him to follow you, to chop twenty logs, to
+remember that you like oak. You need your own key from a model provider such as DeepSeek. The chat is off by default.
+
+1. Mod settings → **“AI”**: DeepSeek provider, the key, “Requests” on.
+2. Mod settings → **“Chat with Borya”**: turn the chat on and press “Check connection”.
+
+Your messages to Borya and a description of what he sees around him go to the provider. A separate switch, “Borya may
+look”, lets him sometimes send a picture from his eyes. The key is stored as plain text in `config/mcfriend.json`. His
+character can be replaced with your own `config/mcfriend/prompts/borya-system.ru.txt`.
+
 ## Languages
 
 The interface and Borya's lines follow the player's language: Russian (`ru_*`) gets Russian, English

@@ -5,6 +5,7 @@ public enum AiProvider {
     OLLAMA,
     OPENAI,
     OPENROUTER,
+    DEEPSEEK,
     LMSTUDIO,
     COMPATIBLE;
 
@@ -13,6 +14,7 @@ public enum AiProvider {
             case OLLAMA -> "ollama";
             case OPENAI -> "openai";
             case OPENROUTER -> "openrouter";
+            case DEEPSEEK -> "deepseek";
             case LMSTUDIO -> "lmstudio";
             case COMPATIBLE -> "compatible";
         };
@@ -23,6 +25,7 @@ public enum AiProvider {
         return switch (this) {
             case OPENAI -> "https://api.openai.com/v1/chat/completions";
             case OPENROUTER -> "https://openrouter.ai/api/v1/chat/completions";
+            case DEEPSEEK -> "https://api.deepseek.com/chat/completions";
             case OLLAMA, LMSTUDIO, COMPATIBLE -> null;
         };
     }
@@ -33,8 +36,14 @@ public enum AiProvider {
             case LMSTUDIO -> "http://127.0.0.1:1234/v1/chat/completions";
             case OPENAI -> "https://api.openai.com/v1/chat/completions";
             case OPENROUTER -> "https://openrouter.ai/api/v1/chat/completions";
+            case DEEPSEEK -> "https://api.deepseek.com/chat/completions";
             case COMPATIBLE -> "http://127.0.0.1:11434/v1/chat/completions";
         };
+    }
+
+    /** Null when the player has to name the model. */
+    public String suggestedModel() {
+        return this == DEEPSEEK ? "deepseek-flash" : null;
     }
 
     public boolean editsUrl() {
@@ -43,14 +52,14 @@ public enum AiProvider {
 
     public boolean usesKey() {
         return switch (this) {
-            case OPENAI, OPENROUTER, COMPATIBLE -> true;
+            case OPENAI, OPENROUTER, DEEPSEEK, COMPATIBLE -> true;
             case OLLAMA, LMSTUDIO -> false;
         };
     }
 
     public boolean requiresKey() {
         return switch (this) {
-            case OPENAI, OPENROUTER -> true;
+            case OPENAI, OPENROUTER, DEEPSEEK -> true;
             case OLLAMA, LMSTUDIO, COMPATIBLE -> false;
         };
     }

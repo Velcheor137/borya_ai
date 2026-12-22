@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import net.donila.friend.diary.Diary;
+import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.task.OtherWorld;
 import net.minecraft.core.BlockPos;
@@ -470,6 +471,10 @@ public final class HomeMemory {
     private void written2(BoryaEntity who, HomeMemory.Home was, HomeMemory.Home became, long now2) {
         if (became != null) {
             String where = String.format(Locale.ROOT, "%.0f %.0f", became.x(), became.z());
+            if (was == null || Math.hypot(was.x() - became.x(), was.z() - became.z()) > 16.0) {
+                String place = Where.word((ServerLevel)who.level(), BlockPos.containing(became.x(), became.lower() + 1, became.z()));
+                who.memories().story((was == null ? "У нас появился дом: " : "Мы переехали, новый дом: ") + place, now2);
+            }
             if (was == null) {
                 who.diary()
                     .write(

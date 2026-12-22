@@ -59,6 +59,9 @@ public interface Events {
     /** A player disconnected. */
     void playerDisconnect(BiConsumer<ServerPlayer, MinecraftServer> callback);
 
+    /** A player said something in the ordinary chat; commands do not come here. */
+    void playerChat(BiConsumer<ServerPlayer, String> callback);
+
     /** An entity was added to a world. */
     void entityLoad(BiConsumer<Entity, ServerLevel> callback);
 

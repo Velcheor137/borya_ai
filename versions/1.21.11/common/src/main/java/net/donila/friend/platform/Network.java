@@ -22,6 +22,9 @@ public interface Network {
     /** Declare a payload the client may send to the server. */
     <T extends CustomPacketPayload> void c2s(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec);
 
+    /** The same for a payload over the usual 32 KB limit; {@code largest} is in bytes. */
+    <T extends CustomPacketPayload> void c2sLarge(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec, int largest);
+
     /** Handle a payload that arrived on the server. */
     <T extends CustomPacketPayload> void onServer(CustomPacketPayload.Type<T> type, Handler<T> handler);
 

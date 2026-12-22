@@ -29,6 +29,8 @@ import net.donila.friend.debug.ActionLog;
 import net.donila.friend.debug.Panel;
 import net.donila.friend.debug.WeatherPanel;
 import net.donila.friend.debug.FromWhere;
+import net.donila.friend.chat.Memories;
+import net.donila.friend.chat.MemoryTag;
 import net.donila.friend.diary.Diary;
 import net.donila.friend.diary.When;
 import net.donila.friend.diary.Where;
@@ -382,6 +384,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private final Shelter sheltered2 = new Shelter();
     private final RainTalk aboutRain = new RainTalk();
     private final Diary diary = new Diary();
+    private final Memories memories = new Memories();
     private static final int GATHER_EVERY = 10;
     private int sinceGathered;
     private final Map<String, BoryaEntity.Wants> wants;
@@ -2519,6 +2522,10 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         }
     }
 
+    public Memories memories() {
+        return this.memories;
+    }
+
     public Diary diary() {
         return this.diary;
     }
@@ -3869,6 +3876,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.burrowEntrance = burrow.isEmpty() ? List.of() : List.copyOf(entrance);
         this.notes.load(nbt);
         this.diary.load(nbt);
+        MemoryTag.load(this.memories, nbt);
         this.home.load(nbt);
         this.bed.load(nbt);
         this.eventHome.load(nbt, this.level().getGameTime());
@@ -3968,6 +3976,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         nbt.putLongArray("НораВход", this.burrowEntrance.stream().mapToLong(BlockPos::asLong).toArray());
         this.notes.save(nbt);
         this.diary.save(nbt);
+        MemoryTag.save(this.memories, nbt);
         this.home.save(nbt);
         this.bed.save(nbt);
         this.eventHome.save(nbt);

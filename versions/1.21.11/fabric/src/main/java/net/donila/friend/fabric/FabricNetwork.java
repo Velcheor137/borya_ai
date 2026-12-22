@@ -25,6 +25,11 @@ public final class FabricNetwork implements Network {
     }
 
     @Override
+    public <T extends CustomPacketPayload> void c2sLarge(CustomPacketPayload.Type<T> type, StreamCodec<? super RegistryFriendlyByteBuf, T> codec, int largest) {
+        PayloadTypeRegistry.playC2S().registerLarge(type, codec, largest);
+    }
+
+    @Override
     public <T extends CustomPacketPayload> void onServer(CustomPacketPayload.Type<T> type, Handler<T> handler) {
         ServerPlayNetworking.registerGlobalReceiver(type, (payload, context) ->
                 handler.handle(payload, new ServerContext(context.server(), context.player())));

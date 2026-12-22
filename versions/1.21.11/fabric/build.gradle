@@ -18,6 +18,7 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 }
 
 // Общий код версии лежит в ../common, ресурсы — в корневом common.
@@ -29,6 +30,11 @@ sourceSets {
         }
         resources {
             srcDirs = ['src/main/resources', '../common/src/main/resources']
+        }
+    }
+    test {
+        java {
+            srcDirs = ['../common/src/test/java']
         }
     }
 }
@@ -61,6 +67,10 @@ jar {
     from('src/main/resources/LICENSE_mcfriend') {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
+}
+
+test {
+    useJUnitPlatform()
 }
 
 tasks.register('checkCommonPurity') {

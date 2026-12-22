@@ -113,7 +113,7 @@ public final class ActionLog {
 
             Lines.Phrase phrase = who.bubble().phraseNow();
             if (phrase != null && phrase != was.phrase) {
-                writer2(who, was, now2, "ГОВОРИТ", "«" + phrase.text() + "»" + fromWhere(who.bubble().fromWhere()));
+                writer2(who, was, now2, "ГОВОРИТ", "«" + (who.bubble().talking() ? "разговор" : phrase.text()) + "»" + fromWhere(who.bubble().fromWhere()));
             }
 
             was.phrase = phrase;

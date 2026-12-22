@@ -6,6 +6,7 @@ import net.donila.friend.module.AdAstraConditions;
 import net.donila.friend.module.CreateTerrain;
 import net.donila.friend.task.CombatIntegrations;
 import java.util.Comparator;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.debug.BoryaCommand;
 import net.donila.friend.debug.BoxReport;
 import net.donila.friend.debug.ChiselMode;
@@ -233,6 +234,7 @@ public class McFriend {
         Pickaxe.underKey();
         Platform.get().network().s2c(MineWindow.TYPE, MineWindow.CODEC);
         SkillSync.register();
+        BoryaChat.register();
         Transcript.init();
         LOGGER.info("Протокол разговоров: {}", Transcript.file());
         Panel.start(Settings.get().panelOpen);

@@ -1,5 +1,6 @@
 package net.donila.friend.client;
 
+import net.donila.friend.chat.PhotoAsk;
 import net.donila.friend.McFriend;
 import net.donila.friend.module.FriendModules;
 import net.donila.friend.module.recovery.RecoveryHud;
@@ -78,6 +79,7 @@ public class McFriendClient {
         BoryaWindowClient.register();
         net.donila.friend.skills.HomeSkillNetwork.registerClient();
         Platform.get().network().onClient(MineWindow.TYPE, (payload, context) -> context.client().execute(() -> SkillsScreen.mineAtOnceNow = true));
+        Platform.get().network().onClient(PhotoAsk.TYPE, (payload, context) -> context.client().execute(() -> PhotoCamera.take(payload)));
         Platform.get().network().onClient(WheelShow.TYPE, (payload, context) -> context.client().execute(() -> {
             if (context.client().screen == null) {
                 context.client().setScreen(new WheelScreen(payload));

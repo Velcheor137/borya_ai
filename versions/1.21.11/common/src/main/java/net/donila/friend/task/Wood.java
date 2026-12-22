@@ -36,6 +36,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -737,7 +738,7 @@ public final class Wood implements Task {
     private void decisionHowMany(BoryaEntity who, Request r2) {
         if (!r2.oneself) {
             int tier = r2.hand ? 0 : Axes.tierBy(who);
-            r2.howMany = r2.help ? 100000 : Axes.howMany(tier, r2.choice);
+            r2.howMany = r2.help ? 100000 : r2.exact > 0 ? r2.exact : Axes.howMany(tier, r2.choice);
         }
 
         r2.question = "";
@@ -1023,7 +1024,7 @@ public final class Wood implements Task {
             if (!need2.isEmpty()) {
                 int oneself = WoodenThings.logOneself(who, world3, need2, r2.chopped);
                 if (oneself > 0) {
-                    r2.youDat = r2.chopped;
+                    r2.youDat = r2.exact > 0 ? Math.min(r2.exact, r2.chopped) : r2.chopped;
                     r2.oneselfMust = oneself;
                     r2.howMany = r2.chopped + oneself;
                     r2.changesWas = who.stockTree().changes();
@@ -1056,6 +1057,8 @@ public final class Wood implements Task {
         r2.choice = choice;
         r2.chopped = 0;
         r2.youDat = -1;
+        r2.exact = 0;
+        r2.species = "";
         r2.oneselfMust = 0;
         r2.throwName = "";
         r2.far = false;
@@ -1093,7 +1096,12 @@ public final class Wood implements Task {
     }
 
     static int ownLog(Request r2) {
-        return r2 != null && WoodenThings.mines2() ? Math.max(0, r2.own) + (r2.youDat >= 0 ? Math.max(0, r2.chopped - r2.youDat) : 0) : 0;
+        if (r2 == null) {
+            return 0;
+        }
+
+        int over = r2.exact > 0 && r2.youDat < 0 ? Math.max(0, r2.chopped - r2.exact) : 0;
+        return over + (WoodenThings.mines2() ? Math.max(0, r2.own) + (r2.youDat >= 0 ? Math.max(0, r2.chopped - r2.youDat) : 0) : 0);
     }
 
     static int ownStick(Request r2) {
@@ -1305,7 +1313,8 @@ public final class Wood implements Task {
         List<Trees.Tree> fit = new ArrayList<>();
 
         for (Trees.Tree d3 : found) {
-            if (!r2.cannot.contains(d3.lower().asLong()) && d3.log2().stream().noneMatch(b -> r2.cannot.contains(b.asLong()))) {
+            if (!r2.cannot.contains(d3.lower().asLong()) && d3.log2().stream().noneMatch(b -> r2.cannot.contains(b.asLong()))
+                && (r2.species.isEmpty() || r2.species.equals(wood(d3))) && !banned(who, d3)) {
                 fit.add(d3);
             }
         }
@@ -1324,6 +1333,16 @@ public final class Wood implements Task {
             return null;
         }
 
+        if (!r2.species.isEmpty()) {
+            return nearest(who, choice);
+        }
+
+        String favourite = who.memories().favouriteWood(r2.whose);
+        List<Trees.Tree> liked = choice.stream().filter(d3 -> favourite.equals(wood(d3))).toList();
+        if (!liked.isEmpty()) {
+            return nearest(who, liked);
+        }
+
         Set<Block> your2 = Chops.species(world3, r2.whose);
         List<Trees.Tree> yourSpecies = choice.stream().filter(d3 -> your2.contains(d3.species())).toList();
         if (!yourSpecies.isEmpty()) {
@@ -1333,7 +1352,20 @@ public final class Wood implements Task {
             Remark.say2(who, Lines.FIREWOOD_OTHER_SPECIES, this);
         }
 
+        return nearest(who, choice);
+    }
+
+    private static Trees.Tree nearest(BoryaEntity who, List<Trees.Tree> choice) {
         return choice.stream().min(Comparator.comparingDouble(d3 -> d3.lower().distSqr(who.blockPosition()))).orElse(null);
+    }
+
+    /** {@code minecraft:oak_log} is «oak», the way the chat names wood. */
+    private static String wood(Trees.Tree d3) {
+        return BuiltInRegistries.BLOCK.getKey(d3.species()).getPath().replaceFirst("_(log|wood|stem|hyphae)$", "").replaceFirst("^stripped_", "");
+    }
+
+    private static boolean banned(BoryaEntity who, Trees.Tree d3) {
+        return who.memories().banned(wood(d3), who.level().dimension().identifier().toString(), d3.lower().getX(), d3.lower().getZ());
     }
 
     private static int radiusSearching(BoryaEntity who, Request r2) {
@@ -1620,6 +1652,13 @@ public final class Wood implements Task {
                 r2.step2 = onPrepHeight(r2) ? Request.Step.DESCENT : Request.Step.SEARCH;
                 return;
             }
+        }
+
+        // The player could forbid the tree while he was walking to it.
+        if (this.beat2 == null && this.jumpWith == null && r2.pillar2.isEmpty() && banned(who, this.tree)) {
+            McFriend.LOGGER.info("Боря: дрова — это дерево рубить запретили, ищу другое");
+            this.cannotThis(r2);
+            return;
         }
 
         this.searchBeforehand(who, world3, r2);

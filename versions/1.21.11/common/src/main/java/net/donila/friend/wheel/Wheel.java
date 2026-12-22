@@ -827,8 +827,12 @@ public final class Wheel {
             return false;
         }
 
-        BlockPos bed = choice.bed() == Long.MIN_VALUE ? null : bed(player, choice.bed());
-        WheelShow.Answer answer = answer(player, borya, bed).stream().filter(o -> o.id().equals(choice.id())).findFirst().orElse(null);
+        return choice(player, borya, id, choice.bed() == Long.MIN_VALUE ? null : bed(player, choice.bed()));
+    }
+
+    /** Presses the button for the given Borya; the wheel and the chat share it. */
+    public static boolean choice(ServerPlayer player, BoryaEntity borya, String id, BlockPos bed) {
+        WheelShow.Answer answer = answer(player, borya, bed).stream().filter(o -> o.id().equals(id)).findFirst().orElse(null);
         if (answer != null && answer.may()) {
             if (RecoveryModule.isChoice(answer.id())) return RecoveryModule.choice(player, borya, answer.id());
             switch (answer.id()) {
@@ -1084,7 +1088,7 @@ public final class Wheel {
             McFriend.LOGGER.info("Боря: колесо — «{}»", answer.text());
             return true;
         } else {
-            McFriend.LOGGER.info("Боря: колесо — «{}» уже нельзя", choice.id());
+            McFriend.LOGGER.info("Боря: колесо — «{}» уже нельзя", id);
             return false;
         }
     }
