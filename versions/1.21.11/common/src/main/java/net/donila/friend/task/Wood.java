@@ -13,7 +13,10 @@ import net.donila.friend.McFriend;
 import net.donila.friend.module.dynamictrees.DynamicTreesModule;
 import net.donila.friend.box.Box;
 import net.donila.friend.drop.Toss;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.errand.Errands;
+import net.donila.friend.errand.Marks;
 import net.donila.friend.entity.WalkerEntity;
 import net.donila.friend.food.Food;
 import net.donila.friend.home.BoryaBed;
@@ -748,7 +751,7 @@ public final class Wood implements Task {
     private void decisionHowMany(BoryaEntity who, Request r2) {
         if (!r2.oneself) {
             int tier = r2.hand ? 0 : Axes.tierBy(who);
-            r2.howMany = r2.help ? 100000 : r2.exact > 0 ? r2.exact : Axes.howMany(tier, r2.choice);
+            r2.howMany = r2.help ? 100000 : r2.exact > 0 ? r2.exact : r2.area != null ? 100000 : Axes.howMany(tier, r2.choice);
         }
 
         r2.question = "";
@@ -1045,6 +1048,11 @@ public final class Wood implements Task {
     }
 
     private void choppedWoodFar(BoryaEntity who, ServerLevel world3, Request r2) {
+        if (r2.single && r2.chopped > 0) {
+            r2.exact = 0;
+            r2.howMany = r2.chopped;
+        }
+
         if (r2.chopped >= r2.howMany && !throwName(r2)) {
             this.oneselfAfterYour(who, world3, r2);
         }
@@ -1054,6 +1062,7 @@ public final class Wood implements Task {
                 r2.step2 = Request.Step.SEARCH;
             }
         } else {
+            saplings(who, world3, r2);
             r2.step2 = this.whereToCarry(who, world3, r2);
         }
     }
@@ -1228,12 +1237,13 @@ public final class Wood implements Task {
             }
 
             if (this.searching == null) {
-                BlockPos where = r2.far ? who.blockPosition() : r2.fromWhere;
+                BlockPos where = r2.area != null ? r2.area : r2.far ? who.blockPosition() : r2.fromWhere;
                 this.searching = new Trees.Search(where, radiusSearching(who, r2));
             }
 
             if (this.searching.step2(world3)) {
                 Trees.Tree d3 = this.choice(who, world3, r2, this.searching.found());
+                this.sayArea(who, world3, r2, this.searching.found());
                 McFriend.LOGGER
                     .info(
                         "Боря: дрова — найдено деревьев {}, негодных {} — выбрал {}",
@@ -1323,14 +1333,17 @@ public final class Wood implements Task {
         List<Trees.Tree> fit = new ArrayList<>();
 
         for (Trees.Tree d3 : found) {
-            if (!r2.cannot.contains(d3.lower().asLong()) && d3.log2().stream().noneMatch(b -> r2.cannot.contains(b.asLong()))
-                && (r2.species.isEmpty() || r2.species.equals(wood(d3))) && !banned(who, d3)) {
+            if (fits(who, r2, d3)) {
                 fit.add(d3);
             }
         }
 
+        if (r2.single) {
+            return shown(r2, fit);
+        }
+
         Grove grove = who.grove();
-        if (!r2.help && Grove.byHome(who)) {
+        if (!r2.help && r2.area == null && Grove.byHome(who)) {
             List<Trees.Tree> fromGrove = fit.stream().filter(grove::own).toList();
             if (!fromGrove.isEmpty()) {
                 fit = new ArrayList<>(fromGrove);
@@ -1374,12 +1387,67 @@ public final class Wood implements Task {
         return BuiltInRegistries.BLOCK.getKey(d3.species()).getPath().replaceFirst("_(log|wood|stem|hyphae)$", "").replaceFirst("^stripped_", "");
     }
 
+    /** «This tree» is the one next to the look of the player, not the one next to him. */
+    private static Trees.Tree shown(Request r2, List<Trees.Tree> there) {
+        return there.stream().min(Comparator.comparingDouble(d3 -> Math.hypot(d3.lower().getX() - r2.area.getX(), d3.lower().getZ() - r2.area.getZ()))).orElse(null);
+    }
+
+    private static boolean fits(BoryaEntity who, Request r2, Trees.Tree d3) {
+        return !r2.cannot.contains(d3.lower().asLong()) && d3.log2().stream().noneMatch(b -> r2.cannot.contains(b.asLong()))
+            && (r2.species.isEmpty() || r2.species.equals(wood(d3))) && r2.inArea(d3.lower()) && !banned(who, d3);
+    }
+
+    /** Before the first tree of the ordered area he says how many he sees there and shows them. */
+    private void sayArea(BoryaEntity who, ServerLevel world3, Request r2, List<Trees.Tree> found) {
+        if (r2.area == null || r2.areaSaid) {
+            return;
+        }
+        List<Trees.Tree> there = found.stream().filter(d3 -> fits(who, r2, d3)).toList();
+        if (there.isEmpty()) {
+            return;
+        }
+        r2.areaSaid = true;
+        if (whomDat(who, world3, r2) instanceof ServerPlayer you) {
+            Marks.show(you, r2.single ? List.of(shown(r2, there).lower()) : there.stream().map(Trees.Tree::lower).toList());
+            BoryaChat.report(you, who, r2.single ? "Вижу, вот это." : "Вижу тут деревьев: " + there.size() + ". Берусь.", "Боря начал рубить на показанном участке, деревьев: " + there.size());
+        }
+    }
+
+    /** No tree is left in the ordered area: he does not go to another place on his own. */
+    private void areaEnded(BoryaEntity who, ServerLevel world3, Request r2) {
+        ServerPlayer you = whomDat(who, world3, r2);
+        McFriend.LOGGER.info("Боря: дрова — на участке деревьев больше нет ({}/{})", r2.chopped, r2.howMany);
+        if (r2.chopped == 0) {
+            if (you != null) {
+                BoryaChat.report(you, who, "Тут рубить нечего. Покажи другое место.", "На показанном участке нет подходящих деревьев");
+            }
+            this.ready(who, r2, true);
+            return;
+        }
+        if (r2.exact > r2.chopped && you != null) {
+            BoryaChat.report(you, who, "Тут всё, " + r2.chopped + " из " + r2.exact + ". Покажешь, где ещё?", "Деревья на участке кончились, срублено " + r2.chopped + " из " + r2.exact);
+        }
+        r2.exact = 0;
+        r2.howMany = r2.chopped;
+        this.choppedWoodFar(who, world3, r2);
+    }
+
+    /** The saplings go into the same sack, so he hands them over together with the logs. */
+    private static void saplings(BoryaEntity who, ServerLevel world3, Request r2) {
+        if (r2.area != null && r2.saplings && whomDat(who, world3, r2) instanceof ServerPlayer you) {
+            r2.saplings = false;
+            Errands.gather(you, who, "саженцы", 0, r2.area, r2.areaRadius + 4, true);
+        }
+    }
+
     private static boolean banned(BoryaEntity who, Trees.Tree d3) {
         return who.memories().banned(wood(d3), who.level().dimension().identifier().toString(), d3.lower().getX(), d3.lower().getZ());
     }
 
     private static int radiusSearching(BoryaEntity who, Request r2) {
-        if (r2.far) {
+        if (r2.area != null) {
+            return r2.areaRadius;
+        } else if (r2.far) {
             return 64;
         } else {
             return r2.oneself && who.home().home() == null ? Math.min(radius, 32) : radius;
@@ -1387,6 +1455,11 @@ public final class Wood implements Task {
     }
 
     private void noTree(BoryaEntity who, ServerLevel world3, Request r2) {
+        if (r2.area != null) {
+            this.areaEnded(who, world3, r2);
+            return;
+        }
+
         boolean oneselfWithoutHome2 = r2.oneself && who.home().home() == null;
         if (!r2.far && !oneselfWithoutHome2) {
             BlockPos forest = forestAlongMap(world3, r2.fromWhere);
@@ -2616,7 +2689,7 @@ public final class Wood implements Task {
                     return;
                 }
 
-                BlockPos where = r2.far ? who.blockPosition() : r2.fromWhere;
+                BlockPos where = r2.area != null ? r2.area : r2.far ? who.blockPosition() : r2.fromWhere;
                 this.searching = new Trees.Search(where, radiusSearching(who, r2));
             }
 

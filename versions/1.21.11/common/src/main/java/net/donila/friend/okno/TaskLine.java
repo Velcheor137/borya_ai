@@ -108,6 +108,15 @@ public final class TaskLine {
         Map.entry("тушится", withoutIcon("Тушится")),
         Map.entry("учится копать", withoutIcon("Учится копать")),
         Map.entry("рвёт ягоды", withoutIcon("Рвёт ягоды")),
+        Map.entry("собирает вещи", thing2("Собирает вещи", Items.BUNDLE)),
+        Map.entry("идёт за тем, что ты бросил", thing2("Идёт за тем, что ты бросил", Items.BUNDLE)),
+        Map.entry("подходит к тебе", thing2("Подходит к тебе", Items.LEATHER_BOOTS)),
+        Map.entry("идёт, куда показали", thing2("Идёт, куда показали", Items.LEATHER_BOOTS)),
+        Map.entry("несёт тебе вещи", thing2("Несёт тебе вещи", Items.BUNDLE)),
+        Map.entry("несёт вещи в сундук", thing2("Несёт вещи в сундук", Items.CHEST)),
+        Map.entry("сажает саженцы", thing2("Сажает саженцы", Items.OAK_SAPLING)),
+        Map.entry("ждёт на месте", thing2("Ждёт на месте", Items.CLOCK)),
+        Map.entry("дурачится", thing2("Дурачится", Items.JUKEBOX)),
         Map.entry("помогает на грядках", thing2("Помогает на грядках", Items.IRON_HOE)),
         Map.entry("помогает разводить зверей", thing2("Помогает разводить зверей", Items.WHEAT))
     );

@@ -1,5 +1,6 @@
 package net.donila.friend.chat;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -7,8 +8,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.stream.Collectors;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.errand.Moment;
+import net.donila.friend.errand.Reminders;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.settings.AiSettings;
@@ -16,8 +20,13 @@ import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.task.Foe;
 import net.donila.friend.wheel.Wheel;
+import net.donila.friend.wheel.WheelShow;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,6 +59,9 @@ public final class BoryaChat {
     private static Looking looking;
     private static Photo photo;
     private static int photoNotBefore;
+    private static Moment moment;
+    /** The question whose buttons are already in the chat. */
+    private static String asked = "";
     /** Said once in a world: without it he only seems deaf. */
     private static boolean toldOff;
 
@@ -66,11 +78,22 @@ public final class BoryaChat {
     private record Photo(int number, UUID player, List<ChatApi.Message> messages, String line, String said, int until) {
     }
 
+    static final String STOP = "стоп";
+    static final String WHERE = "где";
+    static final String COMMAND = "borya";
+
     private BoryaChat() {
     }
 
     public static void register() {
         Platform.get().events().playerChat((player, line) -> heard.add(new Heard(player.getUUID(), line)));
+        Platform.get().events().registerCommands((dispatcher, registry, environment) -> dispatcher.register(
+            Commands.literal(COMMAND).then(Commands.argument("words", StringArgumentType.greedyString()).executes(context -> {
+                ServerPlayer player = context.getSource().getPlayerOrException();
+                pressed(player, StringArgumentType.getString(context, "words"));
+                return 1;
+            }))
+        ));
         Platform.get().events().serverTickEnd(BoryaChat::tick);
         Platform.get().events().serverStarting(server -> {
             reset();
@@ -95,6 +118,8 @@ public final class BoryaChat {
         activeTo = 0;
         photoNotBefore = 0;
         toldOff = false;
+        moment = null;
+        asked = "";
     }
 
     private static void cancel() {
@@ -119,6 +144,10 @@ public final class BoryaChat {
             if (player != null) {
                 hear(player, one.line());
             }
+        }
+
+        if (server.getTickCount() % 10 == 0) {
+            server.getPlayerList().getPlayers().forEach(BoryaChat::remindAndAsk);
         }
 
         if (turn != null) {
@@ -149,6 +178,88 @@ public final class BoryaChat {
 
         if (photo != null && server.getTickCount() >= photo.until()) {
             blind(server.getPlayerList().getPlayer(photo.player()), photo, "кадр не пришёл вовремя");
+        }
+    }
+
+    /** An order from the window: the same deed as from the chat, only without the model. */
+    public static void order(ServerPlayer player, Reply.Call call, Moment where) {
+        BoryaEntity borya = Wheel.nearest2(player);
+        String silent = borya == null ? "Боря далеко и не слышит" : silent(borya);
+        Deed deed = Deed.of(call.action());
+        if (!silent.isEmpty()) {
+            tell(player, silent);
+        } else if (deed != null && deed != Deed.TALK && deed != Deed.LOOK) {
+            Deeds.Outcome outcome = Deeds.perform(player, borya, deed, new Reply("", call, 0, 0, 0), where);
+            if (player.getUUID().equals(talking)) {
+                history.add("", outcome.said(), outcome.event());
+            }
+        }
+    }
+
+    public static ListTag orders(ServerPlayer player, BoryaEntity borya) {
+        return Deeds.orders(player, borya);
+    }
+
+    public static ListTag memories(ServerPlayer player, BoryaEntity borya) {
+        return Deeds.memories(player, borya);
+    }
+
+    /** A button in the chat, or the same words typed as a command. */
+    public static void pressed(ServerPlayer player, String words) {
+        BoryaEntity borya = Wheel.nearest2(player);
+        if (borya == null) {
+            tell(player, "Боря далеко и не слышит");
+        } else if (words.equals(STOP)) {
+            Deeds.stop(player, borya, false);
+        } else if (words.equals(WHERE)) {
+            Deeds.show(player, borya, "");
+        } else if (Deeds.answers(player, borya).stream().anyMatch(answer -> answer.id().equals(words))) {
+            Wheel.choice(player, borya, words, null);
+        } else {
+            heard.add(new Heard(player.getUUID(), borya.getName().getString() + ", " + words));
+        }
+    }
+
+    private static void remindAndAsk(ServerPlayer player) {
+        BoryaEntity borya = Wheel.nearest2(player);
+        if (borya == null || !silent(borya).isEmpty() || !player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
+            return;
+        }
+        Reminders.One due = borya.reminders().due(player.getUUID(), borya.level().getGameTime());
+        if (due != null) {
+            report(player, borya, "Ты просил напомнить: " + due.text(), "Боря напомнил: " + due.text());
+        }
+
+        List<WheelShow.Answer> answers = Wheel.waitAnswer(borya) ? Deeds.answers(player, borya) : List.of();
+        String question = answers.stream().map(WheelShow.Answer::id).collect(Collectors.joining(" "));
+        if (!question.equals(asked)) {
+            asked = question;
+            if (!answers.isEmpty()) {
+                MutableComponent line = Component.empty();
+                answers.forEach(answer -> line.append(button(PlayerLanguage.tr(player, answer.text()), answer.id())).append(" "));
+                player.sendSystemMessage(line);
+            }
+        }
+    }
+
+    static void buttons(ServerPlayer player, String... words) {
+        MutableComponent line = Component.empty();
+        for (String word : words) {
+            line.append(button(PlayerLanguage.tr(player, word.equals(STOP) ? "Стоп" : "Покажи где"), word)).append(" ");
+        }
+        player.sendSystemMessage(line);
+    }
+
+    private static Component button(String text, String word) {
+        return Component.literal("[" + text + "]").withStyle(style -> style.withColor(ChatFormatting.GOLD).withClickEvent(new ClickEvent.RunCommand("/" + COMMAND + " " + word)));
+    }
+
+    /** He says himself how an errand has ended; the talk remembers it for the next question. */
+    public static void report(ServerPlayer player, BoryaEntity borya, String said, String event) {
+        speak(player, borya, said);
+        if (player.getUUID().equals(talking) && !(said.isEmpty() && event.isEmpty())) {
+            history.add("", said, event);
+            begin(player);
         }
     }
 
@@ -201,6 +312,7 @@ public final class BoryaChat {
 
         cancel();
         begin(player);
+        moment = Moment.of(player);
         if (Addressee.look(line)) {
             turnTo(player, borya, () -> lookAround(player, borya, line, true));
         } else {
@@ -306,7 +418,7 @@ public final class BoryaChat {
         } else if (deed == Deed.LOOK) {
             look(player, borya, line, messages, reply);
         } else {
-            Deeds.Outcome outcome = Deeds.perform(player, borya, deed, reply);
+            Deeds.Outcome outcome = Deeds.perform(player, borya, deed, reply, moment);
             if (deed == Deed.FORGET_TALK) {
                 history.clear();
             } else {

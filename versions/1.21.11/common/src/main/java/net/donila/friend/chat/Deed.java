@@ -2,6 +2,11 @@ package net.donila.friend.chat;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import net.donila.friend.errand.Gesture;
+import net.donila.friend.errand.Moment;
 
 /** Everything the model may ask Borya to do. {@code wheel} lists the wheel buttons behind the deed, first usable wins. */
 public enum Deed {
@@ -22,6 +27,19 @@ public enum Deed {
     ANIMALS("кормить_зверей", "Боря пошёл кормить зверей", "звери"),
     OUR_HOME("тут_наш_дом", "Боря запомнил дом", "наш_дом"),
     ANSWER("ответить_на_вопрос", "Боря получил ответ"),
+    GATHER("подобрать_вещи", "Боря пошёл подбирать вещи"),
+    TAKE("взять_брошенное", "Боря пошёл за тем, что бросил игрок"),
+    COME("подойти", "Боря подходит к игроку"),
+    WAIT("ждать_здесь", "Боря ждёт на месте"),
+    GO_THERE("пойти_туда", "Боря пошёл, куда показали"),
+    GIVE("отдать_вещи", "Боря несёт вещи игроку"),
+    TO_CHEST("отнести_в_сундук", "Боря понёс вещи в сундук"),
+    PLANT("посадить_саженцы", "Боря пошёл сажать саженцы"),
+    STOP_ERRAND("отменить_поручение", "Боря бросил поручение"),
+    SHOW("показать_где", "Боря показал, где это"),
+    GESTURE("показать_жест", "Боря показал жест"),
+    REMIND("напомнить", "Боря напомнит"),
+    GAME("бросить_жребий", ""),
     REST("бросить_своё_дело", "Боря бросил своё дело и сегодня сам ничего не начнёт"),
     OWN_WORK("заняться_своим_делом", "Боре разрешили заниматься своими делами"),
     REMEMBER("запомнить", ""),
@@ -64,11 +82,24 @@ public enum Deed {
         action.add("enum", names);
         JsonObject properties = new JsonObject();
         properties.add("action", action);
-        properties.add("number", property("integer", "Сколько брёвен для рубить_дерево или номер записи для забыть. Не указывай, если игрок не назвал число."));
+        properties.add("number", property("integer",
+            "Сколько брёвен для рубить_дерево, сколько вещей, через сколько минут напомнить или номер записи для забыть. Не указывай, если игрок не назвал число."));
         properties.add("choice", property("string",
-            "Для рубить_дерево и запретить_рубить: порода. Для идти_в_шахту: все, верх или алмазы. Для ответить_на_вопрос: ответ из списка в снимке. Для запретить_рубить место: см. text."));
+            "Для рубить_дерево и запретить_рубить: порода. Для подобрать_вещи, отдать_вещи, отнести_в_сундук и посадить_саженцы: какие вещи — название из описания"
+                + " или саженцы, брёвна, еда, семена, руда, инструменты, всё. Для показать_где: дом, сундук, вещь или кто. Для показать_жест: " + gestures()
+                + ". Для бросить_жребий: монетка, кубик, камень, ножницы или бумага. Для идти_в_шахту: все, верх или алмазы."
+                + " Для ответить_на_вопрос: ответ из списка в снимке. Для запретить_рубить место: см. text."));
         properties.add("text", property("string",
-            "Для запомнить: что запомнить, одной фразой. Для забыть: о чём. Для запретить_рубить: дом, здесь или везде." + (eyes ? " Для посмотреть: на что." : "")));
+            "Для рубить_дерево: одно, если показали одно дерево; роща, если всю рощу; саженцы, если просят потом собрать и саженцы; можно через запятую."
+                + " Для подобрать_вещи: себе, если Боря должен оставить их у себя. Для запомнить: что запомнить, одной фразой. Для напомнить: о чём. Для забыть: о чём."
+                + " Для запретить_рубить: дом, здесь или везде." + (eyes ? " Для посмотреть: на что." : "")));
+        JsonObject place = property("string",
+            "Где это делать, если игрок назвал или показал место: рубить_дерево, подобрать_вещи, пойти_туда, отнести_в_сундук, посадить_саженцы. «Вот тут», «там», «вон те» — "
+                + Moment.LOOK + ". «Около меня», «рядом со мной» — " + Moment.PLAYER + ". Место не названо — не указывай.");
+        JsonArray places = new JsonArray();
+        List.of(Moment.LOOK, Moment.PLAYER, Moment.BORYA, Moment.HOME).forEach(places::add);
+        place.add("enum", places);
+        properties.add("place", place);
         properties.add("say", property("string", "Что Боря говорит вслух: одна-две короткие фразы. Заполняй всегда."));
         JsonArray required = new JsonArray();
         required.add("action");
@@ -87,6 +118,10 @@ public enum Deed {
         JsonArray tools = new JsonArray();
         tools.add(tool);
         return tools;
+    }
+
+    private static String gestures() {
+        return Arrays.stream(Gesture.values()).map(one -> one.id).collect(Collectors.joining(", "));
     }
 
     private static JsonObject property(String type, String about) {

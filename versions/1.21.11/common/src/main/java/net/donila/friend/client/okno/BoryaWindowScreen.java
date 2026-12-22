@@ -120,7 +120,7 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
     };
     private final BoryaWindow menu;
     ListTag history = new ListTag();
-    private boolean historyOpen;
+    private BoryaWindowTabs tabs;
     private int historyOffset;
     private int historyRows;
     private float k = 1.0F;
@@ -178,11 +178,7 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
     }
 
     private void drawHistory(GuiGraphics g) {
-        Paint.fill(g, 16, 212, 354, 230, 0xff303030);
-        Paint.drawString(g, this.font, historyOpen ? Language.tr("‹ назад") : Language.tr("История реплик"), 22, 217, -1, true);
-        if (!this.historyOpen) return;
-
-        Paint.fill(g, 14, 28, 356, 208, 0xff171717);
+        this.boxN(g, 14, 28, 356, 208);
         int row = 0;
         for (int i = 0; i < history.size(); i++) {
             CompoundTag entry = history.getCompoundOrEmpty(i);
@@ -210,9 +206,23 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double amount) {
-        if (!historyOpen) return super.mouseScrolled(mouseX, mouseY, horizontal, amount);
+        if (this.tabs != null && this.tabs.scroll(amount)) return true;
+        if (!this.on(BoryaWindowTabs.Tab.HISTORY)) return super.mouseScrolled(mouseX, mouseY, horizontal, amount);
         historyOffset = Math.max(0, Math.min(Math.max(0, historyRows - 15), historyOffset - (int)Math.signum(amount) * 3));
         return true;
+    }
+
+    private boolean on(BoryaWindowTabs.Tab one) {
+        return this.tabs != null && this.tabs.tab() == one;
+    }
+
+    void rewind() {
+        this.historyOffset = 0;
+    }
+
+    @Override
+    protected void init() {
+        this.tabs = new BoryaWindowTabs(this, this.font);
     }
 
     private void arrangement() {
@@ -235,21 +245,28 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
             pose.translate((float)(this.x0), (float)(this.y0));
             pose.scale((float)(this.k), (float)(this.k));
             if (opened) {
+                this.tabs.begin((mouseX - this.x0) / this.k, (mouseY - this.y0) / this.k);
+                this.tabs.edge(context);
                 Paint.blit(context, FRAME_BOX, -2, -7, 0.0F, 0.0F, 374, 253, 374, 253);
-                if (!historyOpen) {
+                if (this.on(BoryaWindowTabs.Tab.NOW)) {
                     this.boxN(context, 53, 30, 197, 176);
                     this.armor(context);
-                    this.tool(context, with);
                     this.right(context, with);
                 }
-                this.drawHistory(context);
+                if (this.on(BoryaWindowTabs.Tab.NOW) || this.on(BoryaWindowTabs.Tab.BAG)) {
+                    this.tool(context, with);
+                }
+                if (this.on(BoryaWindowTabs.Tab.HISTORY)) {
+                    this.drawHistory(context);
+                }
+                this.tabs.draw(context);
             } else {
                 this.frameBox(context, t);
             }
 
             pose.popMatrix();
             if (opened) {
-                if (!historyOpen) this.borya(context, with, mouseX, mouseY);
+                if (this.on(BoryaWindowTabs.Tab.NOW)) this.borya(context, with, mouseX, mouseY);
                 double a = 1.0 - smooth(heldDown((t - 165.0) / 150.0, 0.0, 1.0));
                 if (a > 0.002) {
                     pose.pushMatrix();
@@ -262,7 +279,8 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
 
             this.table(context, t);
             if (t >= END && this.close < 0L) {
-                if (!historyOpen) this.hintText(context, mouseX, mouseY);
+                if (this.on(BoryaWindowTabs.Tab.NOW) || this.on(BoryaWindowTabs.Tab.BAG)) this.hintText(context, mouseX, mouseY);
+                this.tabs.tooltip(context, mouseX, mouseY);
             }
         }
     }
@@ -762,7 +780,7 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
         for (int i = 0; i < 4; i++) {
             int x = 17;
             int y = 30 + i * 38;
-            if (mx >= x && mx < x + 32 && my >= y && my < y + 32) {
+            if (this.on(BoryaWindowTabs.Tab.NOW) && mx >= x && mx < x + 32 && my >= y && my < y + 32) {
                 above = this.menu.getSlot(8 + i).getItem();
             }
         }
@@ -795,16 +813,9 @@ public final class BoryaWindowScreen extends Screen implements MenuAccess<BoryaW
         int button = event.button();
         double tabX = (mouseX - x0) / k;
         double tabY = (mouseY - y0) / k;
-        if (button == 0 && tabX >= 16 && tabX < 354 && tabY >= 212 && tabY < 230) {
-            historyOpen = !historyOpen;
-            historyOffset = 0;
+        if (this.close >= 0L || this.tabs != null && this.tabs.click(tabX, tabY, button)) {
             return true;
-        }
-        if (historyOpen) return true;
-
-        if (this.close >= 0L) {
-            return true;
-        } else if (button == 0 && BoryaCamera.may() && this.inCamera(mouseX, mouseY)) {
+        } else if (button == 0 && this.on(BoryaWindowTabs.Tab.NOW) && BoryaCamera.may() && this.inCamera(mouseX, mouseY)) {
             this.pulls = true;
             BoryaCamera.take2();
             return true;

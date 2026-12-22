@@ -315,7 +315,7 @@ public final class ModSettingsScreen extends Screen {
     }
 
     private void initChat() {
-        place(4 * row + 68, true);
+        place(5 * row + 68, true);
         int x = innerX();
         int w = innerW();
         int y = contentY;
@@ -323,6 +323,7 @@ public final class ModSettingsScreen extends Screen {
             AiSettings::chat, AiSettings::toggleChat);
         y = toggle(x, y, w, "mcfriend.settings.chat.eyes", "mcfriend.settings.chat.eyes.hint",
             AiSettings::eyes, AiSettings::toggleEyes);
+        y = toggle(x, y, w, "mcfriend.settings.work", "mcfriend.settings.work.hint", WorkHud::on, WorkHud::toggle);
         refreshStatus();
         checkKey = statusKey;
         addPress(Component.translatable("mcfriend.settings.chat.check"), button -> {

@@ -52,6 +52,7 @@ import net.donila.friend.move.Move;
 import net.donila.friend.move.Moves;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.note.Notes;
+import net.donila.friend.okno.BoryaWindowServer;
 import net.donila.friend.perception.Ears;
 import net.donila.friend.perception.Weather;
 import net.donila.friend.skills.BoryaProgress;
@@ -122,6 +123,9 @@ import net.donila.friend.task.Flowers;
 import net.donila.friend.task.Valuables;
 import net.donila.friend.task.Mine;
 import net.donila.friend.wheel.Wheel;
+import net.donila.friend.errand.Errand;
+import net.donila.friend.errand.Gesture;
+import net.donila.friend.errand.Reminders;
 import net.donila.friend.wood.Request;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -390,6 +394,11 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private int sinceGathered;
     private final Map<String, BoryaEntity.Wants> wants;
     private Request firewood;
+    private Errand errand;
+    private final Reminders reminders = new Reminders();
+    private Gesture askedGesture;
+    private long waitsTo;
+    private int crouchTo;
     private UUID foundFood;
     private long foundFoodWith;
     private boolean foundFoodBehindMe;
@@ -622,7 +631,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     @Override
     protected boolean crouch() {
-        if (!this.sneaks && !this.building22.crouch()) {
+        if (!this.sneaks && !this.building22.crouch() && this.tickCount > this.crouchTo) {
             if (this.crouch && this.whereCrouch != null && this.position().distanceToSqr(this.whereCrouch) > 0.25) {
                 this.crouch = false;
             }
@@ -2563,6 +2572,12 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         }
         if (!this.level().isClientSide() && hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty()
                 && this.homeBuilding.interact(this, player)) return InteractionResult.CONSUME;
+        if (hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty() && !player.isSecondaryUseActive()) {
+            if (player instanceof ServerPlayer owner) {
+                BoryaWindowServer.opens2(owner);
+            }
+            return InteractionResult.SUCCESS;
+        }
         return InteractionResult.PASS;
     }
 
@@ -2588,6 +2603,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
                 double reach = Settings.get().pickupReach();
                 AABB box = this.getBoundingBox().inflate(reach, 0.5, reach);
                 Predicate<ItemEntity> TAKE = Drops.AGED.and(item -> !this.tasks.reservesCarcass(item.getItem()))
+                    .and(item -> this.errand == null || !this.errand.about(item))
                     .and(
                         lying -> this.askedTask(lying)
                             || Drops.notFrom(this).test(lying)
@@ -2697,6 +2713,40 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     public void firewood(Request requestWord) {
         this.firewood = requestWord;
+    }
+
+    public Errand errand() {
+        return this.errand;
+    }
+
+    public void errand(Errand order) {
+        this.errand = order;
+    }
+
+    public Reminders reminders() {
+        return this.reminders;
+    }
+
+    public Gesture askedGesture() {
+        return this.askedGesture;
+    }
+
+    public void askedGesture(Gesture shown) {
+        this.askedGesture = shown;
+    }
+
+    /** Game time until which he stays where he was told; zero lets him go. */
+    public void waitsTo(long time) {
+        this.waitsTo = time;
+    }
+
+    public boolean waits() {
+        return this.level().getGameTime() < this.waitsTo;
+    }
+
+    /** Sits down for a moment; to be called every tick. */
+    public void crouch2() {
+        this.crouchTo = this.tickCount + 2;
     }
 
     public long helpNotMust() {
@@ -3882,6 +3932,9 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.met.load(nbt);
         this.said.load(nbt, this.level().getGameTime());
         this.firewood = nbt.contains("Дрова") ? Request.load(nbt.getCompoundOrEmpty("Дрова")) : null;
+        this.errand = nbt.contains("Errand") ? Errand.load(nbt.getCompoundOrEmpty("Errand"), this.registryAccess()) : null;
+        this.reminders.load(nbt);
+        this.waitsTo = nbt.getLongOr("WaitsTo", 0L);
         this.inventory.load(nbt.getCompoundOrEmpty("Инвентарь"));
         this.byHome = nbt.getBooleanOr("УДома", false);
         this.homeAlongButton = nbt.getBooleanOr("ДомойПоКнопке", false);
@@ -3980,6 +4033,13 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         if (this.firewood != null) {
             nbt.put("Дрова", this.firewood.save());
         }
+
+        if (this.errand != null) {
+            nbt.put("Errand", this.errand.save(this.registryAccess()));
+        }
+
+        this.reminders.save(nbt);
+        nbt.putLong("WaitsTo", this.waitsTo);
 
         nbt.put("Инвентарь", this.inventory.save());
         nbt.putBoolean("УДома", this.byHome);

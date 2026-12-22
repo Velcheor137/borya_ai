@@ -154,6 +154,8 @@
   "mcfriend.settings.chat.enabled.hint": "Suas mensagens para Borya e o que ele vê ao redor vão para o provedor do modelo escolhido. Funciona no modo um jogador.",
   "mcfriend.settings.chat.eyes": "Borya pode olhar",
   "mcfriend.settings.chat.eyes.hint": "Às vezes Borya decide olhar uma construção. A imagem vista por ele vai para o provedor e não é salva em lugar nenhum.",
+  "mcfriend.settings.work": "Tarefa na tela",
+  "mcfriend.settings.work.hint": "Enquanto Borya cumpre uma tarefa, o canto mostra o que ele faz e quanto já fez.",
   "mcfriend.settings.chat.check": "Verificar conexão",
   "mcfriend.settings.chat.forget": "Apagar chave",
   "mcfriend.settings.chat.note": "A chave fica em texto puro em config/mcfriend.json.",

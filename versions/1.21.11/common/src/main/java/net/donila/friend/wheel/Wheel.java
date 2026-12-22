@@ -9,6 +9,7 @@ import java.util.UUID;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.errand.Errands;
 import net.donila.friend.module.recovery.RecoveryModule;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.entity.WalkerEntity;
@@ -97,6 +98,7 @@ public final class Wheel {
     public static final String FOR_NOW_SO = "снаряжение_пока";
     public static final String FOOD_NO = "еда_нет";
     public static final String THIS_YOU_DAT = "это_тебе";
+    public static final String FOLLOWS = "ходить за мной";
     public static final String GRIP = "дрова_хватит";
     public static final String HAND2 = "дрова_руками";
     public static final String MAY = "дрова_можно";
@@ -834,6 +836,7 @@ public final class Wheel {
     public static boolean choice(ServerPlayer player, BoryaEntity borya, String id, BlockPos bed) {
         WheelShow.Answer answer = answer(player, borya, bed).stream().filter(o -> o.id().equals(id)).findFirst().orElse(null);
         if (answer != null && answer.may()) {
+            borya.waitsTo(0L);
             if (RecoveryModule.isChoice(answer.id())) return RecoveryModule.choice(player, borya, answer.id());
             switch (answer.id()) {
                 case "иди":
@@ -1060,7 +1063,7 @@ public final class Wheel {
                     borya.stockTree().answer2("где хочешь");
                     break;
                 case "это_тебе":
-                    borya.throwName2().thisYouDat(player, borya);
+                    Errands.gift(player, borya);
                     break;
                 case "дрова_руками":
                     borya.firewood().answer = "руками";

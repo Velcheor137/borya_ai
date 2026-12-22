@@ -66,6 +66,14 @@ public final class Request {
     public int exact;
     /** Ordered in the chat: only this wood such as {@code oak}, empty when any will do. */
     public String species = "";
+    /** Ordered with a place: only the trees standing within {@code areaRadius} of it, {@code null} when any will do. */
+    public BlockPos area;
+    public int areaRadius;
+    /** Ordered as «this tree»: one trunk and no more. */
+    public boolean single;
+    /** Gather the saplings of the area before the logs are handed over. */
+    public boolean saplings;
+    public boolean areaSaid;
     public static final String AXE = "топор";
     public static final String YOUR = "твоё";
     public static final String CHEST = "сундук";
@@ -78,6 +86,10 @@ public final class Request {
     public Request(UUID whose, BlockPos fromWhere) {
         this.whose = whose;
         this.fromWhere = fromWhere.immutable();
+    }
+
+    public boolean inArea(BlockPos lower) {
+        return this.area == null || Math.hypot(lower.getX() - this.area.getX(), lower.getZ() - this.area.getZ()) <= this.areaRadius;
     }
 
     public boolean go2() {
@@ -138,6 +150,14 @@ public final class Request {
         t.putInt("ownSticks", this.ownStick);
         t.putInt("exact", this.exact);
         t.putString("species", this.species);
+        if (this.area != null) {
+            t.putLong("area", this.area.asLong());
+            t.putInt("areaRadius", this.areaRadius);
+            t.putBoolean("single", this.single);
+            t.putBoolean("saplings", this.saplings);
+            t.putBoolean("areaSaid", this.areaSaid);
+        }
+
         return t;
     }
 
@@ -213,6 +233,14 @@ public final class Request {
         r2.ownStick = t.getIntOr("ownSticks", 0);
         r2.exact = t.getIntOr("exact", 0);
         r2.species = t.getStringOr("species", "");
+        if (t.contains("area")) {
+            r2.area = BlockPos.of(t.getLongOr("area", 0L));
+            r2.areaRadius = t.getIntOr("areaRadius", 0);
+            r2.single = t.getBooleanOr("single", false);
+            r2.saplings = t.getBooleanOr("saplings", false);
+            r2.areaSaid = t.getBooleanOr("areaSaid", false);
+        }
+
         return r2;
     }
 

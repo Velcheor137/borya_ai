@@ -234,27 +234,12 @@ public final class Throws {
 
     public boolean trashNearby(Player you, BoryaEntity who) {
         for (Throws.Throw b : this.all.values()) {
-            if (b.judgment == Throws.Judgment.TRASH && b.who2 == you && b.thing2.isAlive() && b.thing2.distanceTo(who) <= 8.0) {
+            if (b.judgment == Throws.Judgment.TRASH && b.who2 == you && b.thing2.isAlive()) {
                 return true;
             }
         }
 
         return false;
-    }
-
-    public int thisYouDat(Player you, BoryaEntity who) {
-        int became = 0;
-
-        for (Throws.Throw b : this.all.values()) {
-            if (b.judgment == Throws.Judgment.TRASH && b.who2 == you && b.thing2.isAlive() && b.thing2.distanceTo(who) <= 8.0) {
-                b.judgment = Throws.Judgment.GIFT;
-                b.cannotReach = false;
-                became++;
-            }
-        }
-
-        McFriend.LOGGER.info("Боря: «Это тебе» — {} мусорных стали подарками", became);
-        return became;
     }
 
     public static final class Throw {

@@ -134,7 +134,7 @@ public final class ChatApi {
                 JsonObject given = given(calls.getAsJsonArray().get(0).getAsJsonObject().getAsJsonObject("function"));
                 said = text(given, "say");
                 if (!Deed.TALK.id.equals(text(given, "action"))) {
-                    call = new Reply.Call(text(given, "action"), number(given, "number"), text(given, "choice"), text(given, "text"));
+                    call = new Reply.Call(text(given, "action"), number(given, "number"), text(given, "choice"), text(given, "text"), text(given, "place"));
                 }
             }
 

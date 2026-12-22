@@ -154,6 +154,8 @@
   "mcfriend.settings.chat.enabled.hint": "ボリャへのメッセージと、彼の周りに見えるものは、選んだモデルの提供元に送信されます。シングルプレイで動作します。",
   "mcfriend.settings.chat.eyes": "ボリャが見てもよい",
   "mcfriend.settings.chat.eyes.hint": "ボリャはときどき建物を見ようとします。彼の目から見た画像は提供元に送信され、どこにも保存されません。",
+  "mcfriend.settings.work": "画面に頼みごとを表示",
+  "mcfriend.settings.work.hint": "ボリャが頼みごとをしている間、画面の隅に内容と進み具合が出ます。",
   "mcfriend.settings.chat.check": "接続を確認",
   "mcfriend.settings.chat.forget": "キーを削除",
   "mcfriend.settings.chat.note": "キーは config/mcfriend.json に平文で保存されます。",

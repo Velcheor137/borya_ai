@@ -139,6 +139,7 @@ public class McFriendClient {
             BedPawRenderer.forget();
             CraftingTableGhost.forget();
             PointerHud.reset();
+            WorkHud.forget();
             client.options.keyUp.setDown(false);
             client.options.keySprint.setDown(false);
             client.options.keyJump.setDown(false);
@@ -155,6 +156,8 @@ public class McFriendClient {
         Platform.get().client().hud((canvas, share2) -> {
             PointerHud.render(canvas, share2.getGameTimeDeltaPartialTick(false));
             RecoveryHud.render(canvas);
+            WorkHud.render(canvas);
+            PlacePicker.hint(canvas);
         });
         Platform.get().client().tickEnd(
                 client -> {
@@ -249,5 +252,6 @@ public class McFriendClient {
         Platform.get().client().afterEntities(PlacedRenderer::render);
         Platform.get().client().afterEntities(BedPawRenderer::render);
         Platform.get().client().afterEntities(CraftingTableGhost::render);
+        PlacePicker.register();
     }
 }

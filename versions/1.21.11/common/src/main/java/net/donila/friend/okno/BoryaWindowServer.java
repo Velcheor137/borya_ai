@@ -59,7 +59,7 @@ public final class BoryaWindowServer {
         return there;
     }
 
-    static void opens2(ServerPlayer player) {
+    public static void opens2(ServerPlayer player) {
         BoryaEntity borya = whose(player);
         if (borya == null) {
             player.displayClientMessage(Component.literal(PlayerLanguage.tr(player, "Бори в этом мире нет")), true);

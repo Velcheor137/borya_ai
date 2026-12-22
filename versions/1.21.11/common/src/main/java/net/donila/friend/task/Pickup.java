@@ -32,7 +32,7 @@ public final class Pickup implements Task {
     public boolean claims(BoryaEntity who) {
         if (who.hasBagOverflow()) return false;
         ItemEntity e = who.throwMe();
-        return e != null && !who.tasks().reservesCarcass(e.getItem()) && lying(e) && !tookOut2(who, e) && e.distanceTo(who) <= 8.0 && !who.isSleeping() && !who.flowerTrash(e);
+        return e != null && !counted(who, e) && !who.tasks().reservesCarcass(e.getItem()) && lying(e) && !tookOut2(who, e) && e.distanceTo(who) <= 8.0 && !who.isSleeping() && !who.flowerTrash(e);
     }
 
     @Override
@@ -97,12 +97,17 @@ public final class Pickup implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.what == null || !this.what.isAlive() || who.tickCount - this.with > 200 || this.what.distanceTo(who) > 12.0;
+        return this.what == null || !this.what.isAlive() || counted(who, this.what) || who.tickCount - this.with > 200 || this.what.distanceTo(who) > 12.0;
     }
 
     @Override
     public String doing() {
         return "идёт за вещью";
+    }
+
+    /** The errand counts these itself, and the usual pickup leaves them alone. */
+    private static boolean counted(BoryaEntity who, ItemEntity e) {
+        return who.errand() != null && who.errand().about(e);
     }
 
     static boolean lying(ItemEntity e) {

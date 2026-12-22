@@ -69,6 +69,22 @@ character can be replaced with your own `config/mcfriend/prompts/borya-system.ru
 In this version Borya's lines are written in the chat, there are no bubbles over his head. If he has started digging or
 chopping on his own, say “Боря, перестань”: he will not take up work of his own until the next day.
 
+More things to ask for. “Here” and “there” mean the place you look at:
+
+- “руби вот тут и подбери саженцы”, “сруби вон то дерево”: he chops only at the place shown;
+- “сходи подбери саженцы”, “держи”, “дай десять палок”, “убери в сундук”, “посади тут саженцы”;
+- “иди сюда”, “жди тут”, “встань вон там”, “покажи, где овца”;
+- “напомни через десять минут про печку”, “кинь кубик”, “давай в камень-ножницы-бумагу”, “помаши”, “станцуй”.
+
+“Боря, стоп” ends the order. Buttons appear under his lines: “Stop”, “Show me where” and the answers to his questions.
+
+### Borya's window (key `H`, Fabric 1.21.11 only)
+
+A right click on Borya with an empty hand opens it too. Tabs on the left: what he is doing, orders, things, memory, speech
+history, skills and the wardrobe. The place for chopping and gathering can be shown in the world: the wheel changes the
+radius, the left button chooses. The window needs neither the chat nor a key. An order in progress is shown in the corner
+of the screen; the chat settings turn that off.
+
 ### Wardrobe (Fabric 1.21.11 only)
 
 Mod settings → **“Appearance”** → **“Borya's wardrobe”**: coat, clothes, hat and their colours, with Borya shown beside

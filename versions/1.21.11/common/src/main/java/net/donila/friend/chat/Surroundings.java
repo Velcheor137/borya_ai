@@ -169,7 +169,8 @@ final class Surroundings {
         if (r == null || r.oneself) {
             return "";
         }
-        String goal = r.help ? "помогает игроку" : "цель " + (r.exact > 0 ? r.exact + " ровно" : String.valueOf(r.howMany));
+        String goal = r.help ? "помогает игроку" : "цель " + (r.exact > 0 ? r.exact + " ровно" : r.single ? "одно показанное дерево" : r.area != null ? "все деревья на показанном участке" : String.valueOf(r.howMany))
+            + (r.exact > 0 && r.area != null ? ", только на показанном участке" : "");
         return "Дрова: срублено " + r.chopped + ", " + goal + (r.go2() ? "" : ", рубка закончена, брёвна ещё не у игрока") + ".";
     }
 

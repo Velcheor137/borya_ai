@@ -36,7 +36,10 @@ public final class History {
 
     public void into(List<ChatApi.Message> messages) {
         for (Pair pair : this.pairs) {
-            messages.add(new ChatApi.Message("user", pair.player()));
+            // He may also speak first, when an errand is over.
+            if (!pair.player().isEmpty()) {
+                messages.add(new ChatApi.Message("user", pair.player()));
+            }
             if (!pair.borya().isEmpty()) {
                 messages.add(new ChatApi.Message("assistant", pair.borya()));
             }
