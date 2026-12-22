@@ -1,0 +1,132 @@
+name: jars
+
+# Быстрая сборка jar всех целей на пуш в любую ветку. Без запуска серверов и клиентов:
+# полные проверки остаются в ci.yml, публикация — в release.yml.
+# Готовые файлы: страница запуска → Artifacts → borya-all-jars.
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: jars-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: 1.21.1-fabric
+            dir: loaders/fabric-1.21.1
+          - target: 1.21.1-forge
+            dir: loaders/forge-1.21.1
+          - target: 1.21.1-neoforge
+            dir: loaders/neoforge-1.21.1
+          - target: 1.20.1-forge
+            dir: versions/forge-1.20.1/forge
+          - target: 1.20.1-neoforge
+            dir: versions/forge-1.20.1/forge
+            loader: neoforge
+          - target: 1.16.5-fabric
+            dir: versions/1.16.5/fabric
+          # Собирается не Gradle, а конвейером на двух JDK.
+          - target: 1.16.5-forge
+            dir: versions/1.16.5/forge
+            legacy: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Версия сборки
+        run: |
+          set -euo pipefail
+          base="$(grep -E '^mod_version=' version.properties | cut -d= -f2 | tr -d '[:space:]')"
+          test -n "$base"
+          echo "VER=${base}-dev+$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - name: Сборка Gradle
+        if: ${{ !matrix.legacy }}
+        working-directory: ${{ matrix.dir }}
+        env:
+          LOADER: ${{ matrix.loader || 'forge' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew build --console=plain --no-daemon -Pmod_version="$VER" -Ploader="$LOADER"
+
+      - name: Сборка Forge 1.16.5
+        if: ${{ matrix.legacy }}
+        run: |
+          python3 -u versions/1.16.5/tools/forge_pipeline.py \
+            --jdk8 "$JAVA_HOME_8_X64" --jdk21 "$JAVA_HOME_21_X64" --version "$VER"
+
+      - name: Взять готовый jar
+        env:
+          DIR: ${{ matrix.dir }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mapfile -t jars < <(find "$DIR/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' \
+            ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | sort)
+          if [ "${#jars[@]}" -eq 0 ]; then
+            echo "Не найден jar в $DIR/build/libs" >&2
+            exit 1
+          fi
+          mkdir -p dist
+          cp -v "${jars[0]}" "dist/mcfriend-${VER}-${TARGET}.jar"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.target }}
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 14
+
+  bundle:
+    name: borya-all-jars
+    needs: build
+    # Упавшая цель не мешает забрать остальные.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jar-*
+          path: dist
+          merge-multiple: true
+
+      - name: Таблица с SHA-256
+        run: |
+          set -euo pipefail
+          cd dist
+          {
+            echo "| Файл | SHA-256 |"
+            echo "|---|---|"
+            sha256sum -- *.jar | awk '{ printf "| `%s` | `%s` |\n", $2, $1 }'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: borya-all-jars
+          path: dist/*.jar
+          if-no-files-found: error
+          retention-days: 14
