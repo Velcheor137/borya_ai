@@ -10,7 +10,6 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.Appearance;
 import net.donila.friend.meter.Tiredness;
 import net.donila.friend.move.Terrain;
-import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.wood.Request;
@@ -83,9 +82,6 @@ final class Follow implements Task {
     private int lookTo2;
     static final double LEASH_FIRST_BOTTOM = 16.0;
     static final double LEASH_TRAINING = 8.0;
-    static final long RELEASE_TICK = 600L;
-    static final double RELEASE_FAR = 32.0;
-    static final int RELEASE_DOWN = 5;
     private boolean asked3;
     private int askedTick = -1000;
     static final double TUNNEL_FAR = 16.0;
@@ -496,15 +492,13 @@ final class Follow implements Task {
             }
 
             if (!this.lagged(who)) {
-                if (!this.release2(who)) {
-                    if (this.caughtUp || !Wood.helpAlongButton(who)) {
-                        if (!this.aheadInTunnel(who)) {
-                            this.feet(who);
-                        }
-
-                        this.noticed(who);
-                        this.eye2(who);
+                if (this.caughtUp || !Wood.helpAlongButton(who)) {
+                    if (!this.aheadInTunnel(who)) {
+                        this.feet(who);
                     }
+
+                    this.noticed(who);
+                    this.eye2(who);
                 }
             }
         }
@@ -524,45 +518,6 @@ final class Follow implements Task {
 
     private boolean gazeHold(BoryaEntity who) {
         return who.aboutRain().holdGaze() || who.water().crumples() || !"НЕТ".equals(who.water().onPrepShore());
-    }
-
-    private boolean release2(BoryaEntity who) {
-        if (!this.caughtUp && who.switched("ходить за мной")) {
-            long now2 = who.level().getGameTime();
-            if (!who.mine().locked() && !who.behindMeFar()) {
-                BlockPos where = who.behindMePlace();
-                if (where != null && !(Math.hypot(this.player.getX() - where.getX(), this.player.getZ() - where.getZ()) > 32.0)) {
-                    if (OpenSkills.mine()) {
-                        if (this.player.getBlockY() > where.getY()) {
-                            who.behindMeFromHere(new BlockPos(where.getX(), this.player.getBlockY(), where.getZ()), who.behindMeWith());
-                            where = who.behindMePlace();
-                        }
-
-                        if (where.getY() - this.player.getBlockY() >= 5) {
-                            who.behindMeFromHere(this.player.blockPosition(), now2);
-                            return false;
-                        }
-                    }
-
-                    if (now2 - who.behindMeWith() < 600L) {
-                        return false;
-                    }
-
-                    who.flip("ходить за мной", false);
-                    Remark.say2(who, Lines.BEHIND_ME_GRIP, this);
-                    McFriend.LOGGER.info("Боря: ты остановился — «иди за мной» выключилась, живу рядом сам");
-                    return true;
-                } else {
-                    who.behindMeFromHere(this.player.blockPosition(), now2);
-                    return false;
-                }
-            } else {
-                who.behindMeFromHere(this.player.blockPosition(), now2);
-                return false;
-            }
-        } else {
-            return false;
-        }
     }
 
     private boolean lagged(BoryaEntity who) {

@@ -142,7 +142,18 @@ jobs:
         env:
           VER: ${{ needs.verify-version.outputs.version }}
           LOADER: ${{ matrix.loader || 'forge' }}
-        run: ./gradlew build --console=plain --no-daemon -Pmod_version="$VER" -Ploader="$LOADER"
+        shell: bash
+        # Maven Central временами отвечает серверам GitHub 429. Повторяем только сбои загрузки, не ошибки кода.
+        run: |
+          log="$RUNNER_TEMP/gradle-build.log"
+          for pause in 120 300 0; do
+            ./gradlew build --console=plain --no-daemon -Pmod_version="$VER" -Ploader="$LOADER" 2>&1 | tee "$log" && exit 0
+            if [ "$pause" -eq 0 ] || ! grep -qE 'Received status code (429|5[0-9]{2}) from server|timed out|Connection reset' "$log"; then
+              exit 1
+            fi
+            echo "::warning::Библиотеки не скачались, повтор через $pause с"
+            sleep "$pause"
+          done
 
       - name: Переименовать jar по схеме docs/RELEASES.md
         env:

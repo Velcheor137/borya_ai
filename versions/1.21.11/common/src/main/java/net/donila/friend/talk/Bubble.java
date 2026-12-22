@@ -239,7 +239,7 @@ public final class Bubble {
                 if (whose != TALK) {
                     this.remember(phrase);
                     if (this.who instanceof BoryaEntity speaking) {
-                        BoryaChat.echo(speaking, phrase.text());
+                        BoryaChat.echo(speaking, phrase);
                     }
                 }
                 if ("stare".equals(place3) && this.who instanceof BoryaEntity) {

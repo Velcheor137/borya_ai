@@ -137,6 +137,11 @@ public final class MakesThings implements Task, Crafts {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return true;
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (who.level() instanceof ServerLevel world3
             && WoodenThings.mines2()

@@ -47,6 +47,11 @@ public final class PlantsGrove implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return true;
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (who.tasks().current() == this) {
             return !this.ended;

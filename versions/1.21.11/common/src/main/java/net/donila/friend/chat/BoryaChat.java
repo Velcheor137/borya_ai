@@ -12,11 +12,14 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.settings.AiSettings;
+import net.donila.friend.talk.Lines;
+import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.task.Foe;
 import net.donila.friend.wheel.Wheel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +35,9 @@ public final class BoryaChat {
     private static final int PHOTO_TICKS = 60;
     private static final int PHOTO_PAUSE = 600;
     private static final int LONGEST_LINE = 256;
+    private static final double HEARD = 24.0;
+    /** He looks around for so long in one tick, in nanoseconds. */
+    private static final long LOOK_BUDGET = 3_000_000L;
 
     private static final Deque<Heard> heard = new ArrayDeque<>();
     private static final History history = new History();
@@ -41,14 +47,20 @@ public final class BoryaChat {
     private static int number;
     private static CompletableFuture<Reply> pending;
     private static Turn turn;
+    private static Looking looking;
     private static Photo photo;
     private static int photoNotBefore;
+    /** Said once in a world: without it he only seems deaf. */
+    private static boolean toldOff;
 
     private record Heard(UUID player, String line) {
     }
 
     /** He turns to what the player shows first, and only then looks. */
     private record Turn(UUID player, UUID borya, Vec3 point, int until, Runnable then) {
+    }
+
+    private record Looking(UUID player, UUID borya, String line, LookAround look) {
     }
 
     private record Photo(int number, UUID player, List<ChatApi.Message> messages, String line, String said, int until) {
@@ -82,11 +94,13 @@ public final class BoryaChat {
         talking = null;
         activeTo = 0;
         photoNotBefore = 0;
+        toldOff = false;
     }
 
     private static void cancel() {
         number++;
         turn = null;
+        looking = null;
         photo = null;
         if (pending != null) {
             pending.cancel(true);
@@ -121,13 +135,32 @@ public final class BoryaChat {
             }
         }
 
+        if (looking != null) {
+            Looking now = looking;
+            ServerPlayer player = server.getPlayerList().getPlayer(now.player());
+            BoryaEntity borya = player == null ? null : Wheel.nearest2(player);
+            if (borya == null || !borya.getUUID().equals(now.borya())) {
+                looking = null;
+            } else if (now.look().step(LOOK_BUDGET)) {
+                looking = null;
+                send(player, borya, now.line(), now.look());
+            }
+        }
+
         if (photo != null && server.getTickCount() >= photo.until()) {
             blind(server.getPlayerList().getPlayer(photo.player()), photo, "кадр не пришёл вовремя");
         }
     }
 
     private static void hear(ServerPlayer player, String raw) {
-        if (!Settings.get().chat || !player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
+        if (!player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
+            return;
+        }
+        if (!Settings.get().chat) {
+            if (!toldOff && Addressee.named(raw, "")) {
+                toldOff = true;
+                tell(player, "Чат с Борей выключен. Включить: Esc → Настройки → Настройки Бори → Чат с Борей.");
+            }
             return;
         }
 
@@ -153,7 +186,7 @@ public final class BoryaChat {
         }
 
         if (Addressee.stop(line, name)) {
-            boolean waited = pending != null || turn != null || photo != null;
+            boolean waited = pending != null || turn != null || looking != null || photo != null;
             cancel();
             begin(player);
             history.add(line, "", Deeds.stop(player, borya, waited));
@@ -169,9 +202,9 @@ public final class BoryaChat {
         cancel();
         begin(player);
         if (Addressee.look(line)) {
-            turnTo(player, borya, () -> send(player, line, true));
+            turnTo(player, borya, () -> lookAround(player, borya, line, true));
         } else {
-            send(player, line, false);
+            lookAround(player, borya, line, false);
         }
     }
 
@@ -203,15 +236,12 @@ public final class BoryaChat {
         return player.level().clip(new ClipContext(eye, far, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player)).getLocation();
     }
 
-    private static void send(ServerPlayer player, String line, boolean shown) {
-        BoryaEntity borya = Wheel.nearest2(player);
-        if (borya == null) {
-            return;
-        }
+    private static void lookAround(ServerPlayer player, BoryaEntity borya, String line, boolean shown) {
+        looking = new Looking(player.getUUID(), borya.getUUID(), line, Surroundings.begin(borya, player, shown));
+    }
 
-        long began = System.nanoTime();
-        String now = Surroundings.describe(borya, player, shown) + "\n" + Deeds.possible(player, borya);
-        long spent = (System.nanoTime() - began) / 1000L;
+    private static void send(ServerPlayer player, BoryaEntity borya, String line, LookAround look) {
+        String now = look.words() + "\n" + Deeds.possible(player, borya);
         List<ChatApi.Message> messages = new ArrayList<>();
         messages.add(new ChatApi.Message("system", persona));
         String remembered = Deeds.remembered(player, borya);
@@ -220,8 +250,8 @@ public final class BoryaChat {
         }
         history.into(messages);
         messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + "\n\n[Игрок говорит]\n" + line));
-        if (spent > 2000L) {
-            McFriend.LOGGER.info("Чат: снимок окружения занял {} мкс", spent);
+        if (look.longestMicros() > LOOK_BUDGET / 1000L) {
+            McFriend.LOGGER.info("Чат: осмотр держал тик {} мкс, это «{}»", look.longestMicros(), look.slowest());
         }
         ask(player, messages, reply -> answered(player, line, messages, reply));
     }
@@ -349,23 +379,37 @@ public final class BoryaChat {
         }
     }
 
-    /** A line of the talk: at once in the chat, and in the bubble in its turn. */
+    /** A line of the talk: at once in the chat, with the voice and the face in their turn. */
     static void speak(ServerPlayer player, BoryaEntity borya, String text) {
         if (!text.isEmpty()) {
-            chat(player, borya, text);
+            for (ServerPlayer near : player.level().players()) {
+                if (near == player || hears(near, borya)) {
+                    write(near, borya, text);
+                }
+            }
             borya.bubble().talk(text);
         }
     }
 
-    /** His own ready lines are repeated in the chat while the talk goes on. */
-    public static void echo(BoryaEntity borya, String text) {
-        if (talking != null && borya.level().getServer() != null && borya.level().getServer().getPlayerList().getPlayer(talking) instanceof ServerPlayer player
-            && active(player) && Wheel.nearest2(player) == borya) {
-            chat(player, borya, text);
+    /** His own ready lines: everyone near reads them in their own language, with the talk turned off too. */
+    public static void echo(BoryaEntity borya, Lines.Phrase phrase) {
+        if (borya.level() instanceof ServerLevel world) {
+            for (ServerPlayer player : world.players()) {
+                if (hears(player, borya) || active(player) && Wheel.nearest2(player) == borya) {
+                    String text = phrase.textFor(PlayerLanguage.code(player));
+                    if (!text.isEmpty()) {
+                        write(player, borya, text);
+                    }
+                }
+            }
         }
     }
 
-    private static void chat(ServerPlayer player, BoryaEntity borya, String text) {
+    private static boolean hears(ServerPlayer player, BoryaEntity borya) {
+        return player.distanceTo(borya) <= HEARD;
+    }
+
+    public static void write(ServerPlayer player, BoryaEntity borya, String text) {
         player.sendSystemMessage(Component.literal("<" + borya.getName().getString() + "> " + text));
     }
 

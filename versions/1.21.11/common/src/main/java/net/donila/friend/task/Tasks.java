@@ -253,7 +253,7 @@ public final class Tasks {
                     break;
                 }
 
-                if (task != ended && task.claims(who)) {
+                if (task != ended && !(who.resting() && task.ownWork(who)) && task.claims(who)) {
                     if (this.current != null && this.current.hold2(who) && task.rank() < 60) {
                         break;
                     }

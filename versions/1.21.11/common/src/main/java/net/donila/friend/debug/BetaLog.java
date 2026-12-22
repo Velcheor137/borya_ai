@@ -1,7 +1,5 @@
 package net.donila.friend.debug;
 
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.McFriend;
@@ -27,17 +25,9 @@ public final class BetaLog {
         Platform.get().events().serverTickEnd(BetaLog::tick);
     }
 
-    static String assembly() {
-        try (InputStream in = BetaLog.class.getClassLoader().getResourceAsStream("assets/mcfriend/beta.txt")) {
-            return in == null ? "не записана (сборка разработки)" : new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
-        } catch (Exception e) {
-            return "не прочиталась: " + e;
-        }
-    }
-
     private static void entered(MinecraftServer server) {
         String version = Platform.get().modVersion();
-        McFriend.LOGGER.info("ВЕРСИЯ | мод {}; сборка для ребят: {}", version, assembly());
+        McFriend.LOGGER.info("ВЕРСИЯ | мод {}", version);
         ServerLevel top = server.overworld();
         long played = top.getGameTime();
         McFriend.LOGGER

@@ -96,6 +96,11 @@ public final class Farming implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return !who.askedBed2();
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (!OpenSkills.garden() || !HouseholdChests.mayWork(who)) {
             return false;

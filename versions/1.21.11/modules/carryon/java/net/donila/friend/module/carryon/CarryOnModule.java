@@ -2,6 +2,7 @@ package net.donila.friend.module.carryon;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.talk.CarrySpeech;
 import net.donila.friend.talk.PlayerLanguage;
@@ -39,16 +40,10 @@ public final class CarryOnModule implements FriendModule {
         String mood = phrase.piece2().get(0).voice();
         for (ServerPlayer listener : level.players()) {
             if (listener.distanceToSqr(borya) > 64) continue;
-            StringBuilder message = new StringBuilder();
-            for (Lines.Piece piece : phrase.piece2()) {
-                String text = piece.textFor(PlayerLanguage.code(listener));
-                if (!text.isEmpty()) {
-                    if (message.length() != 0) message.append(' ');
-                    message.append(text);
-                }
-            }
-            if (message.length() != 0) {
-                Platform.get().sendToPlayer(listener, new CarrySpeech(message.toString(), mood == null ? "спокойно" : mood));
+            String text = phrase.textFor(PlayerLanguage.code(listener));
+            if (!text.isEmpty()) {
+                BoryaChat.write(listener, borya, text);
+                Platform.get().sendToPlayer(listener, new CarrySpeech(mood == null ? "спокойно" : mood));
             }
         }
     }

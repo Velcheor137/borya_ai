@@ -2,9 +2,12 @@ package net.donila.friend.chat;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.donila.friend.diary.When;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
@@ -12,16 +15,22 @@ import net.donila.friend.home.Placed;
 import net.donila.friend.meter.Meters;
 import net.donila.friend.okno.TaskLine;
 import net.donila.friend.perception.Ears;
+import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.Sights;
+import net.donila.friend.task.Task;
+import net.donila.friend.task.Wood;
 import net.donila.friend.wood.Request;
+import net.donila.friend.wood.Trees;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
@@ -41,41 +50,114 @@ final class Surroundings {
     private static final int BLOCKS = 8;
     private static final int BLOCK_CHECKS = 64;
     private static final int KINDS = 10;
+    private static final int CHECKS_AT_ONCE = 8;
+    private static final double LYING = 16.0;
+    private static final int TREES = 24;
 
     private Surroundings() {
     }
 
-    static String describe(BoryaEntity who, ServerPlayer player, boolean shown) {
+    static LookAround begin(BoryaEntity who, ServerPlayer player, boolean shown) {
         ServerLevel world = (ServerLevel)who.level();
+        LookAround look = new LookAround();
+        look.part("самочувствие", () -> self(who, player, world));
+        look.part("вещи при себе", () -> titled("При себе у Бори: ", things(who)));
+        if (shown) {
+            look.part("показанное", () -> shown(who, player));
+        }
+        look.part("существа", () -> "Боря видит: " + beings(who, creatures(who, player, NEAR)) + ".");
+        look.part("вещи на земле", () -> titled("На земле лежат: ", lying(who)));
+        look.part("деревья", trees(who, world));
+        look.part("блоки", new Visible(who, "Рядом стоят: ", () -> blocks(who, world)));
+        look.part("поставленное", new Visible(who, "Недавно поставлены: ", () -> placed(who, world)));
+        look.part("звуки", () -> titled("Боря слышит: ", sounds(who)));
+        return look;
+    }
+
+    private static String self(BoryaEntity who, ServerPlayer player, ServerLevel world) {
         List<String> lines = new ArrayList<>();
         lines.add("Место: " + Where.word(world, who.blockPosition()) + ". Время: " + When.word(world, who.blockPosition()) + ".");
         lines.add("Самочувствие Бори: сытость " + tenth(who, Meters.SATIETY) + ", силы " + tenth(who, Meters.ENERGY)
             + ", здоровье " + Math.round(who.getHealth()) + " из " + Math.round(who.getMaxHealth()) + ".");
-        lines.add("Чем занят: " + TaskLine.from(who).lines() + ".");
+        Task task = who.tasks().current();
+        String why = task == null ? "" : task.why(who);
+        lines.add("Чем занят: " + TaskLine.from(who).lines() + (why.isEmpty() ? "" : " — " + why) + "."
+            + (task != null && task.ownWork(who) ? " Он сам так решил, игрок не просил." : "")
+            + (who.resting() ? " Игрок просил его не браться за свои дела." : ""));
         String wood = wood(who);
         if (!wood.isEmpty()) {
             lines.add(wood);
         }
         lines.add("Рубить точно по счёту: " + (OpenSkills.tool() >= WoodOrder.EXACT_TIER ? "умеет" : "не умеет") + ". Дом: "
             + (who.home().home() == null ? "нет" : "есть") + ".");
+        lines.add(skills());
         if (Foe.nearbyDangerous(who)) {
             lines.add("Рядом опасность!");
         }
-        lines.add("Игрок: " + place(who, player.position()) + ".");
-        if (shown) {
-            lines.add(shown(who, player));
-        }
-        lines.add("Боря видит: " + beings(who, creatures(who, player, NEAR)) + ".");
-        add(lines, "Рядом стоят: ", blocks(who, world));
-        add(lines, "Недавно поставлены: ", placed(who, world));
-        add(lines, "Боря слышит: ", sounds(who));
+        lines.add("Игрок: " + place(who, player.position()) + ". Если смотреть от игрока, Боря "
+            + side(player.position(), player.getYHeadRot(), who.position()) + ", блоков до него: " + Math.round(player.distanceTo(who)) + ".");
         return String.join("\n", lines);
     }
 
-    private static void add(List<String> lines, String title, String what) {
-        if (!what.isEmpty()) {
-            lines.add(title + what + ".");
+    private static String titled(String title, String what) {
+        return what.isEmpty() ? "" : title + what + ".";
+    }
+
+    private static String skills() {
+        List<String> has = new ArrayList<>();
+        List<String> lacks = new ArrayList<>();
+        (OpenSkills.mine() ? has : lacks).add("«Шахта» (копать под землёй вместе с игроком)");
+        (OpenSkills.mines2() ? has : lacks).add("самому ходить в шахту");
+        (OpenSkills.fight() ? has : lacks).add("бой");
+        (OpenSkills.garden() ? has : lacks).add("грядки");
+        (OpenSkills.husbandry() ? has : lacks).add("звери");
+        return "Навыки Бори: инструменты " + OpenSkills.tool() + " из 5" + (has.isEmpty() ? "" : "; есть: " + String.join(", ", has))
+            + (lacks.isEmpty() ? "" : "; ещё не открыты: " + String.join(", ", lacks))
+            + ". Открывает их игрок за очки в окне навыков, клавиша K. Свободных очков: " + BoryaProgress.points() + ".";
+    }
+
+    private static String things(BoryaEntity who) {
+        Map<String, Integer> things = new LinkedHashMap<>();
+        count(things, who.getMainHandItem());
+        count(things, who.getOffhandItem());
+        for (int i = 0; i < who.bag().getContainerSize(); i++) {
+            count(things, who.bag().getItem(i));
         }
+        return things.isEmpty() ? "ничего" : things.entrySet().stream().map(e -> e.getKey() + " — " + e.getValue()).collect(Collectors.joining("; "));
+    }
+
+    private static void count(Map<String, Integer> things, ItemStack item) {
+        if (!item.isEmpty()) {
+            String name = item.getHoverName().getString();
+            if (item.isDamageableItem()) {
+                name += " (прочность " + Math.max(1, 100 * (item.getMaxDamage() - item.getDamageValue()) / item.getMaxDamage()) + "%)";
+            }
+            things.merge(name, item.getCount(), Integer::sum);
+        }
+    }
+
+    private static String lying(BoryaEntity who) {
+        Groups groups = new Groups(who);
+        for (ItemEntity item : who.level().getEntitiesOfClass(ItemEntity.class, new AABB(who.blockPosition()).inflate(LYING), e -> e.isAlive() && Sights.sawYouDat(who, e))) {
+            groups.add(item.getItem().getHoverName().getString(), item.position(), item.getItem().getCount());
+        }
+        return groups.words();
+    }
+
+    /** The same search the wood work uses, so he never denies the trees he is about to fell. */
+    private static Supplier<String> trees(BoryaEntity who, ServerLevel world) {
+        Trees.Search search = new Trees.Search(who.blockPosition(), TREES);
+        return () -> {
+            if (!search.step2(world)) {
+                return null;
+            }
+            Groups groups = new Groups(who);
+            for (Trees.Tree tree : search.found()) {
+                String kind = ChatText.wood(Wood.wood(tree));
+                groups.add(kind.isEmpty() ? tree.species().getName().getString() : ChatText.woodWord(kind), tree.lower().getCenter(), 1);
+            }
+            return "Деревья в " + TREES + " блоках, которые можно рубить: " + (groups.isEmpty() ? "нет" : groups.words()) + ".";
+        };
     }
 
     private static String tenth(BoryaEntity who, String meter) {
@@ -119,12 +201,12 @@ final class Surroundings {
     private static String beings(BoryaEntity who, List<LivingEntity> seen) {
         Groups groups = new Groups(who);
         for (LivingEntity e : seen) {
-            groups.add(e instanceof Player ? "игрок " + e.getName().getString() : e.getType().getDescription().getString(), e.position());
+            groups.add(e instanceof Player ? "игрок " + e.getName().getString() : e.getType().getDescription().getString(), e.position(), 1);
         }
         return groups.isEmpty() ? "никого" : groups.words();
     }
 
-    private static String blocks(BoryaEntity who, ServerLevel world) {
+    private static List<BlockPos> blocks(BoryaEntity who, ServerLevel world) {
         List<BlockPos> found = new ArrayList<>();
         BlockPos centre = who.blockPosition();
         for (BlockPos p : BlockPos.betweenClosed(centre.offset(-BLOCKS, -4, -BLOCKS), centre.offset(BLOCKS, 5, BLOCKS))) {
@@ -132,7 +214,7 @@ final class Surroundings {
                 found.add(p.immutable());
             }
         }
-        return visible(who, world, found);
+        return found;
     }
 
     private static boolean notable(BlockState s) {
@@ -149,24 +231,47 @@ final class Surroundings {
             || BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith("_ore");
     }
 
-    private static String placed(BoryaEntity who, ServerLevel world) {
+    private static List<BlockPos> placed(BoryaEntity who, ServerLevel world) {
         List<BlockPos> fresh = Placed.of(world).fresh(who.blockPosition(), 16, world.getGameTime() - Placed.REMEMBERS_FRESH);
-        return visible(who, world, fresh.stream().distinct().filter(p -> world.isLoaded(p) && !world.getBlockState(p).isAir()).toList());
+        return fresh.stream().distinct().filter(p -> world.isLoaded(p) && !world.getBlockState(p).isAir()).toList();
     }
 
-    private static String visible(BoryaEntity who, ServerLevel world, List<BlockPos> cells) {
-        Groups groups = new Groups(who);
-        cells.stream().sorted(Comparator.comparingDouble(p -> p.distSqr(who.blockPosition()))).limit(BLOCK_CHECKS)
-            .filter(p -> Sights.sawInCell(who, p))
-            .forEach(p -> groups.add(world.getBlockState(p).getBlock().getName().getString(), p.getCenter()));
-        return groups.words();
+    /** Checks a few cells at a time whether he sees them: this is the slow part of the look. */
+    private static final class Visible implements Supplier<String> {
+        private final BoryaEntity who;
+        private final String title;
+        private final Supplier<List<BlockPos>> cells;
+        private final Groups groups;
+        private Iterator<BlockPos> left;
+
+        private Visible(BoryaEntity who, String title, Supplier<List<BlockPos>> cells) {
+            this.who = who;
+            this.title = title;
+            this.cells = cells;
+            this.groups = new Groups(who);
+        }
+
+        @Override
+        public String get() {
+            if (this.left == null) {
+                this.left = this.cells.get().stream().sorted(Comparator.comparingDouble(p -> p.distSqr(this.who.blockPosition()))).limit(BLOCK_CHECKS).iterator();
+                return null;
+            }
+            for (int i = 0; i < CHECKS_AT_ONCE && this.left.hasNext(); i++) {
+                BlockPos cell = this.left.next();
+                if (Sights.sawInCell(this.who, cell)) {
+                    this.groups.add(this.who.level().getBlockState(cell).getBlock().getName().getString(), cell.getCenter(), 1);
+                }
+            }
+            return this.left.hasNext() ? null : titled(this.title, this.groups.words());
+        }
     }
 
     private static String sounds(BoryaEntity who) {
         Groups groups = new Groups(who);
         who.ears().exists(who.level().getGameTime(), sound -> {
             if (sound.who2() != who) {
-                groups.add(sound(sound), sound.where());
+                groups.add(sound(sound), sound.where(), 1);
             }
             return false;
         });
@@ -191,21 +296,27 @@ final class Surroundings {
     }
 
     private static String side(BoryaEntity who, Vec3 point) {
-        double toward = Math.toDegrees(Math.atan2(-(point.x - who.getX()), point.z - who.getZ()));
-        double turn = net.minecraft.util.Mth.wrapDegrees(toward - who.getYHeadRot());
+        return side(who.position(), who.getYHeadRot(), point);
+    }
+
+    static String side(Vec3 from, float facing, Vec3 point) {
+        double toward = Math.toDegrees(Math.atan2(-(point.x - from.x), point.z - from.z));
+        double turn = net.minecraft.util.Mth.wrapDegrees(toward - facing);
         return Math.abs(turn) <= 45.0 ? "впереди" : Math.abs(turn) >= 135.0 ? "сзади" : turn > 0.0 ? "справа" : "слева";
     }
 
     private static final class Groups {
         private final BoryaEntity who;
         private final Map<String, List<Vec3>> all = new LinkedHashMap<>();
+        private final Map<String, Integer> counts = new LinkedHashMap<>();
 
         private Groups(BoryaEntity who) {
             this.who = who;
         }
 
-        private void add(String name, Vec3 where) {
+        private void add(String name, Vec3 where, int count) {
             this.all.computeIfAbsent(name, n -> new ArrayList<>()).add(where);
+            this.counts.merge(name, count, Integer::sum);
         }
 
         private boolean isEmpty() {
@@ -221,7 +332,7 @@ final class Surroundings {
                     List<Vec3> where = one.getValue();
                     Vec3 nearest = where.stream().min(Comparator.comparingDouble(p -> p.distanceTo(this.who.position()))).orElseThrow();
                     boolean scattered = where.stream().map(p -> side(this.who, p)).distinct().count() > 1;
-                    words.add(one.getKey() + " — " + where.size() + " (" + (scattered ? "с разных сторон" : place(this.who, nearest)) + ")");
+                    words.add(one.getKey() + " — " + this.counts.get(one.getKey()) + " (" + (scattered ? "с разных сторон" : place(this.who, nearest)) + ")");
                 });
             return String.join("; ", words);
         }

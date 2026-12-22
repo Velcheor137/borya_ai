@@ -109,6 +109,16 @@ public final class DigsStone implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return true;
+    }
+
+    @Override
+    public String why(BoryaEntity who) {
+        return "запасает камень себе на инструменты";
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (who.level() instanceof ServerLevel world3
             && WoodenThings.mines2()

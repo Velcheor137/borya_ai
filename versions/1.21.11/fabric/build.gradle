@@ -34,7 +34,7 @@ sourceSets {
     }
     test {
         java {
-            srcDirs = ['../common/src/test/java']
+            srcDirs = ['src/test/java', '../common/src/test/java']
         }
     }
 }

@@ -19,7 +19,7 @@ public class FriendRenderer extends HumanoidMobRenderer<FriendEntity, AvatarRend
     }
 
     public AvatarRenderState createRenderState() {
-        return new AvatarRenderState();
+        return new OwnState();
     }
 
     public Identifier getTextureLocation(AvatarRenderState state) {

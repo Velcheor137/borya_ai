@@ -5,8 +5,7 @@
 	"client": [
 		"BoryaOptions",
 		"ExampleClientMixin",
-		"ExposureViewfinderSpeech",
-		"GuiTexts",
+		"OwnStateRenderer",
 		"ParticleLightFromWindow"
 	],
 	"injectors": {

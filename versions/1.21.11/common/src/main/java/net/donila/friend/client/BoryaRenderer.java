@@ -2,19 +2,16 @@ package net.donila.friend.client;
 
 import net.donila.friend.platform.ClientOnly;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.module.exposure.ExposurePose;
 import net.donila.friend.entity.WalkerEntity;
 import net.minecraft.client.model.HumanoidModel.ArmPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -24,8 +21,9 @@ import net.minecraft.world.phys.Vec3;
 @ClientOnly
 public class BoryaRenderer extends WalkerRenderer {
     public BoryaRenderer(Context context) {
-        super(context, BoryaSkins.byId(BoryaSkins.DEFAULT_ID).texture(), new BoryaModel(BoryaModel.createBodyLayer().bakeRoot()));
+        super(context, BoryaSkins.DEFAULT.texture(), new BoryaModel(BoryaModel.createBodyLayer().bakeRoot()));
         this.addLayer(new FaceLayer(this));
+        this.addLayer(new HatLayer(this));
         this.addLayer(
             new HumanoidArmorLayer<>(
                 this,
@@ -36,7 +34,7 @@ public class BoryaRenderer extends WalkerRenderer {
     }
 
     public Identifier getTextureLocation(AvatarRenderState state) {
-        return BoryaSkins.get().texture();
+        return BoryaLook.skin();
     }
 
     protected ArmPose getArmPose(WalkerEntity who, HumanoidArm arm) {
@@ -69,13 +67,6 @@ public class BoryaRenderer extends WalkerRenderer {
             }
         } else {
             super.extractRenderState(who, state, share2Frame);
-        }
-    }
-
-    public void submit(AvatarRenderState state, PoseStack pose, SubmitNodeCollector draws, CameraRenderState camera) {
-        super.submit(state, pose, draws, camera);
-        if (BubbleHud.aboveHead()) {
-            Bubbles.draw(((OwnState)state).who, pose, draws, camera);
         }
     }
 }

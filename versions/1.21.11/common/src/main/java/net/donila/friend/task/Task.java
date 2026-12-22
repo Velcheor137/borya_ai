@@ -28,4 +28,14 @@ public interface Task {
     default boolean hold2(BoryaEntity who) {
         return false;
     }
+
+    /** Work he has thought up himself: «перестань» stops it, and he does not begin it again for a day. */
+    default boolean ownWork(BoryaEntity who) {
+        return false;
+    }
+
+    /** What the work is for, in his words for the talk. */
+    default String why(BoryaEntity who) {
+        return "";
+    }
 }

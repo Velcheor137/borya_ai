@@ -75,6 +75,11 @@ public final class Husbandry implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return !who.askedBeast2();
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (!OpenSkills.husbandry() || !HouseholdChests.mayWork(who)) {
             return false;

@@ -103,6 +103,16 @@ public final class Blocks implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return true;
+    }
+
+    @Override
+    public String why(BoryaEntity who) {
+        return "запасает блоки, чтобы строить себе мостики и ступеньки; есть " + BlockStock.all2(who) + " из " + BlockStock.FULL;
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (!BlockStock.off()
             && !who.ordered()
@@ -115,15 +125,17 @@ public final class Blocks implements Task {
                 return false;
             } else {
                 BlockStock stock = who.stockBlock();
+                // The stock itself is looked at every tenth tick: until then it still asks for more.
+                boolean full = BlockStock.all2(who) >= BlockStock.FULL;
                 if (now2 instanceof AtEntrance) {
-                    this.decision = stock.mayEntrance() ? Blocks.Step.ENTRANCE : null;
+                    this.decision = !full && stock.mayEntrance() ? Blocks.Step.ENTRANCE : null;
                     this.you = null;
                     return this.decision != null;
-                } else if (stock.mayNearby()) {
+                } else if (!full && stock.mayNearby()) {
                     this.decision = Blocks.Step.NEARBY;
                     this.you = stock.youNearest();
                     return this.you != null;
-                } else if (stock.mayThere()) {
+                } else if (!full && stock.mayThere()) {
                     this.decision = Blocks.Step.NEARBY;
                     this.you = null;
                     return true;
@@ -152,7 +164,7 @@ public final class Blocks implements Task {
                 return Blocks.Step.PLACED;
             } else if (var8 < 128 && sack.canAddItem(new ItemStack(Items.DIRT)) && chestHome(who, world3, home, false) != null) {
                 return Blocks.Step.TAKE;
-            } else if (stock.need() && BlockStock.day(world3) && !Sleep.youLayDown(world3, who) && !(who.meters().value("энергия") < 5.0)) {
+            } else if (var8 < BlockStock.FULL && stock.need() && BlockStock.day(world3) && !Sleep.youLayDown(world3, who) && !(who.meters().value("энергия") < 5.0)) {
                 BlockStock.Pit place3 = stock.place3(who, world3, home);
                 return place3 != null && (!world3.isRaining() || !world3.isRainingAt(place3.center.above(2))) ? Blocks.Step.DIG : null;
             } else {

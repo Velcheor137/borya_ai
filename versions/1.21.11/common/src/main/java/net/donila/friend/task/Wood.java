@@ -266,6 +266,16 @@ public final class Wood implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return who.firewood() != null && who.firewood().oneself;
+    }
+
+    @Override
+    public String why(BoryaEntity who) {
+        return this.ownWork(who) ? "рубит дерево себе на инструменты" : "";
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         Request r2 = who.firewood();
         if (!(who.level() instanceof ServerLevel world3 && !who.isSleeping() && !who.inFaint())) {
@@ -1360,7 +1370,7 @@ public final class Wood implements Task {
     }
 
     /** {@code minecraft:oak_log} is «oak», the way the chat names wood. */
-    private static String wood(Trees.Tree d3) {
+    public static String wood(Trees.Tree d3) {
         return BuiltInRegistries.BLOCK.getKey(d3.species()).getPath().replaceFirst("_(log|wood|stem|hyphae)$", "").replaceFirst("^stripped_", "");
     }
 

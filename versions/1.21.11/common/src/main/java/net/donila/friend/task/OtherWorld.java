@@ -181,7 +181,6 @@ public final class OtherWorld {
                     this.youReturn = false;
                     who.stop();
                     who.flip("ходить за мной", true);
-                    who.behindMeFromHere(you.blockPosition(), world3.getGameTime());
                     boolean willSay = Remark.say2(who, Lines.MINE_RETURN, null);
                     McFriend.LOGGER.info("Боря: ты догнал меня по дороге домой — снова «иди за мной»{}", willSay ? ", рад" : "");
                 }

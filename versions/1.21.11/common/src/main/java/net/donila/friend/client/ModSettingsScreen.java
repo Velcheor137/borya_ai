@@ -173,16 +173,12 @@ public final class ModSettingsScreen extends Screen {
     }
 
     private void initAppearance() {
-        place(3 * row, true);
+        place(2 * row, true);
         int x = innerX();
         int w = innerW();
         int y = contentY;
-        addCoatButton(x, y, w);
-        y += row;
-        addPress(speechLabel(), button -> {
-            BubbleHud.Where[] choices = BubbleHud.Where.values();
-            BubbleHud.where(choices[(BubbleHud.where().ordinal() + 1) % choices.length]);
-            button.setMessage(speechLabel());
+        addPress(Component.translatable("mcfriend.look.title"), button -> {
+            if (this.minecraft != null) this.minecraft.setScreen(new LookScreen(this));
         }, x, y, w);
         y += row;
         addPress(Component.translatable("mcfriend.settings.glow"), button -> {
@@ -602,27 +598,6 @@ public final class ModSettingsScreen extends Screen {
             case FINISH -> remote ? REMOTE_STEPS : STEPS;
             case HUB, CHAT -> 1;
         };
-    }
-
-    /** Same coat cycle as the button #154 added: {@code BoryaSkins.cycle()} writes {@code borya.skin} at once. */
-    private void addCoatButton(int x, int y, int w) {
-        addPress(skinLabel(), button -> {
-            BoryaSkins.cycle();
-            button.setMessage(skinLabel());
-        }, x, y, w);
-    }
-
-    private static Component skinLabel() {
-        return Component.translatable("mcfriend.settings.skin", BoryaSkins.get().name());
-    }
-
-    private static Component speechLabel() {
-        String key = switch (BubbleHud.where()) {
-            case ABOVE_HEAD -> "mcfriend.settings.speech.head";
-            case ABOVE_INVENTORY -> "mcfriend.settings.speech.inventory";
-            case AND_THERE_AND_THERE -> "mcfriend.settings.speech.both";
-        };
-        return Component.translatable(key);
     }
 
     private static Component hearingLine() {

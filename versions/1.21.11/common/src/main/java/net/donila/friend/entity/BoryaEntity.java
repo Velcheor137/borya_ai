@@ -385,6 +385,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private final RainTalk aboutRain = new RainTalk();
     private final Diary diary = new Diary();
     private final Memories memories = new Memories();
+    private long restTo;
     private static final int GATHER_EVERY = 10;
     private int sinceGathered;
     private final Map<String, BoryaEntity.Wants> wants;
@@ -421,8 +422,6 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     public static final String FROM_CHEST = "брать из моих сундуков";
     public static final String LLM = "говорить через ЛЛМ";
     private final Map<String, Boolean> switches;
-    private BlockPos behindMePlace;
-    private long behindMeWith;
     private final HomeBuilding homeBuilding = new HomeBuilding();
     private final Tasks tasks;
     private boolean ordered;
@@ -2526,6 +2525,24 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         return this.memories;
     }
 
+    /** The player told him to stop: he drops the work he thought up himself and begins none for a day. */
+    public void rest() {
+        this.restTo = this.level().getGameTime() + 24000L;
+        Task now = this.tasks().current();
+        if (now != null && now.ownWork(this)) {
+            this.tasks().interrupted(this, "игрок попросил перестать");
+        }
+        Wood.oneselfThrow(this);
+    }
+
+    public void restEnough() {
+        this.restTo = 0L;
+    }
+
+    public boolean resting() {
+        return this.level().getGameTime() < this.restTo;
+    }
+
     public Diary diary() {
         return this.diary;
     }
@@ -3244,23 +3261,6 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         if (this.switches.containsKey(name)) {
             this.switches.put(name, on);
         }
-
-        if ("ходить за мной".equals(name)) {
-            this.behindMePlace = null;
-        }
-    }
-
-    public BlockPos behindMePlace() {
-        return this.behindMePlace;
-    }
-
-    public long behindMeWith() {
-        return this.behindMeWith;
-    }
-
-    public void behindMeFromHere(BlockPos place3, long with) {
-        this.behindMePlace = place3;
-        this.behindMeWith = with;
     }
 
     private static String round(double raw) {
@@ -3850,8 +3850,6 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.stockTree.readIt(nbt, this.level().getGameTime());
         this.stockIron.readIt(nbt);
         this.grove.readIt(nbt, this.level().getGameTime());
-        this.behindMePlace = nbt.contains("ЗаМнойМесто") ? BlockPos.of(nbt.getLongOr("ЗаМнойМесто", 0L)) : null;
-        this.behindMeWith = nbt.getLongOr("ЗаМнойС", 0L);
         this.wokeHimIn = nbt.contains("РазбудилиВ") ? Math.min(nbt.getLongOr("РазбудилиВ", 0L), this.level().getGameTime()) : -1L;
         this.wokeHimToMorning = nbt.getBooleanOr("РазбудилиДоУтра", false);
         this.wokeHimWithoutStrength = nbt.getBooleanOr("РазбудилиБезСил", false);
@@ -3877,6 +3875,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.notes.load(nbt);
         this.diary.load(nbt);
         MemoryTag.load(this.memories, nbt);
+        this.restTo = nbt.getLongOr("RestTo", 0L);
         this.home.load(nbt);
         this.bed.load(nbt);
         this.eventHome.load(nbt, this.level().getGameTime());
@@ -3959,11 +3958,6 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.stockTree.saved(nbt);
         this.stockIron.saved(nbt);
         this.grove.saved(nbt);
-        if (this.behindMePlace != null) {
-            nbt.putLong("ЗаМнойМесто", this.behindMePlace.asLong());
-        }
-
-        nbt.putLong("ЗаМнойС", this.behindMeWith);
         nbt.putLong("РазбудилиВ", this.wokeHimIn);
         nbt.putBoolean("РазбудилиДоУтра", this.wokeHimToMorning);
         nbt.putBoolean("РазбудилиБезСил", this.wokeHimWithoutStrength);
@@ -3977,6 +3971,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.notes.save(nbt);
         this.diary.save(nbt);
         MemoryTag.save(this.memories, nbt);
+        nbt.putLong("RestTo", this.restTo);
         this.home.save(nbt);
         this.bed.save(nbt);
         this.eventHome.save(nbt);

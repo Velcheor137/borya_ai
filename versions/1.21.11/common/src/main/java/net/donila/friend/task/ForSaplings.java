@@ -45,6 +45,16 @@ public final class ForSaplings implements Task {
     }
 
     @Override
+    public boolean ownWork(BoryaEntity who) {
+        return true;
+    }
+
+    @Override
+    public String why(BoryaEntity who) {
+        return "собирает саженцы, чтобы посадить рощу";
+    }
+
+    @Override
     public boolean claims(BoryaEntity who) {
         if (who.tasks().current() == this) {
             return !this.ended;

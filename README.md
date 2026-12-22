@@ -66,6 +66,15 @@ Your messages to Borya and a description of what he sees around him go to the pr
 look”, lets him sometimes send a picture from his eyes. The key is stored as plain text in `config/mcfriend.json`. His
 character can be replaced with your own `config/mcfriend/prompts/borya-system.ru.txt`.
 
+In this version Borya's lines are written in the chat, there are no bubbles over his head. If he has started digging or
+chopping on his own, say “Боря, перестань”: he will not take up work of his own until the next day.
+
+### Wardrobe (Fabric 1.21.11 only)
+
+Mod settings → **“Appearance”** → **“Borya's wardrobe”**: coat, clothes, hat and their colours, with Borya shown beside
+them. Put your own skins (64×64 PNG, the same as for a player, slim arms fit best) in `config/mcfriend/skins`. The outfit
+is seen only on your computer.
+
 ## Languages
 
 The interface and Borya's lines follow the player's language: Russian (`ru_*`) gets Russian, English

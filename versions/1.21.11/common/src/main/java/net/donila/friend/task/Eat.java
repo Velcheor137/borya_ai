@@ -166,7 +166,6 @@ public final class Eat implements Task {
     private int chew2;
     private boolean towardThrowWent;
     private long towardThrowSentOff;
-    private boolean leaveWithButton;
     private long goldIn;
     private long fromGaveOwnIn;
     private long grumbleIn;
@@ -319,7 +318,6 @@ public final class Eat implements Task {
         this.wasTowardYou.clear();
         this.trip = -1;
         this.sentOff = null;
-        this.leaveWithButton = false;
         double sated = satiety(who);
         if (FriendModules.ridingWithPlayer(who)) {
             ItemStack meal = choice(who, sated);
@@ -579,12 +577,6 @@ public final class Eat implements Task {
             who.stopUsingItem();
         }
 
-        if (this.leaveWithButton && who.switched("ходить за мной")) {
-            who.behindMeFromHere(null, 0L);
-            McFriend.LOGGER.info("Боря: с «Иди за мной» ходил есть — полминуты стоянки считаю заново");
-        }
-
-        this.leaveWithButton = false;
         this.foreign = null;
         this.tookOff(who);
         this.fromGiveBack(who);
@@ -829,7 +821,6 @@ public final class Eat implements Task {
 
     private void leave(BoryaEntity who) {
         if (who.switched("ходить за мной")) {
-            this.leaveWithButton = true;
             if (!who.hunger().leaveWithButton()) {
                 who.hunger().leaveWithButton(true);
                 Remark.say2(who, Lines.FOOD_DESCENTS, null);

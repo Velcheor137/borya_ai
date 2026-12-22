@@ -28,7 +28,7 @@ public final class FrameMeter {
             if (ms >= 40.0) {
                 stalls++;
                 worst = Math.max(worst, ms);
-                McFriend.LOGGER.warn("КАДР ЗАСТРЯЛ: {} мс{}", String.format("%.0f", ms), ms >= 100.0 ? " — это уже видно невооружённым глазом" : "");
+                McFriend.LOGGER.debug("КАДР ЗАСТРЯЛ: {} мс{}", String.format("%.0f", ms), ms >= 100.0 ? " — это уже видно невооружённым глазом" : "");
             }
 
             if (now - windowBegan >= 60000000000L) {

@@ -7,6 +7,7 @@ import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.settings.AiSettings;
+import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.wheel.WheelShow;
 import net.donila.friend.wood.Axes;
@@ -86,6 +87,12 @@ final class Deeds {
     static Outcome perform(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply) {
         Reply.Call call = reply.call();
         switch (deed) {
+            case REST:
+                borya.rest();
+                return say(player, borya, reply.text().isEmpty() ? "Ладно, бросил." : reply.text(), deed.event);
+            case OWN_WORK:
+                borya.restEnough();
+                return say(player, borya, reply.text().isEmpty() ? "О, пойду поработаю." : reply.text(), deed.event);
             case REMEMBER:
                 return remember(player, borya, call);
             case FORGET:
@@ -202,6 +209,11 @@ final class Deeds {
 
     /** «Стоп» works without the model and the network. */
     static String stop(ServerPlayer player, BoryaEntity borya, boolean waited) {
+        if (borya.tasks().current() instanceof Task own && own.ownWork(borya)) {
+            borya.rest();
+            BoryaChat.speak(player, borya, "Ладно, бросил. Сегодня больше не буду.");
+            return Deed.REST.event;
+        }
         List<WheelShow.Answer> buttons = Wheel.answer(player, borya, null);
         List<Deed> stops = new ArrayList<>();
         for (Deed deed : List.of(Deed.STOP_WOOD, Deed.STOP_MINE, Deed.STOP_GUIDE)) {
@@ -308,7 +320,7 @@ final class Deeds {
             case STOP_GUIDE -> "он никуда не ведёт";
             case STOP_WOOD -> "он сейчас не рубит";
             case STOP_MINE -> "он сейчас не в шахте";
-            case MINE -> "сам ходить в шахту он ещё не научился";
+            case MINE -> "сам ходить в шахту он ещё не научился, это открывается в окне навыков (клавиша K)";
             case OUR_HOME -> "рядом нет верстака, или это место уже дом";
             case GIVE_ORE -> "руду он отдаёт только в шахте";
             default -> "сейчас не получится";

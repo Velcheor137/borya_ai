@@ -154,7 +154,6 @@ public final class Lines {
     public static final Identifier BED_OCCUPIED = McFriend.id("bed_taken");
     public static final Identifier YIELDS = McFriend.id("bed_yield");
     public static final Identifier GO_BEHIND_BY_YOU = McFriend.id("follow_me");
-    public static final Identifier BEHIND_ME_GRIP = McFriend.id("follow_release");
     public static final Identifier GAVE_CHANGE_DUE = McFriend.id("hit_back");
     public static final Identifier ANGRY = McFriend.id("angry_refuse");
     public static final Identifier MINE_NOT_USEFUL = McFriend.id("follow_mine_stop");
@@ -923,7 +922,6 @@ public final class Lines {
         BED_OCCUPIED,
         YIELDS,
         GO_BEHIND_BY_YOU,
-        BEHIND_ME_GRIP,
         MINE_NOT_USEFUL,
         MINE_HOME,
         MINE_LEFT_PLACE,
@@ -2362,6 +2360,20 @@ public final class Lines {
 
             for (Lines.Piece toward : this.piece2) {
                 all.append(all.isEmpty() ? "" : " ").append(toward.word2());
+            }
+
+            return all.toString();
+        }
+
+        /** The whole line in the language of the player, without the pieces that are only a purr. */
+        public String textFor(String locale) {
+            StringBuilder all = new StringBuilder();
+
+            for (Lines.Piece toward : this.piece2) {
+                String part = toward.textFor(locale);
+                if (!part.isBlank()) {
+                    all.append(all.isEmpty() ? "" : " ").append(part);
+                }
             }
 
             return all.toString();

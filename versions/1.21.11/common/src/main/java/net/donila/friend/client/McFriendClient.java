@@ -16,6 +16,7 @@ import net.donila.friend.client.wheel.WheelScreen;
 import net.donila.friend.debug.BoxReport;
 import net.donila.friend.debug.ChiselMode;
 import net.donila.friend.talk.CarrySpeech;
+import net.donila.friend.talk.Sounds;
 import net.donila.friend.debug.HoldKeys;
 import net.donila.friend.debug.PathReport;
 import net.donila.friend.debug.RouteReport;
@@ -72,7 +73,6 @@ public class McFriendClient {
         openSkills = Platform.get().client().registerKeyBinding(new KeyMapping("key.mcfriend.skills", Type.KEYSYM, 75, McFriendClient.KEYS));
         SkillsScreen.key = openSkills;
         openWheel = Platform.get().client().registerKeyBinding(new KeyMapping("key.mcfriend.wheel", Type.KEYSYM, 82, McFriendClient.KEYS));
-        BubbleHud.loadSettings();
         WheelScreen.key = openWheel;
         ClientCheck.register();
         openMark = Platform.get().client().registerKeyBinding(new KeyMapping("key.mcfriend.mark", Type.KEYSYM, 66, McFriendClient.KEYS));
@@ -88,7 +88,11 @@ public class McFriendClient {
         Platform.get().network().onClient(PathReport.TYPE, (payload, context) -> PathDebugRenderer.accept(payload));
         Platform.get().network().onClient(RouteReport.TYPE, (payload, context) -> RouteDebugRenderer.accept(payload));
         Platform.get().network().onClient(ChiselMode.TYPE, (payload, context) -> context.client().execute(() -> ChiselRenderer.showing(payload.on())));
-        Platform.get().network().onClient(CarrySpeech.TYPE, (payload, context) -> context.client().execute(() -> BubbleHud.showCarrySpeech(payload)));
+        Platform.get().network().onClient(CarrySpeech.TYPE, (payload, context) -> context.client().execute(() -> {
+            if (context.client().player != null) {
+                Sounds.meow(context.client().player, payload.mood());
+            }
+        }));
         Platform.get().network().onClient(
             TraceMode.TYPE, (payload, context) -> context.client().execute(() -> Tracer.set(context.client(), payload.on()))
         );
@@ -149,7 +153,6 @@ public class McFriendClient {
             }
         });
         Platform.get().client().hud((canvas, share2) -> {
-            BubbleHud.draw(canvas);
             PointerHud.render(canvas, share2.getGameTimeDeltaPartialTick(false));
             RecoveryHud.render(canvas);
         });

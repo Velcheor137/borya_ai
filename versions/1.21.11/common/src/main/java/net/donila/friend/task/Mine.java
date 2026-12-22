@@ -255,7 +255,6 @@ public final class Mine {
                     } else if (++this.inARow >= 6) {
                         this.inARow = 0;
                         this.inPlace = false;
-                        who.behindMeFromHere(you.blockPosition(), world3.getGameTime());
                         McFriend.LOGGER.info("Боря: мы оба вышли из-под земли — «Иди за мной» снова можно выключить");
                     }
                 } else {

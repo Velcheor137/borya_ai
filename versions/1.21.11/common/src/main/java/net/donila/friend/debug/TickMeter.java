@@ -44,7 +44,7 @@ public final class TickMeter {
         }
 
         double theirs = ms - searchMs;
-        if (ms >= 50.0 || theirs >= 25.0) {
+        if (ms >= 50.0) {
             McFriend.LOGGER
                 .warn(
                     "ТИК РАСТЯНУЛСЯ: {} мс (норма {}) | поиск пути {} мс за {} раз | виноват {}",
