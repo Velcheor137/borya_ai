@@ -79,6 +79,7 @@
 | Цель | MC | Лоадер | Папка | Java |
 |---|---|---|---|---|
 | `common` | 1.21.1 | — (нейтральный код) | `common/` | 21 |
+| Fabric 1.21.11 | 1.21.11 | Fabric Loader 0.18.4, API 0.141.7 | `versions/1.21.11/fabric/` | 21 |
 | Fabric 1.21.1 | 1.21.1 | Fabric Loader 0.16.14, API 0.116.15 | `loaders/fabric-1.21.1/` | 21 |
 | Forge 1.21.1 | 1.21.1 | Forge 52.1.20 | `loaders/forge-1.21.1/` | 21 |
 | NeoForge 1.21.1 | 1.21.1 | NeoForge 21.1.209 | `loaders/neoforge-1.21.1/` | 21 |

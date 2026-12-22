@@ -25,6 +25,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - target: 1.21.11-fabric
+            dir: versions/1.21.11/fabric
           - target: 1.21.1-fabric
             dir: loaders/fabric-1.21.1
           - target: 1.21.1-forge

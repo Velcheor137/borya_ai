@@ -6,6 +6,7 @@
   "item.mcfriend.marker": "マーカー",
   "item.mcfriend.gauge": "メジャー",
   "category.mcfriend": "McFriend",
+  "key.category.mcfriend.keys": "McFriend",
   "key.mcfriend.toggle_eyes": "視覚フィルターを表示",
   "key.mcfriend.toggle_paths": "ルートを表示",
   "key.mcfriend.toggle_route": "ルートのタイル",

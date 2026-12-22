@@ -1,0 +1,79 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.14.10'
+}
+
+apply from: '../../../gradle/mod-version.gradle'
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// Общий код версии лежит в ../common, ресурсы — в корневом common.
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src/main/java', '../common/src/main/java', '../modules/api/src/main/java'] +
+                    ['recovery', 'pingwheel', 'exposure', 'delight', 'create', 'boats', 'carryon', 'dynamictrees', 'patpat', 'handlight', 'adastra', 'emotecraft', 'combat'].collect { "../modules/${it}/java" }
+        }
+        resources {
+            srcDirs = ['src/main/resources', '../common/src/main/resources']
+        }
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '20000']
+}
+
+// Файл с тем же путём в ../common/src/main/resources перекрывает общий.
+def sharedResources = file('../../../common/src/main/resources')
+def versionResources = file('../common/src/main/resources')
+processResources {
+    inputs.property 'version', project.version
+    from(sharedResources) {
+        exclude { element -> !element.directory && new File(versionResources, element.relativePath.pathString).exists() }
+    }
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+jar {
+    from('src/main/resources/LICENSE_mcfriend') {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
+
+tasks.register('checkCommonPurity') {
+    group = 'verification'
+    description = 'Fails if anything under common/ references a loader API.'
+    doLast {
+        def offenders = fileTree('../common/src/main/java') { include '**/*.java' }.filter { f ->
+            f.getText('UTF-8') =~ /net\.(fabricmc|minecraftforge|neoforged)/
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException('common/ is not loader-neutral:\n' + offenders.join('\n'))
+        }
+    }
+}
+
+check.dependsOn 'checkCommonPurity'

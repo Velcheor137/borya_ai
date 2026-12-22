@@ -96,6 +96,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - target: fabric-1.21.11
+            dir: versions/1.21.11/fabric
+            java: "21"
+            asset_suffix: 1.21.11-fabric
           - target: fabric-1.21.1
             dir: loaders/fabric-1.21.1
             java: "21"
@@ -202,6 +206,7 @@ jobs:
           set -euo pipefail
 
           expected=(
+            "mcfriend-${VER}-1.21.11-fabric.jar"
             "mcfriend-${VER}-1.21.1-fabric.jar"
             "mcfriend-${VER}-1.21.1-forge.jar"
             "mcfriend-${VER}-1.21.1-neoforge.jar"

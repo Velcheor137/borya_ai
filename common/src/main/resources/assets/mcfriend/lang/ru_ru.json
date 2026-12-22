@@ -16,6 +16,7 @@
   "item.mcfriend.marker": "Разметка",
   "item.mcfriend.gauge": "Мерка",
   "category.mcfriend": "McFriend",
+  "key.category.mcfriend.keys": "McFriend",
   "key.mcfriend.toggle_eyes": "Показать фильтры зрения",
   "key.mcfriend.toggle_paths": "Показать маршруты",
   "key.mcfriend.toggle_route": "Плитки маршрута",

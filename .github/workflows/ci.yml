@@ -42,6 +42,7 @@ jobs:
             common/src/main/java
             versions/forge-1.20.1/common/src/main/java
             versions/1.16.5/common/src/main/java
+            versions/1.21.11/common/src/main/java
           )
           pattern='net\.fabricmc|net\.minecraftforge|net\.neoforged'
           fail=0
@@ -73,6 +74,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - target: fabric-1.21.11
+            dir: versions/1.21.11/fabric
+            java: "21"
           - target: fabric-1.21.1
             dir: loaders/fabric-1.21.1
             java: "21"
@@ -162,7 +166,7 @@ jobs:
             ${{ matrix.dir }}/forge-client.log
 
       - name: Exercise packaged integrations and inventory migration
-        if: matrix.target != 'neoforge-1.20.1'
+        if: matrix.target != 'neoforge-1.20.1' && matrix.target != 'fabric-1.21.11'
         run: |
           set -euo pipefail
           jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"

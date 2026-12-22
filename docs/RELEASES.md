@@ -58,6 +58,7 @@ Fabric указывается обязательная зависимость Fa
 
 | Цель | Папка | Команда |
 |---|---|---|
+| Fabric 1.21.11 | `versions/1.21.11/fabric/` | `gradlew build` |
 | Fabric 1.21.1 | `loaders/fabric-1.21.1/` | `gradlew build` |
 | Forge 1.21.1 | `loaders/forge-1.21.1/` | `gradlew build` |
 | NeoForge 1.21.1 | `loaders/neoforge-1.21.1/` | `gradlew build` |

@@ -34,6 +34,7 @@ release_channel() {
 # Печатает строки: <суффикс файла> <mc> <loader> <java>
 publish_targets() {
   cat <<'EOF'
+1.21.11-fabric 1.21.11 fabric 21
 1.21.1-fabric 1.21.1 fabric 21
 1.21.1-forge 1.21.1 forge 21
 1.21.1-neoforge 1.21.1 neoforge 21

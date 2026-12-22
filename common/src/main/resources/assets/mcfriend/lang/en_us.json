@@ -16,6 +16,7 @@
   "item.mcfriend.marker": "Marker",
   "item.mcfriend.gauge": "Gauge",
   "category.mcfriend": "McFriend",
+  "key.category.mcfriend.keys": "McFriend",
   "key.mcfriend.toggle_eyes": "Show vision filters",
   "key.mcfriend.toggle_paths": "Show paths",
   "key.mcfriend.toggle_route": "Route tiles",
