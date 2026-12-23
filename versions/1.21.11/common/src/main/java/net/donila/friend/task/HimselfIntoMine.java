@@ -2347,6 +2347,7 @@ public final class HimselfIntoMine implements Task {
                 world3.sendParticles(ParticleTypes.HAPPY_VILLAGER, middle.x, middle.y, middle.z, 14, 0.45, 0.45, 0.45, 0.0);
             }
 
+            who.life().tally.broke(world3.getBlockState(b));
             world3.destroyBlock(b, true, who);
             who.underBack(b);
             if (pickaxe.isDamageableItem()) {
@@ -2384,6 +2385,7 @@ public final class HimselfIntoMine implements Task {
             }
 
             boolean take2 = blockForBuilding(s) && Burrow.block(who) < 128 && !Excess.packed(who);
+            who.life().tally.broke(s);
             world3.destroyBlock(where, take2, who);
             if (take2) {
                 who.underBack(where);

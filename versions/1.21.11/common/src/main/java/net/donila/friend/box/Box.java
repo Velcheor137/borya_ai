@@ -1,6 +1,8 @@
 package net.donila.friend.box;
 
+import java.util.List;
 import java.util.function.Predicate;
+import net.donila.friend.home.OwnChests;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvent;
@@ -27,7 +29,19 @@ public final class Box {
     private Box() {
     }
 
+    /** His own chests are a secret: every other work of his passes them by. */
     public static Container at(Level level, BlockPos where) {
+        return OwnChests.is(level, where) ? null : inside(level, where);
+    }
+
+    /** The other half of a double chest, or nothing. */
+    public static List<BlockPos> half(Level level, BlockPos where) {
+        BlockState state = level.getBlockState(where);
+        return state.getBlock() instanceof ChestBlock && state.getValue(BlockStateProperties.CHEST_TYPE) != ChestType.SINGLE
+            ? List.of(where.relative(ChestBlock.getConnectedDirection(state))) : List.of();
+    }
+
+    public static Container inside(Level level, BlockPos where) {
         if (trapped(level, where)) {
             return null;
         } else {

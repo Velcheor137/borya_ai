@@ -7,12 +7,19 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import net.donila.friend.McFriend;
+import net.donila.friend.diagnostics.StuckGuard;
 import net.donila.friend.module.FriendModules;
 import net.donila.friend.module.recovery.RecoveryTask;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.errand.Hitch;
+import net.donila.friend.move.Terrain;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.nodes.built.Built;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class Tasks {
     private static final int BROKEN_TICKS = 600;
@@ -22,6 +29,9 @@ public final class Tasks {
     private Task current;
     private Task pushesOut;
     private int broken;
+    private static final int ASIDE = 80;
+    private static final int ASIDE_TRIES = 24;
+    private final StuckGuard stuck = new StuckGuard();
     private final Idle boatIdle = new Idle(true, 50.0F);
     private int boatTalkIn = -1;
 
@@ -74,6 +84,10 @@ public final class Tasks {
                 new HoldsValuable(),
                 new Eat(),
                 new DoesErrand(),
+                new SavesThings(),
+                new CraftsForYou(),
+                new DoesChore(),
+                new Fishing(),
                 new Gestures(),
                 new AsksForPiece(),
                 new AsksIntoMine(),
@@ -102,8 +116,10 @@ public final class Tasks {
                 new Farming(),
                 new Husbandry(),
                 new ClearsArea(),
+                new BuildsPlan(),
                 new DigsStone(),
                 new Blocks(),
+                new Treasures(),
                 new MakesThings(),
                 new HomeIdle(),
                 new AtEntrance(),
@@ -184,6 +200,7 @@ public final class Tasks {
     }
 
     public void tick(BoryaEntity who) {
+        this.watches(who);
         if (this.broken > 0) {
             this.broken--;
         } else {
@@ -237,6 +254,31 @@ public final class Tasks {
         }
     }
 
+    /** Half a minute on one spot although he wants to walk: he steps aside and tries again from there. */
+    private void watches(BoryaEntity who) {
+        if (!(who.level() instanceof ServerLevel world) || !this.stuck.stuck(who.getX(), who.getY(), who.getZ(),
+                who.goalsMove() != null && !who.isSleeping() && !who.inFaint() && !who.ordered() && !who.getsOut())) {
+            return;
+        }
+        long now = world.getGameTime();
+        String what = this.current == null ? "без дела" : "«" + this.current.name() + "»";
+        BlockState ahead = world.getBlockState(BlockPos.containing(who.getEyePosition().add(who.getForward())));
+        String words = "застрял у " + who.blockPosition().toShortString() + ", " + what + ", перед ним " + BuiltInRegistries.BLOCK.getKey(ahead.getBlock()).getPath();
+        McFriend.LOGGER.warn("Боря: {}", words);
+        who.life().log.add(now, words);
+        who.hitch().met(Hitch.Reason.NO_ROAD, "туда, куда шёл", now);
+        this.drop(who, "застрял, пробует другой путь", true);
+        who.stop();
+        for (int i = 0; i < ASIDE_TRIES; i++) {
+            BlockPos side = who.blockPosition().offset(who.getRandom().nextInt(9) - 4, who.getRandom().nextInt(3) - 1, who.getRandom().nextInt(9) - 4);
+            if (side.distManhattan(who.blockPosition()) > 1 && Terrain.standable(world, side, who.getBbHeight()) && who.sendTo(side)) {
+                // Works wait until he is there.
+                this.broken = ASIDE;
+                return;
+            }
+        }
+    }
+
     private void step(BoryaEntity who) {
         if (who.ordered()) {
             this.drop(who, "приказ человека", true);
@@ -275,6 +317,7 @@ public final class Tasks {
 
                     this.current = task;
                     McFriend.LOGGER.info("Боря: взялся за «{}»", task.name());
+                    who.life().log.add(who.level().getGameTime(), "взялся за «" + task.name() + "» у " + who.blockPosition().toShortString());
                     task.begin(who);
                     break;
                 }
@@ -299,6 +342,7 @@ public final class Tasks {
             Task was = this.current;
             this.current = null;
             McFriend.LOGGER.info("Боря: бросил «{}» — {}", was.name(), why);
+            who.life().log.add(who.level().getGameTime(), "бросил «" + was.name() + "» — " + why);
             if (interrupted && (!(was instanceof Foe) || !(this.pushesOut instanceof Fight))) {
                 who.bubble().breakOff(was);
             }

@@ -22,6 +22,12 @@ public class ModEntities {
         Builder.of(BoryaEntity::new, MobCategory.CREATURE).sized(0.6F, 1.8F).clientTrackingRange(10).build(Mc.entityKey("borya"))
     );
 
+    public static final EntityType<BoryaBobber> BOBBER = (EntityType<BoryaBobber>)Platform.get().registry().register(
+        BuiltInRegistries.ENTITY_TYPE,
+        McFriend.id("borya_bobber"),
+        Builder.<BoryaBobber>of(BoryaBobber::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(2).noSave().noSummon().build(Mc.entityKey("borya_bobber"))
+    );
+
     public static void register() {
         Platform.get().registry().entityAttributes(FRIEND, FriendEntity::createAttributes);
         Platform.get().registry().entityAttributes(WALKER, WalkerEntity::createAttributes);

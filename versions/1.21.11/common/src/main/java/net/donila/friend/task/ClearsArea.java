@@ -12,6 +12,8 @@ import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.box.Box;
 import net.donila.friend.chat.Notice;
+import net.donila.friend.craft.CraftOrder;
+import net.donila.friend.craft.Recipes;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.BoryaSack;
 import net.donila.friend.move.Breaking;
@@ -74,6 +76,8 @@ public final class ClearsArea implements Task {
     private static final String WANTS = "участок";
     private static final List<WoodenThings.Thing> TOOLS = List.of(WoodenThings.Thing.PICKAXE, WoodenThings.Thing.SHOVEL, WoodenThings.Thing.AXE);
     private static final int LID = 12;
+    /** So many blocks he makes himself at a time. */
+    private static final int AT_ONCE = 128;
     private static final double FAR = 128.0;
     private static final double HAND = 4.5;
     private static final double TIRED = 5.0;
@@ -96,6 +100,7 @@ public final class ClearsArea implements Task {
     private long shiftTo;
     /** Everything above this layer is clear already. */
     private int from;
+    private boolean again;
     private long restTo;
     private long lookIn = -1L;
     private boolean may;
@@ -143,13 +148,14 @@ public final class ClearsArea implements Task {
             return false;
         }
         long time = world.getGameTime();
-        if (this.lookIn < 0L || time - this.lookIn >= LOOK_EVERY || time < this.lookIn) {
+        if (this.job != now || this.lookIn < 0L || time - this.lookIn >= LOOK_EVERY || time < this.lookIn) {
             this.lookIn = time;
             if (this.job != now) {
                 this.job = now;
                 this.later.clear();
                 this.tries.clear();
                 this.lacks = null;
+                this.again = false;
                 this.noBlocks = false;
                 this.loot.clear();
                 this.askedIn = -ASK_AGAIN;
@@ -162,11 +168,11 @@ public final class ClearsArea implements Task {
     }
 
     /** What keeps him from digging, for the window of the tape. */
-    private String whyNot(BoryaEntity who, ServerLevel world, Clearing now) {
-        if (now.paused) {
+    static String notNow(BoryaEntity who, ServerLevel world, boolean paused, String dimension, Area area) {
+        if (paused) {
             return "Пауза";
         }
-        if (!world.dimension().identifier().toString().equals(now.dimension)) {
+        if (!world.dimension().identifier().toString().equals(dimension)) {
             return "Он в другом мире";
         }
         if (who.isSleeping()) {
@@ -187,8 +193,13 @@ public final class ClearsArea implements Task {
         if (who.meters().value("энергия") < TIRED) {
             return "Устал, отдыхает";
         }
-        if (now.area.distance(who.getX(), who.getY(), who.getZ()) > FAR) {
-            return "Участок далеко от него";
+        return area.distance(who.getX(), who.getY(), who.getZ()) > FAR ? "Участок далеко от него" : "";
+    }
+
+    private String whyNot(BoryaEntity who, ServerLevel world, Clearing now) {
+        String common = notNow(who, world, now.paused, now.dimension, now.area);
+        if (!common.isEmpty()) {
+            return common;
         }
         if (now.fill != null) {
             who.wanted(WANTS, e -> e.getItem().is(now.fill), world.getGameTime() + 2L * LOOK_EVERY);
@@ -196,6 +207,9 @@ public final class ClearsArea implements Task {
                 return "Нет места в сумке";
             }
             if (this.noBlocks && !now.tidy && blocks(who, now.fill) == 0 && this.blockChest(who, world) == null && this.dropped(who, world) == null) {
+                if (makes(who, now.whose, now.fill, now.total - now.dug)) {
+                    return "Мастерит блоки";
+                }
                 this.asksBlocks(who, world, now);
                 return "Кончились блоки";
             }
@@ -250,6 +264,23 @@ public final class ClearsArea implements Task {
                 .append(". ").append(String.format(Locale.ROOT, PlayerLanguage.tr(you, "Нужно ещё %s. Брось Боре или положи в сундук у участка."), Math.max(1, now.total - now.dug)));
             you.sendSystemMessage(Notice.line(you, Notice.Kind.ASK, words));
         }
+    }
+
+    /** Planks out of logs and the like: he makes himself what the work lacks, when there is something to make it of. */
+    static boolean makes(BoryaEntity who, java.util.UUID whose, Item item, int need) {
+        if (who.life().craft != null) {
+            return who.life().craft.to == CraftOrder.To.WORK;
+        }
+        if (!(who.level() instanceof ServerLevel world) || !(world.getPlayerByUUID(whose) instanceof ServerPlayer you) || you.distanceTo(who) > DoesErrand.YOU_FAR) {
+            return false;
+        }
+        for (int part = Math.clamp(need, 1, AT_ONCE); part > 0; part /= 4) {
+            if (CraftsForYou.plan(who, you, Recipes.id(item), part, false).ready()) {
+                who.life().craft = new CraftOrder(whose, Recipes.id(item), part, CraftOrder.To.WORK);
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ServerPlayer player(BoryaEntity who, Clearing now) {
@@ -570,6 +601,9 @@ public final class ClearsArea implements Task {
         }
 
         BlockState state = world.getBlockState(at);
+        if (this.lays && fill && !this.step) {
+            this.job.was(at, state);
+        }
         if (!this.lays && !this.removes && !this.ready(who, world, at, state)) {
             return;
         }
@@ -604,6 +638,7 @@ public final class ClearsArea implements Task {
             List<ItemStack> drops = Block.getDrops(state, world, at, null, who, hand);
             if (Burrow.diggingOut(who, world, at, this)) {
                 drops.forEach(s -> this.loot.add(s.getItem()));
+                this.job.was(at, state);
                 this.job.dug++;
                 if (wears && hand == who.getMainHandItem() && hand.isDamageableItem()) {
                     hand.hurtAndBreak(1, who, EquipmentSlot.MAINHAND);
@@ -789,7 +824,17 @@ public final class ClearsArea implements Task {
 
     private void finish(BoryaEntity who, ServerLevel world) {
         Clearing now = this.job;
+        if (!this.again && !now.left.isEmpty()) {
+            // What could not be reached in the middle of the work is often easy at its end.
+            this.again = true;
+            now.left.clear();
+            this.tries.clear();
+            this.later.clear();
+            this.from = now.area.top();
+            return;
+        }
         who.notWanted(WANTS);
+        who.life().finished(now);
         who.clearing(null);
         this.ended = true;
         McFriend.LOGGER.info("Боря: участок — готово: убрал {} из {}, не достал {}", now.dug, now.total, now.left.size());

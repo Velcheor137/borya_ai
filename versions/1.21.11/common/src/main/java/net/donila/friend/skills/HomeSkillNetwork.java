@@ -56,7 +56,7 @@ public final class HomeSkillNetwork {
         return state == null ? net.donila.friend.task.TaczCombat.available() : (state.reachable & TACZ_AVAILABLE) != 0;
     }
 
-    private static void broadcast(MinecraftServer server) {
+    public static void broadcast(MinecraftServer server) {
         State state = snapshot();
         if (state.equals(sent)) return;
         sent = state;

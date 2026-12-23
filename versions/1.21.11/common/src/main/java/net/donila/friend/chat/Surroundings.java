@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import net.donila.friend.diary.When;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.errand.Moment;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.Placed;
 import net.donila.friend.meter.Meters;
@@ -18,6 +19,7 @@ import net.donila.friend.okno.TaskLine;
 import net.donila.friend.perception.Ears;
 import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.OpenSkills;
+import net.donila.friend.tape.Blueprint;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.OtherWorld;
 import net.donila.friend.task.Sights;
@@ -68,6 +70,7 @@ final class Surroundings {
         LookAround look = new LookAround();
         look.part("самочувствие", () -> self(who, player, world));
         look.part("вещи при себе", () -> titled("При себе у Бори: ", things(who)));
+        look.part("блок перед игроком", () -> looksAt(player, world));
         if (shown) {
             look.part("показанное", () -> shown(who, player));
         }
@@ -126,6 +129,14 @@ final class Surroundings {
                 : "Боря его застраивает, " + new ItemStack(area.fill).getHoverName().getString() + " при себе " + ClearsArea.blocks(who, area.fill) + ", поставлено")
                 + " блоков " + area.dug + " из " + area.total + ", сейчас: " + TapeServer.status(who, area) + ".");
         }
+        Blueprint plan = who.life().plan;
+        if (plan != null) {
+            lines.add("Работа по просьбе игрока: Боря " + plan.name + ", готово блоков " + plan.done + " из " + plan.total + ", сейчас: " + TapeServer.status(who, plan) + ".");
+        }
+        if (!who.life().queue.isEmpty()) {
+            lines.add("Участков в очереди: " + who.life().queue.size() + ".");
+        }
+        lines.addAll(who.life().words(who, player));
         lines.add("Рубить точно по счёту: " + (OpenSkills.tool() >= WoodOrder.EXACT_TIER ? "умеет" : "не умеет") + ". Дом: "
             + home(who, world) + ".");
         lines.add(skills());
@@ -235,6 +246,12 @@ final class Surroundings {
             e -> e != who && e != player && e.isAlive() && !e.isInvisible() && !(e instanceof Player p && p.isSpectator())
                 && e.distanceTo(who) <= far && Sights.sawYouDat(who, e)
         );
+    }
+
+    /** «Это твой сундук», «открой это»: without it the model does not know what is meant. */
+    private static String looksAt(ServerPlayer player, ServerLevel world) {
+        BlockPos at = Moment.of(player).look();
+        return at == null || at.distSqr(player.blockPosition()) > LYING * LYING ? "" : "Игрок смотрит на блок: " + world.getBlockState(at).getBlock().getName().getString() + ".";
     }
 
     private static String shown(BoryaEntity who, ServerPlayer player) {

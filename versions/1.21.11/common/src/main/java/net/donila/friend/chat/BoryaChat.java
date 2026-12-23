@@ -8,9 +8,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.errand.Marks;
 import net.donila.friend.errand.Moment;
 import net.donila.friend.errand.Reminders;
 import net.donila.friend.mind.Settings;
@@ -62,6 +65,10 @@ public final class BoryaChat {
     private static Moment moment;
     /** The question whose buttons are already in the chat. */
     private static String asked = "";
+    /** What is left of a request with several parts. */
+    private static Steps steps;
+    private static final int LEARNS_MOST = 3;
+    private static int learned;
     /** Said once in a world: without it he only seems deaf. */
     private static boolean toldOff;
 
@@ -72,7 +79,8 @@ public final class BoryaChat {
     private record Turn(UUID player, UUID borya, Vec3 point, int until, Runnable then) {
     }
 
-    private record Looking(UUID player, UUID borya, String line, LookAround look) {
+    /** @param goesOn nobody has spoken: he goes on with what is left of the last request */
+    private record Looking(UUID player, UUID borya, String line, LookAround look, boolean goesOn) {
     }
 
     private record Photo(int number, UUID player, List<ChatApi.Message> messages, String line, String said, int until) {
@@ -107,6 +115,7 @@ public final class BoryaChat {
             }
         });
         Platform.get().network().s2c(PhotoAsk.TYPE, PhotoAsk.CODEC);
+        Platform.get().network().s2c(LookAsk.TYPE, LookAsk.CODEC);
         Platform.get().network().c2sLarge(PhotoTaken.TYPE, PhotoTaken.CODEC, PhotoTaken.LARGEST + 64);
         Platform.get().network().onServer(PhotoTaken.TYPE, (taken, context) -> context.server().execute(() -> photoTaken(context.player(), taken)));
     }
@@ -121,6 +130,8 @@ public final class BoryaChat {
         toldOff = false;
         moment = null;
         asked = "";
+        steps = null;
+        Confirm.clear();
     }
 
     private static void cancel() {
@@ -149,6 +160,7 @@ public final class BoryaChat {
 
         if (server.getTickCount() % 10 == 0) {
             server.getPlayerList().getPlayers().forEach(BoryaChat::remindAndAsk);
+            goOn(server);
         }
 
         if (turn != null) {
@@ -173,12 +185,41 @@ public final class BoryaChat {
                 looking = null;
             } else if (now.look().step(LOOK_BUDGET)) {
                 looking = null;
-                send(player, borya, now.line(), now.look());
+                send(player, borya, now.line(), now.look(), now.goesOn());
             }
         }
 
         if (photo != null && server.getTickCount() >= photo.until()) {
             blind(server.getPlayerList().getPlayer(photo.player()), photo, "кадр не пришёл вовремя");
+        }
+    }
+
+    private static boolean thinks() {
+        return pending != null || turn != null || looking != null || photo != null;
+    }
+
+    /** One part of the request is done, and he is free: the model begins the next one. */
+    private static void goOn(MinecraftServer server) {
+        if (steps == null || thinks()) {
+            return;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(steps.player());
+        BoryaEntity borya = player == null ? null : Wheel.nearest2(player);
+        if (server.getTickCount() > steps.until() || borya != null && borya.perished()) {
+            steps = null;
+        } else if (borya != null && silent(borya).isEmpty() && !Deeds.busy(borya) && Confirm.now(player.getUUID(), server.getTickCount()) == null
+            && !Wheel.waitAnswer(borya) && AI_OK.equals(status()) && Settings.get().chat) {
+            learned = 0;
+            moment = Moment.of(player);
+            looking = new Looking(player.getUUID(), borya.getUUID(), steps.line(), Surroundings.begin(borya, player, false), true);
+        }
+    }
+
+    /** Something has not worked out: the parts that come after it make no sense any more. */
+    public static void giveUpSteps(ServerPlayer player) {
+        if (steps != null && steps.player().equals(player.getUUID())) {
+            tell(player, "Остальное пока не делаю: " + steps.left());
+            steps = null;
         }
     }
 
@@ -190,6 +231,7 @@ public final class BoryaChat {
         if (!silent.isEmpty()) {
             tell(player, silent);
         } else if (deed != null && deed != Deed.TALK && deed != Deed.LOOK) {
+            steps = null;
             Deeds.Outcome outcome = Deeds.perform(player, borya, deed, new Reply("", call, 0, 0, 0), where);
             if (player.getUUID().equals(talking)) {
                 history.add("", outcome.said(), outcome.event());
@@ -205,13 +247,23 @@ public final class BoryaChat {
         return Deeds.memories(player, borya);
     }
 
+    /** What lies in his own chests, for the window. */
+    public static ListTag finds(BoryaEntity borya) {
+        ListTag list = new ListTag();
+        CraftDeeds.finds(borya).forEach(line -> list.add(net.minecraft.nbt.StringTag.valueOf(line)));
+        return list;
+    }
+
     /** A button in the chat, or the same words typed as a command. */
     public static void pressed(ServerPlayer player, String words) {
         BoryaEntity borya = Wheel.nearest2(player);
         if (borya == null) {
             tell(player, "Боря далеко и не слышит");
         } else if (words.equals(STOP)) {
+            steps = null;
             Deeds.stop(player, borya, false);
+        } else if (words.equals(Confirm.YES) || words.equals(Confirm.NO)) {
+            confirmed(player, "", words.equals(Confirm.YES));
         } else if (words.equals(WHERE)) {
             Deeds.show(player, borya, "");
         } else if (Deeds.answers(player, borya).stream().anyMatch(answer -> answer.id().equals(words))) {
@@ -219,6 +271,22 @@ public final class BoryaChat {
         } else {
             heard.add(new Heard(player.getUUID(), borya.getName().getString() + ", " + words));
         }
+    }
+
+    /** @return {@code false} when he has not asked anything */
+    private static boolean confirmed(ServerPlayer player, String line, boolean yes) {
+        Confirm.Ask one = Confirm.now(player.getUUID(), player.level().getServer().getTickCount());
+        if (one == null) {
+            return false;
+        }
+        cancel();
+        begin(player);
+        Deeds.Outcome outcome = MoreDeeds.answer(player, one, yes);
+        history.add(line, outcome.said(), outcome.event());
+        if (!yes || !outcome.done()) {
+            giveUpSteps(player);
+        }
+        return true;
     }
 
     private static void remindAndAsk(ServerPlayer player) {
@@ -246,7 +314,13 @@ public final class BoryaChat {
     static void buttons(ServerPlayer player, String... words) {
         MutableComponent line = Component.empty();
         for (String word : words) {
-            line.append(button(PlayerLanguage.tr(player, word.equals(STOP) ? "Стоп" : "Покажи где"), word)).append(" ");
+            line.append(button(PlayerLanguage.tr(player, switch (word) {
+                case STOP -> "Стоп";
+                case WHERE -> "Покажи где";
+                case Confirm.YES -> "Да";
+                case Confirm.NO -> "Нет";
+                default -> word;
+            }), word)).append(" ");
         }
         player.sendSystemMessage(line);
     }
@@ -269,10 +343,33 @@ public final class BoryaChat {
      * or does not answer, there is a ready line.
      */
     public static void trouble(ServerPlayer player, BoryaEntity borya) {
-        String fact = Surroundings.hitch(borya, player);
-        String ready = borya.hitch().ready(borya.bricks());
-        boolean busy = pending != null || turn != null || looking != null || photo != null;
-        if (busy || !Settings.get().chat || !AI_OK.equals(status()) || !silent(borya).isEmpty()
+        tells(player, borya, Surroundings.hitch(borya, player), borya.hitch().ready(borya.bricks()), () -> borya.hitch().reason(borya.level().getGameTime()) != null);
+    }
+
+    /**
+     * A question of his own with «да» and «нет». Not while he is talking or waiting for another answer.
+     *
+     * @param yes does it and returns what he says then
+     */
+    public static boolean offer(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes) {
+        if (thinks() || steps != null || !silent(borya).isEmpty() || Wheel.waitAnswer(borya) || Confirm.now(player.getUUID(), player.level().getServer().getTickCount()) != null) {
+            return false;
+        }
+        Deeds.Outcome asked = MoreDeeds.ask(player, borya, question, () -> Deeds.say(player, borya, yes.get(), "Игрок согласился, Боря делает: " + question));
+        if (player.getUUID().equals(talking)) {
+            history.add("", asked.said(), asked.event());
+            begin(player);
+        }
+        return true;
+    }
+
+    /**
+     * He begins to talk himself: the mod gives the facts, the model the words. Without a model there is a ready line.
+     *
+     * @param still whether it is still worth saying when the answer comes
+     */
+    public static void tells(ServerPlayer player, BoryaEntity borya, String fact, String ready, BooleanSupplier still) {
+        if (thinks() || !Settings.get().chat || !AI_OK.equals(status()) || !silent(borya).isEmpty()
             || !player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
             report(player, borya, ready, fact);
             return;
@@ -284,11 +381,22 @@ public final class BoryaChat {
         messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + Surroundings.self(borya, player, (ServerLevel)borya.level())
             + "\n\n[Что случилось]\n" + fact + "\nИгрок этого ещё не знает и ничего сейчас не говорил. Скажи ему об этом сам, action — просто_сказать."));
         ask(player, messages, reply -> {
-            boolean still = Wheel.nearest2(player) == borya && silent(borya).isEmpty() && borya.hitch().reason(borya.level().getGameTime()) != null;
-            if (still) {
+            if (Wheel.nearest2(player) == borya && silent(borya).isEmpty() && still.getAsBoolean()) {
                 report(player, borya, reply.text().isEmpty() ? ready : reply.text(), fact);
             }
         }, trouble -> report(player, borya, ready, fact));
+    }
+
+    /** He looks with his own eyes at what the player looks at and says what he thinks. */
+    public static void glance(ServerPlayer player, BoryaEntity borya, String line) {
+        if (thinks() || !Settings.get().chat || !AI_OK.equals(status()) || !silent(borya).isEmpty()) {
+            speak(player, borya, "Не разглядел.");
+            return;
+        }
+        List<ChatApi.Message> messages = new ArrayList<>();
+        messages.add(new ChatApi.Message("system", persona));
+        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + Surroundings.self(borya, player, (ServerLevel)borya.level()) + "\n\n[Игрок говорит]\n" + line));
+        look(player, borya, line, messages, new Reply("Дай-ка гляну.", null, 0, 0, 0));
     }
 
     private static String status() {
@@ -329,10 +437,18 @@ public final class BoryaChat {
         }
 
         if (Addressee.stop(line, name)) {
-            boolean waited = pending != null || turn != null || looking != null || photo != null;
+            boolean waited = thinks() || steps != null || Confirm.now(player.getUUID(), player.level().getServer().getTickCount()) != null;
+            steps = null;
+            Confirm.clear();
+            Marks.hide(player);
             cancel();
             begin(player);
             history.add(line, "", Deeds.stop(player, borya, waited));
+            return;
+        }
+
+        Boolean yes = Confirm.answer(line);
+        if (yes != null && confirmed(player, line, yes)) {
             return;
         }
 
@@ -344,6 +460,7 @@ public final class BoryaChat {
 
         cancel();
         begin(player);
+        learned = 0;
         moment = Moment.of(player);
         if (Addressee.look(line)) {
             turnTo(player, borya, () -> lookAround(player, borya, line, true));
@@ -381,10 +498,10 @@ public final class BoryaChat {
     }
 
     private static void lookAround(ServerPlayer player, BoryaEntity borya, String line, boolean shown) {
-        looking = new Looking(player.getUUID(), borya.getUUID(), line, Surroundings.begin(borya, player, shown));
+        looking = new Looking(player.getUUID(), borya.getUUID(), line, Surroundings.begin(borya, player, shown), false);
     }
 
-    private static void send(ServerPlayer player, BoryaEntity borya, String line, LookAround look) {
+    private static void send(ServerPlayer player, BoryaEntity borya, String line, LookAround look, boolean goesOn) {
         String now = look.words() + "\n" + Deeds.possible(player, borya);
         List<ChatApi.Message> messages = new ArrayList<>();
         messages.add(new ChatApi.Message("system", persona));
@@ -393,11 +510,11 @@ public final class BoryaChat {
             messages.add(new ChatApi.Message("system", remembered));
         }
         history.into(messages);
-        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + "\n\n[Игрок говорит]\n" + line));
+        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + (goesOn ? "\n\n[Продолжение просьбы]\n" : "\n\n[Игрок говорит]\n") + line));
         if (look.longestMicros() > LOOK_BUDGET / 1000L) {
             McFriend.LOGGER.info("Чат: осмотр держал тик {} мкс, это «{}»", look.longestMicros(), look.slowest());
         }
-        ask(player, messages, reply -> answered(player, line, messages, reply));
+        ask(player, messages, reply -> answered(player, goesOn ? "" : line, messages, reply));
     }
 
     private static void ask(ServerPlayer player, List<ChatApi.Message> messages, java.util.function.Consumer<Reply> then) {
@@ -439,6 +556,8 @@ public final class BoryaChat {
 
         begin(player);
         if (reply.call() == null) {
+            // Without a deed there is nothing to go on after.
+            steps = line.isEmpty() ? null : steps;
             speak(player, borya, reply.text());
             history.add(line, reply.text(), "");
             return;
@@ -451,10 +570,17 @@ public final class BoryaChat {
                 speak(player, borya, reply.text());
             }
             history.add(line, reply.text(), "");
+        } else if (deed == Deed.LEARN) {
+            learn(player, borya, line, messages, reply);
         } else if (deed == Deed.LOOK) {
             look(player, borya, line, messages, reply);
         } else {
+            // Any new deed puts an end to the old request, unless it is its next part.
+            steps = Steps.next(line.isEmpty() ? steps : null, player.getUUID(), reply.call().then(), player.level().getServer().getTickCount());
             Deeds.Outcome outcome = Deeds.perform(player, borya, deed, reply, moment);
+            if (!outcome.done()) {
+                giveUpSteps(player);
+            }
             if (deed == Deed.FORGET_TALK) {
                 history.clear();
             } else {
@@ -464,6 +590,20 @@ public final class BoryaChat {
                 activeTo = 0;
             }
         }
+    }
+
+    /** The model has asked for facts: it gets them and answers the same line again. */
+    private static void learn(ServerPlayer player, BoryaEntity borya, String line, List<ChatApi.Message> messages, Reply reply) {
+        if (++learned > LEARNS_MOST) {
+            speak(player, borya, "Запутался я. Спроси ещё раз.");
+            history.add(line, "Запутался я. Спроси ещё раз.", "");
+            return;
+        }
+        List<ChatApi.Message> more = new ArrayList<>(messages);
+        more.add(new ChatApi.Message("assistant", reply.text().isEmpty() ? "Сейчас вспомню." : reply.text()));
+        more.add(new ChatApi.Message("user", "[Справка: " + reply.call().choice() + "]\n" + Learn.about(player, borya, reply.call())
+            + "\n[Теперь ответь игроку своими словами или сделай, что он просил. Больше трёх пунктов не перечисляй.]"));
+        ask(player, more, next -> answered(player, line, more, next));
     }
 
     private static void look(ServerPlayer player, BoryaEntity borya, String line, List<ChatApi.Message> messages, Reply reply) {

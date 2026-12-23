@@ -260,7 +260,7 @@ public final class DoesErrand implements Task {
         who.hitch().met(reason, whereTo(e), now);
         boolean tell = who.hitch().timeToTell(now);
         String held = e.got.isEmpty() ? "" : " Вещи пока у меня.";
-        this.finish(who, you, tell ? "" : "Нет, никак не дойду." + held,
+        this.fails(who, you, tell ? "" : "Нет, никак не дойду." + held,
             "Боря не дошёл и бросил поручение" + (e.got.isEmpty() ? "" : ", вещи у него: " + Errand.words(e.got)));
         if (tell) {
             BoryaChat.trouble(you, who);
@@ -374,7 +374,7 @@ public final class DoesErrand implements Task {
         String missed = (full ? " В мешок больше не лезет." : "") + (e.unreached > 0 ? " До остального не долезу." : "");
         if (e.got.isEmpty()) {
             boolean gift = e.kind == Errand.Kind.GIFT;
-            this.finish(who, you, full ? "Мешок полный. Забери у меня что-нибудь." : e.unreached > 0 ? "Вижу, но не долезу." : gift ? "Не вижу, что ты бросил. Кинь ещё раз." : "Поискал, ничего такого нет.",
+            this.fails(who, you, full ? "Мешок полный. Забери у меня что-нибудь." : e.unreached > 0 ? "Вижу, но не долезу." : gift ? "Не вижу, что ты бросил. Кинь ещё раз." : "Поискал, ничего такого нет.",
                 full ? "Боря ничего не взял: мешок полный" : "Боря ничего не поднял");
         } else if (e.keep || e.kind == Errand.Kind.GIFT) {
             String words = Errand.words(e.got);
@@ -436,14 +436,14 @@ public final class DoesErrand implements Task {
     private void intoChest(BoryaEntity who, ServerLevel world, ServerPlayer you, Errand e) {
         Container box = Box.at(world, e.place);
         if (box == null) {
-            this.finish(who, you, "А сундука-то нет.", "Сундука на месте не оказалось");
+            this.fails(who, you, "А сундука-то нет.", "Сундука на месте не оказалось");
             return;
         }
         Gaze.eye3(who, e.place.getCenter());
         if (!this.opened) {
             Way way = this.go(who, e.place, e.place.getCenter(), 2.6);
             if (way == Way.STUCK) {
-                this.finish(who, you, "До сундука не дойти.", "Боря не дошёл до сундука");
+                this.fails(who, you, "До сундука не дойти.", "Боря не дошёл до сундука");
             } else if (way == Way.THERE) {
                 this.opened = true;
                 this.notBefore = who.tickCount + LID;
@@ -469,7 +469,7 @@ public final class DoesErrand implements Task {
         }
         String words = Errand.words(put);
         if (moved == 0) {
-            this.finish(who, you, "В сундук ничего не влезло.", "В сундук ничего не влезло");
+            this.fails(who, you, "В сундук ничего не влезло.", "В сундук ничего не влезло");
         } else {
             this.told(who, you, Notice.Kind.CHEST, words, "положил в сундук", "", "Боря положил в сундук: " + words);
         }
@@ -536,7 +536,7 @@ public final class DoesErrand implements Task {
 
     private void planted(BoryaEntity who, ServerPlayer you, Errand e, String more) {
         if (e.taken == 0) {
-            this.finish(who, you, more.isEmpty() ? "Саженцев-то у меня и нет." : "Тут сажать негде.", "Боря ничего не посадил");
+            this.fails(who, you, more.isEmpty() ? "Саженцев-то у меня и нет." : "Тут сажать негде.", "Боря ничего не посадил");
         } else {
             this.told(who, you, Notice.Kind.PLANT, String.format(Locale.ROOT, PlayerLanguage.tr(you, "саженцы ×%s"), e.taken), "", more, "Боря посадил саженцев: " + e.taken);
         }
@@ -585,7 +585,7 @@ public final class DoesErrand implements Task {
             e.spent = e.kind.longest / 2;
             return;
         }
-        this.finish(who, you, e.got.isEmpty() ? "Долго вожусь, не выходит." : "Долго вожусь. Вещи пока у меня.", "Боря не успел и бросил поручение");
+        this.fails(who, you, e.got.isEmpty() ? "Долго вожусь, не выходит." : "Долго вожусь. Вещи пока у меня.", "Боря не успел и бросил поручение");
     }
 
     private static String missed(Errand e, boolean full) {
@@ -602,6 +602,13 @@ public final class DoesErrand implements Task {
         }
         Notice.send(you, kind, parts);
         this.finish(who, you, Settings.get().notices ? "" : "Готово.", event);
+    }
+
+    /** It has not worked out: the reason is kept for «почему?», and the rest of the request is dropped. */
+    private void fails(BoryaEntity who, ServerPlayer you, String said, String event) {
+        who.refusals().add(this.errand.kind.word, event, who.level().getGameTime());
+        this.finish(who, you, said, event);
+        BoryaChat.giveUpSteps(you);
     }
 
     private void finish(BoryaEntity who, ServerPlayer you, String said, String event) {

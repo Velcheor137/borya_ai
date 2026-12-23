@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** What the player has measured off: a figure made of boxes. Cells common to several boxes are counted once. */
 public final class Area {
-    public static final int MOST_PARTS = 12;
+    public static final int MOST_PARTS = 48;
     public static final int MOST_SIDE = 48;
     public static final int MOST_CELLS = 32768;
     private static final List<Direction> ROUND = List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);

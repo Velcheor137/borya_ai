@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SaplingBlock;
@@ -95,6 +96,25 @@ public final class Errands {
         }
         begin(borya, e);
         return true;
+    }
+
+    /** Exactly these things, even when they look like his own tools. */
+    public static void bring(ServerPlayer player, BoryaEntity borya, Item item, int number) {
+        Errand e = new Errand(Errand.Kind.GIVE, player.getUUID());
+        e.what = new ItemStack(item).getHoverName().getString();
+        e.carrying = true;
+        int left = number;
+        for (int slot = 0; slot < borya.bag().getContainerSize() && left > 0; slot++) {
+            ItemStack stack = borya.bag().getItem(slot);
+            if (stack.is(item) && !stack.isDamaged()) {
+                int part = Math.min(left, stack.getCount());
+                e.add(stack.copyWithCount(part));
+                left -= part;
+            }
+        }
+        if (!e.got.isEmpty()) {
+            begin(borya, e);
+        }
     }
 
     /** One cell of the bag, clicked in the window: the whole stack or a single thing. */

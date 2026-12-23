@@ -8,8 +8,10 @@ import java.util.UUID;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.WalkerEntity;
+import net.donila.friend.home.HomeGuess;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.Placed;
+import net.donila.friend.life.Places;
 import net.donila.friend.move.Heat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -146,7 +148,7 @@ public final class LeadHome implements Task {
             }
         }
 
-        if (who.firstTimeGuidingHome()) {
+        if (who.firstTimeGuidingHome() && who.life().leadTo == null) {
             String[] remarks = this.wasUnderground ? START_BELOW : START_ABOVE;
             who.bubble().say2(remarks[who.getRandom().nextInt(remarks.length)]);
         }
@@ -179,7 +181,7 @@ public final class LeadHome implements Task {
         if (homeDistanceXZ <= ARRIVAL_DISTANCE && homeDistanceY <= ARRIVAL_HEIGHT && who.distanceTo(player) <= 18.0) {
             who.stop();
             who.getLookControl().setLookAt(player, 30.0F, 30.0F);
-            who.bubble().say2(ARRIVED[who.getRandom().nextInt(ARRIVED.length)]);
+            who.bubble().say2(who.life().leadTo != null ? "Пришли! Вот оно: " + who.life().leadTo.name() + "." : ARRIVED[who.getRandom().nextInt(ARRIVED.length)]);
             McFriend.LOGGER.info("Боря: довёл игрока до дома ({}, {})", (int)home.x(), (int)home.z());
             who.cancelGuideHome();
             return;
@@ -706,6 +708,10 @@ public final class LeadHome implements Task {
     }
 
     public static HomeMemory.Home homeTarget(BoryaEntity who) {
+        Places.Place to = who.life().leadTo;
+        if (to != null) {
+            return new HomeMemory.Home(to.at().getX() + 0.5, to.at().getZ() + 0.5, to.at().getY(), to.at().getY() + 3, new float[0], new float[0], HomeGuess.Tier.BUILDING, 1.0, false, 0L, null);
+        }
         HomeMemory.Home primary = who.home().primaryHome();
         return primary != null ? primary : who.home().temporaryHome();
     }

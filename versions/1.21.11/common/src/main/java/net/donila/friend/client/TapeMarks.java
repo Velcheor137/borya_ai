@@ -47,6 +47,9 @@ public final class TapeMarks {
     static CompoundTag state = new CompoundTag();
     /** Fill the figure instead of digging it out, and what with: a sample, it stays with the player. */
     static boolean fills;
+    /** Changes the blocks of the figure for others, or remembers it as a sample. */
+    static boolean swaps;
+    static boolean samples;
     static ItemStack block = ItemStack.EMPTY;
     private static String world = "";
     private static boolean measuring;

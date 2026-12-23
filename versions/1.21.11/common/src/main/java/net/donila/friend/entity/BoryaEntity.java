@@ -44,6 +44,7 @@ import net.donila.friend.home.HomeEvents;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.Placed;
 import net.donila.friend.item.FormerOwnerPickaxe;
+import net.donila.friend.life.Life;
 import net.donila.friend.meter.Meter;
 import net.donila.friend.meter.Meters;
 import net.donila.friend.meter.Tiredness;
@@ -126,6 +127,7 @@ import net.donila.friend.task.Mine;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Hitch;
+import net.donila.friend.errand.Refusals;
 import net.donila.friend.errand.Gesture;
 import net.donila.friend.errand.Reminders;
 import net.donila.friend.tape.Clearing;
@@ -401,6 +403,8 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private Request firewood;
     private Errand errand;
     private final Hitch hitch = new Hitch();
+    private final Refusals refusals = new Refusals();
+    private final Life life = new Life();
     private static final double LIT = 10.0;
     private Clearing clearing;
     private final Reminders reminders = new Reminders();
@@ -2583,6 +2587,8 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     @Override
     protected void given(Player who, ItemStack what) {
         super.given(who, what);
+        this.life.room.gift(what);
+        this.life.bet.given();
         this.noteGift(what, who);
     }
 
@@ -2660,6 +2666,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.fish.pickedUp(this, taken);
         this.gear.tool().pickedUp(this, taken);
         this.valuable.pickedUp(this, taken);
+        this.life.found(this, taken.what());
     }
 
     public boolean pull(ItemEntity lying) {
@@ -2745,6 +2752,15 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     public void errand(Errand order) {
         this.errand = order;
+    }
+
+    public Life life() {
+        return this.life;
+    }
+
+    /** What did not work out lately and why. */
+    public Refusals refusals() {
+        return this.refusals;
     }
 
     /** What stands in his way now. */
@@ -3202,6 +3218,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         if (!net.donila.friend.module.dynamictrees.DynamicTreesModule.waiting(this) || FriendModules.ridingWithPlayer(this)) {
             this.tasks.tick(this);
         }
+        this.life.tick(this);
         this.gear.tick(this);
         this.stockBlock.tick(this);
         this.stockTree.tick(this);
@@ -3625,10 +3642,16 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     /** What he carries for the player and what he was given for a building is not his to spend. */
     private boolean mayLay(ItemStack stack) {
         int rank = BoryaSack.brick(stack);
-        if (rank == 0 || rank == 3) {
-            return rank == 3;
+        if (rank == 0) {
+            return false;
+        }
+        if (rank == 3) {
+            // At the work itself a prop of the same stone is fine: he takes it back. On the way elsewhere it is not.
+            return this.life.works(this)
+                || !this.life.keeps(stack) && !(this.clearing != null && this.clearing.fill != null && stack.is(this.clearing.fill));
         }
         return !(rank == 1 && this.firewood != null)
+            && !this.life.keeps(stack)
             && !(this.clearing != null && this.clearing.fill != null && stack.is(this.clearing.fill))
             && !(this.errand != null && this.errand.got.stream().anyMatch(one -> one.is(stack.getItem())));
     }
@@ -3706,6 +3729,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         }
         this.guidedPlayer = player.getUUID();
         this.guideStart = true;
+        this.life.leadTo = null;
     }
 
     public boolean guidingHome() {
@@ -3727,6 +3751,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     public void cancelGuideHome() {
         this.guidedPlayer = null;
         this.guideStart = false;
+        this.life.leadTo = null;
     }
 
     public List<BlockPos> pathCrumbs() {
@@ -3985,6 +4010,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.notes.load(nbt);
         this.diary.load(nbt);
         MemoryTag.load(this.memories, nbt);
+        this.life.load(nbt, this.registryAccess());
         this.restTo = nbt.getLongOr("RestTo", 0L);
         this.home.load(nbt);
         this.bed.load(nbt);
@@ -4085,6 +4111,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.notes.save(nbt);
         this.diary.save(nbt);
         MemoryTag.save(this.memories, nbt);
+        this.life.save(nbt, this.registryAccess());
         nbt.putLong("RestTo", this.restTo);
         this.home.save(nbt);
         this.bed.save(nbt);

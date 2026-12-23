@@ -373,6 +373,7 @@ final class Follow implements Task {
                 : (this.underGround ? 7.0 : (who.mine().self().trainingNights(who) ? 8.0 : (Appearance.firstBottom(who.level()) ? 16.0 : 32.0)));
             return (now2 == null || now2 instanceof NothingToDo)
                 && !who.byHome()
+                && !who.life().works(who)
                 && who.distanceTo(this.player) > LEASH
                 && !who.weather().inSheltered()
                 && (!who.weather().inDryByRain() || !who.level().isRainingAt(this.player.blockPosition().above()))
@@ -424,7 +425,7 @@ final class Follow implements Task {
         } else {
             return this.swimWithYou(who) && !Sleep.timeToSleep(who)
                 ? false
-                : !this.caughtUp || who.distanceTo(this.player) <= (this.underGround && !this.inTunnel(who) ? 7.0 : 4.5) || Sleep.timeToSleep(who);
+                : !this.caughtUp || who.life().works(who) || who.distanceTo(this.player) <= (this.underGround && !this.inTunnel(who) ? 7.0 : 4.5) || Sleep.timeToSleep(who);
         }
     }
 

@@ -1,7 +1,9 @@
 package net.donila.friend.tape;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.donila.friend.platform.Mc;
@@ -15,6 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** A big work of Borya: to clear what the player has measured off. It is kept in the world and goes on between other works. */
 public final class Clearing {
@@ -37,6 +40,8 @@ public final class Clearing {
     public Set<BlockPos> tower;
     public Set<BlockPos> steps = Set.of();
     public final Set<BlockPos> laid = new HashSet<>();
+    /** What stood there before, for «верни как было»; empty when there is too much of it. */
+    public final Map<BlockPos, BlockState> was = new LinkedHashMap<>();
     /** Blocks he could not get to. */
     public final Set<BlockPos> left = new HashSet<>();
     /** Why he does not dig now, in Russian for the translation; not saved. */
@@ -47,6 +52,12 @@ public final class Clearing {
         this.whose = whose;
         this.dimension = dimension;
         this.area = area;
+    }
+
+    public void was(BlockPos at, BlockState state) {
+        if (this.area.cells() <= Blueprint.MOST) {
+            this.was.putIfAbsent(at.immutable(), state);
+        }
     }
 
     public Area.Plan plan() {
@@ -85,6 +96,7 @@ public final class Clearing {
         t.putInt("spent", this.spent);
         t.putBoolean("paused", this.paused);
         t.putLongArray("left", pack(this.left));
+        t.put("was", Blueprint.pack(this.was));
         if (this.fill != null) {
             t.putString("fill", BuiltInRegistries.ITEM.getKey(this.fill).toString());
             t.putBoolean("tidy", this.tidy);
@@ -114,6 +126,7 @@ public final class Clearing {
         c.spent = t.getIntOr("spent", 0);
         c.paused = t.getBooleanOr("paused", false);
         c.left.addAll(unpack(t, "left"));
+        c.was.putAll(Blueprint.unpack(t.getListOrEmpty("was")));
         if (t.contains("fill")) {
             Identifier id = Identifier.tryParse(t.getStringOr("fill", ""));
             c.fill = id == null ? Items.AIR : BuiltInRegistries.ITEM.getValue(id);

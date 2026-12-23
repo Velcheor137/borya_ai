@@ -139,7 +139,9 @@ final class Confidence {
 
     static boolean canManage(BoryaEntity who, Mob goals2) {
         if (IntegrationWorld.dangerous(goals2)) return false;
-        return sum(who, goals2) <= stock(who, arrowOnAccount(who, goals2), goals2);
+        // A creeper is no place to show courage.
+        double brave = goals2 instanceof Creeper ? Math.min(1.0, who.life().nature.brave()) : who.life().nature.brave();
+        return sum(who, goals2) <= stock(who, arrowOnAccount(who, goals2), goals2) * brave;
     }
 
     static Set<String> mark2(BoryaEntity who, Mob goals2) {

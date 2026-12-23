@@ -204,6 +204,7 @@ public final class Fight implements Task {
     }
 
     private static void experience(BoryaEntity who, Mob m) {
+        who.life().tally.kills++;
         int weight = m instanceof IronGolem ? 5 : (int)Math.min(Confidence.weight(m, Gear.netheriteAll(who)), 50.0);
         int levelN = FightProgress.addExperience(weight);
         McFriend.LOGGER
@@ -283,7 +284,7 @@ public final class Fight implements Task {
                     return true;
                 }
 
-                boolean isTaken = m != null && Foe.mayInBrawl(who, m) && Confidence.canManage(who, m) && !woundedOnPrepYouDat(who, m);
+                boolean isTaken = m != null && who.life().pact.allows(who, m) && Foe.mayInBrawl(who, m) && Confidence.canManage(who, m) && !woundedOnPrepYouDat(who, m);
                 if (!isTaken && m != null && this.goals2 != null && who.level().getGameTime() - this.withBeatIn <= 1L) {
                     this.throwName(who, this.goals2, true);
                 }
@@ -629,7 +630,7 @@ public final class Fight implements Task {
 
     private boolean bow(BoryaEntity who, Mob m, double far, long now2) {
         boolean dashed = m instanceof Creeper && Enemies.hisses(m) && far < 6.0;
-        if (!(far < 5.0) && !(far > 16.0) && !dashed && Gear.canBow(who) && who.hasLineOfSight(m) && !onPrepLine(who, m)) {
+        if (!who.life().pact.sword() && !(far < (who.life().pact.bow() ? 3.0 : 5.0)) && !(far > 16.0) && !dashed && Gear.canBow(who) && who.hasLineOfSight(m) && !onPrepLine(who, m)) {
             who.gear().tookOutBow(who);
             if (who.getRoute() != null && !who.getRoute().moves().isEmpty()) {
                 who.stop();

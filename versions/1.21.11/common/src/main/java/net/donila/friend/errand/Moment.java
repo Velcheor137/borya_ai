@@ -2,6 +2,7 @@ package net.donila.friend.errand;
 
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.HomeMemory;
+import net.donila.friend.life.Places;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ClipContext;
@@ -37,7 +38,11 @@ public record Moment(BlockPos look, BlockPos player, int radius) {
                 HomeMemory.Home home = borya.home().home();
                 yield home == null ? null : HomeMemory.floor(borya.level(), home, borya.getBbHeight());
             }
-            default -> borya.blockPosition();
+            default -> {
+                // Any other word is the name of a place he knows: «склад».
+                Places.Place named = borya.life().places.find(word, borya.level().dimension().identifier().toString(), this.player);
+                yield named == null ? borya.blockPosition() : named.at();
+            }
         };
     }
 }

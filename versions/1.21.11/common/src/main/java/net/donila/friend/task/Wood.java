@@ -2017,6 +2017,7 @@ public final class Wood implements Task {
         } else {
             world3.destroyBlock(where, true, who);
         }
+        who.life().tally.broke(s);
         who.underBack(where);
         this.beat2 = null;
         return true;

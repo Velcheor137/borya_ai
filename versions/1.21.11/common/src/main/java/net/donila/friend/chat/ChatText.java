@@ -26,7 +26,7 @@ public final class ChatText {
     }
 
     /** «на северо-восток, блоков 140, ниже на 40»: which way to go for the given shift. */
-    static String way(double dx, double dy, double dz) {
+    public static String way(double dx, double dy, double dz) {
         String[] sides = {"на север", "на северо-восток", "на восток", "на юго-восток", "на юг", "на юго-запад", "на запад", "на северо-запад"};
         long far = Math.round(Math.hypot(dx, dz));
         long high = Math.round(Math.abs(dy));

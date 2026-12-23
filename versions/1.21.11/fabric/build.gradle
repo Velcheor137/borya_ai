@@ -13,6 +13,17 @@ repositories {
     mavenCentral()
 }
 
+// Проверка в настоящем мире без игрока: ./gradlew runGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'mcfriend-gametest'
+        enableGameTests = true
+        enableClientGameTests = false
+        eula = true
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
@@ -71,6 +82,13 @@ jar {
 
 test {
     useJUnitPlatform()
+    // Мировые проверки идут минутами, их запускают отдельно.
+    setDependsOn(dependsOn.findAll { !(it.hasProperty('name') && it.name == 'runGameTest') && !it.toString().contains('runGameTest') })
+}
+
+// Мир от прошлого запуска с его Борями мешает новому.
+tasks.matching { it.name == 'runGameTest' }.configureEach {
+    doFirst { delete 'build/run/gameTest/world' }
 }
 
 tasks.register('checkCommonPurity') {

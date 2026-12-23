@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Locale;
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.Looks;
 import net.donila.friend.platform.ClientOnly;
 import net.donila.friend.settings.SettingsFile;
 import net.minecraft.client.Minecraft;
@@ -99,6 +100,29 @@ public final class BoryaLook {
     static void stepHatColor(int by) {
         hatColor = next(DyeColor.values(), hatColor(), by);
         store("borya.hat.color", hatColor);
+    }
+
+    /** What he was asked to put on in the chat. */
+    static void wear(net.minecraft.nbt.CompoundTag asked) {
+        load();
+        clothes = named(Clothes.values(), asked.getStringOr(Looks.CLOTHES, ""), clothes);
+        clothesColor = named(DyeColor.values(), asked.getStringOr(Looks.CLOTHES_COLOR, ""), clothesColor);
+        hat = named(Hat.values(), asked.getStringOr(Looks.HAT, ""), hat);
+        hatColor = named(DyeColor.values(), asked.getStringOr(Looks.HAT_COLOR, ""), hatColor);
+        store("borya.clothes", clothes);
+        store("borya.clothes.color", clothesColor);
+        store("borya.hat", hat);
+        store("borya.hat.color", hatColor);
+        BoryaSkins.choose(asked.getStringOr(Looks.SKIN, ""));
+    }
+
+    private static <T extends Enum<T>> T named(T[] all, String key, T now) {
+        for (T one : all) {
+            if (key(one).equals(key)) {
+                return one;
+            }
+        }
+        return now;
     }
 
     static Component name(Clothes one) {

@@ -77,12 +77,31 @@ More things to ask for. “Here” and “there” mean the place you look at:
 - “иди сюда”, “жди тут”, “встань вон там”, “покажи, где овца”;
 - “напомни через десять минут про печку”, “кинь кубик”, “давай в камень-ножницы-бумагу”, “помаши”, “станцуй”.
 
+He knows every skill of the mod and says what to raise and why he cannot do something. More of what he understands:
+
+- “сделай железный нагрудник”, “сделай 16 факелов”: he counts the way from the raw materials, takes them from the chests at
+  home, smelts and crafts; if something is missing he says what and how much;
+- “выкопай тут 5 на 5 на 3”, “поставь стену 10 на 4 из булыжника”: he shows the frame, tells the estimate and begins after
+  your “да”. “Верни как было” puts the last work back;
+- “запомни этот домик”, then “построй такой же”; “смотри, как надо”: repeat a pattern three times and he goes on with it;
+- “это склад”, “отведи к складу”, “отнеси камень на склад”: places with names;
+- “выкопай яму, потом засыпь её”: several things in a row;
+- “это твой сундук”: up to 6 chests of his own for his finds;
+- “ты с луком”, “крипера не трогай”: an agreement for the fight, until the morning;
+- “пойдём порыбачим”, “спорим, я больше угля накопаю”, “хочу когда-нибудь дом у озера”, “что сегодня было?”.
+
+On his own he gathers your things after your death, looks over the house once a day, tells about the day by the fire, notes
+the villages and lakes he passes, leaves a sign when he goes out, makes small presents and asks before he touches anything
+of yours. He asks for a “да” before spending skill points, diamonds and other things that cannot be put back. The key, the
+address and the model cannot be changed from the chat.
+
 “Боря, стоп” ends the order. Buttons appear under his lines: “Stop”, “Show me where” and the answers to his questions.
 
 ### Borya's window (key `H`, Fabric 1.21.11 only)
 
 A right click on Borya with an empty hand opens it too. Tabs on the left: what he is doing, orders, things, memory, speech
-history, skills and the wardrobe. The place for chopping and gathering can be shown in the world: the wheel changes the
+history, skills and the wardrobe. The button with a sheet of paper saves a report on his last 10 minutes, without the key and the
+chat. The place for chopping and gathering can be shown in the world: the wheel changes the
 radius, the left button chooses. The window needs neither the chat nor a key. When an order is finished, one line with
 a golden bar comes to the chat: what is done and how much. The chat settings turn that off.
 
@@ -95,14 +114,17 @@ crosswise. A right click with the tape in hand opens its window.
    bottom, the arrows move the sides, `Shift` with them makes the box smaller, `Backspace` removes a part. Up to 12 boxes
    make any shape together. The right button brings the window back.
 2. “Dig out” or “Fill”. To fill, put a block from your inventory in the slot: it is a sample and stays with you.
-3. “Give to Borya” hands him the work. A side is up to 48 blocks, 32,768 blocks in all.
+   “Replace” changes the blocks of the area for the chosen one. “Sample” remembers a finished house, up to 8,192 blocks:
+   then look at a new place and say “Боря, построй такой же”.
+3. “Give to Borya” hands him the work. A side is up to 48 blocks, 32,768 blocks in all. A new area waits in the queue.
 4. The window shows how much is done, what he is busy with and his tools. Pause and cancel are there too.
 
 The area waits until Borya is free: sleep, food and other orders go first. He works by day.
 
 **Digging** goes from the top down: he leaves himself stairs in a deep pit and removes them at the end. Stone needs a
 pickaxe and the mining skill: he takes a pickaxe at home, makes one or asks for it. He leaves alone blocks with things
-inside and those beside water or lava. He cannot dig a deep shaft one block wide or reach a place without an open top.
+inside and those beside water or lava. He cannot reach a place without an open top. For a shaft one block wide say “выкопай колодец
+глубиной 20”: he goes down and up by a ladder.
 
 **Filling** goes from the bottom up with one kind of block. Whole cubes will do, sand and gravel will not. What stands
 there already stays; grass, flowers, torches and water give way. He goes down into a deep pit by steps of the same blocks.

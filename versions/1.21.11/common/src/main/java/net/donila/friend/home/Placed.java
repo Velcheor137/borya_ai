@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
 import java.util.List;
+import net.donila.friend.tape.Teaching;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -57,7 +58,9 @@ public final class Placed extends SavedData {
             if (places > 0 && !became.isAir() && !(became.getBlock() instanceof LiquidBlock)) {
                 mark.noteDown(pos);
                 mark.remember(pos, level.getGameTime());
+                Teaching.placed(level, pos, became);
             } else {
+                Teaching.broken(level, pos);
                 if (became.is(BlockTags.LOGS)
                     && mark.saplingCleared == pos.asLong()
                     && mark.saplingWhen == level.getGameTime()

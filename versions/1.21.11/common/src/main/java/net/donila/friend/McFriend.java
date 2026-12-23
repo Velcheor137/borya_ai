@@ -47,6 +47,8 @@ import net.donila.friend.home.PlacedAsk;
 import net.donila.friend.home.PlacedMarks;
 import net.donila.friend.home.Presence;
 import net.donila.friend.item.ModItems;
+import net.donila.friend.life.Friend;
+import net.donila.friend.life.Rescue;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.mind.Transcript;
 import net.donila.friend.okno.Assistant;
@@ -209,6 +211,8 @@ public class McFriend {
         Platform.get().events().serverTickStart(TickMeter::begin);
         TalkCommand.register();
         Fight.register();
+        Rescue.register();
+        Friend.register();
         WorldSkills.register();
         Appearance.register();
         Departure.register();

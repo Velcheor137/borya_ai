@@ -44,7 +44,7 @@ final class ToTheChest {
                 this.stop(who);
                 // Бочку тоже: HouseholdChests.foundChest (семена, мотыга, корм, ножницы) выбирает и сундук, и бочку.
                 if ((world3.getBlockState(this.chest).getBlock() instanceof ChestBlock || world3.getBlockState(this.chest).getBlock() instanceof BarrelBlock)
-                    && Box.at(world3, this.chest) != null) {
+                    && Box.inside(world3, this.chest) != null) {
                     Box.open(world3, this.chest);
                     Gaze.eye3(who, Vec3.atCenterOf(this.chest));
                     this.step2 = 1;
@@ -69,7 +69,7 @@ final class ToTheChest {
             }
 
             if (this.step2 == 1) {
-                Container boxN = Box.at(world3, this.chest);
+                Container boxN = Box.inside(world3, this.chest);
                 if (boxN != null) {
                     task2.accept(boxN);
                     boxN.setChanged();

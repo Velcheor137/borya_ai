@@ -171,6 +171,15 @@ final class BoryaWindowTabs {
             }
             this.presses.add(new Press(-27, y, 0, y + 26, one_ -> this.choose(one)));
         }
+        // Not a tab: one click writes the file.
+        boolean over = this.over(-22, 223, 0, 243);
+        Paint.fill(g, -20, 223, 4, 243, over ? GOLD : GOLD_DARK);
+        Paint.fill(g, -19, 224, 4, 242, BLACK);
+        this.thing(g, new ItemStack(Items.PAPER), -16, 226, 0.85F);
+        if (over) {
+            this.hint = Component.literal(Language.tr("Сохранить отчёт: что он делал последние 10 минут"));
+        }
+        this.presses.add(new Press(-22, 223, 0, 243, right -> send(order(Assistant.REPORT))));
     }
 
     private void choose(Tab one) {
@@ -333,8 +342,28 @@ final class BoryaWindowTabs {
 
         this.button(g, LEFT, 120, 98, 137, "Отдай всё лишнее", true, right -> send(order("отдать_вещи")));
         this.button(g, 101, 120, 182, 137, "Сложи в сундук", why(Job.CHEST).isEmpty(), right -> send(order("отнести_в_сундук")));
-        this.box(g, LEFT, 142, RIGHT, 178);
-        this.lines(g, "Нажми на вещь Бори, и он её принесёт. Нажми на свою, и он её заберёт: спасибо скажет, а броню и инструмент примерит. Правой кнопкой — по одной.", LEFT + 5, 146, 326, 3, DIM);
+        this.box(g, LEFT, 142, RIGHT, 172);
+        this.lines(g, "Нажми на вещь Бори, и он её принесёт. Нажми на свою, и он её заберёт: спасибо скажет, а броню и инструмент примерит. Правой кнопкой — по одной.", LEFT + 5, 145, 326, 3, DIM);
+        this.finds(g);
+    }
+
+    /** What he keeps in his own chests; the whole list is under the pointer. */
+    private void finds(GuiGraphics g) {
+        this.box(g, LEFT, 175, RIGHT, BOTTOM);
+        ListTag finds = state.getListOrEmpty("finds");
+        this.text(g, "Его сокровища", LEFT + 5, 179, 326, TITLE);
+        List<String> all = new ArrayList<>();
+        for (int i = 0; i < finds.size(); i++) {
+            all.add(finds.getStringOr(i, ""));
+        }
+        if (all.isEmpty()) {
+            this.lines(g, "Подари ему сундук: посмотри на сундук и скажи «Боря, это твой сундук».", LEFT + 5, 190, 326, 1, DIM);
+            return;
+        }
+        this.text(g, String.join("; ", all.subList(0, Math.min(3, all.size()))) + (all.size() > 3 ? "…" : ""), LEFT + 5, 191, 326, TEXT);
+        if (this.over(LEFT, 175, RIGHT, BOTTOM)) {
+            this.hint = Component.literal(String.join("\n", all.subList(0, Math.min(14, all.size()))));
+        }
     }
 
     private void click(String action, int slot, boolean right) {
@@ -376,6 +405,10 @@ final class BoryaWindowTabs {
             Paint.fill(g, LEFT + 3, y, RIGHT - 4, y + 22, row % 2 == 0 ? 0x28FFD966 : 0x14FFD966);
             this.lines(g, one.getStringOr("text", ""), LEFT + 8, y + 2, 296, 2, TEXT);
             int id = one.getIntOr("id", 0);
+            if (id == 0) {
+                // What he lives with now: an agreement, a bet, his friend. It ends by itself.
+                continue;
+            }
             boolean over = this.over(RIGHT - 24, y + 3, RIGHT - 8, y + 19);
             Paint.fill(g, RIGHT - 24, y + 3, RIGHT - 8, y + 19, over ? RED : GOLD_DARK);
             Paint.fill(g, RIGHT - 23, y + 4, RIGHT - 9, y + 18, BLACK);

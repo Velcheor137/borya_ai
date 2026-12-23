@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.donila.friend.McFriend;
+import net.donila.friend.home.OwnChests;
 import net.donila.friend.drop.Toss;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.BoryaSack;
@@ -639,7 +640,7 @@ public final class OwnMine {
                 continue;
             }
             BlockEntity be = world3.getBlockEntity(toward);
-            if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && be instanceof Container cont) {
+            if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && be instanceof Container cont && !OwnChests.is(world3, toward)) {
                 for (int i = 0; i < cont.getContainerSize(); i++) {
                     ItemStack s = cont.getItem(i);
                     if (s.is(Items.IRON_INGOT)) {
@@ -752,7 +753,7 @@ public final class OwnMine {
                 continue;
             }
             BlockEntity be = world3.getBlockEntity(toward);
-            if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && be instanceof Container cont) {
+            if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && be instanceof Container cont && !OwnChests.is(world3, toward)) {
                 for (int i = 0; i < cont.getContainerSize() && must > 0; i++) {
                     ItemStack s = cont.getItem(i);
                     if (!s.isEmpty() && filter.test(s)) {
@@ -927,7 +928,7 @@ public final class OwnMine {
                 continue;
             }
             BlockEntity be = world3.getBlockEntity(toward);
-            if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && be instanceof Container cont) {
+            if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity) && be instanceof Container cont && !OwnChests.is(world3, toward)) {
                 boolean hasTorch = false;
                 boolean hasCoal = false;
                 for (int i = 0; i < cont.getContainerSize(); i++) {

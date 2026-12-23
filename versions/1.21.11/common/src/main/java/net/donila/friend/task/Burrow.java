@@ -658,6 +658,7 @@ public final class Burrow {
             }
 
             world3.destroyBlockProgress(who.getId(), where, -1);
+            who.life().tally.broke(s);
             world3.destroyBlock(where, true, who);
             who.underBack(where);
             move2.where = null;

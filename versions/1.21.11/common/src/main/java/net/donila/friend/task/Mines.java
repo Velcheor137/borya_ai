@@ -661,6 +661,7 @@ public final class Mines implements Task {
                         McFriend.LOGGER.info("Боря: удача {} — двойная добыча в {}", luck, b.toShortString());
                     }
 
+                    who.life().tally.broke(world3.getBlockState(b));
                     world3.destroyBlock(b, true, who);
                     who.underBack(b);
                     oreVein.mines++;

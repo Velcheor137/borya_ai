@@ -59,6 +59,13 @@ public final class BoryaSkins {
         SettingsFile.client().set(CONFIG_KEY, selected.key());
     }
 
+    static void choose(String key) {
+        all().stream().filter(skin -> skin.key().equals(key)).findFirst().ifPresent(skin -> {
+            selected = skin;
+            SettingsFile.client().set(CONFIG_KEY, skin.key());
+        });
+    }
+
     static Path folder() {
         return Platform.get().configDir().resolve("mcfriend").resolve("skins");
     }

@@ -1,0 +1,12 @@
+{
+	"schemaVersion": 1,
+	"id": "mcfriend-gametest",
+	"version": "1",
+	"name": "Боря: проверка в мире",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"net.donila.friend.gametest.WorldTest"
+		]
+	}
+}

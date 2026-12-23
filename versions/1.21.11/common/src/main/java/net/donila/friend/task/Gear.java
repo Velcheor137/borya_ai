@@ -239,7 +239,7 @@ public final class Gear {
         }
     }
 
-    private static boolean canArmor(int tier) {
+    static boolean canArmor(int tier) {
         return tier > 0 && (canOnPrepWall >= tier || OpenSkills.opens("fight", "б" + tier));
     }
 

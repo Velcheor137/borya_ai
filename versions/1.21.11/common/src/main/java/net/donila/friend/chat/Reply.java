@@ -4,7 +4,10 @@ package net.donila.friend.chat;
 public record Reply(String text, Call call, int promptTokens, int cachedTokens, int answerTokens) {
 
     /** Arguments of the only function the model may call. Absent values are empty or zero. */
-    public record Call(String action, int number, String choice, String text, String place) {
+    public record Call(String action, int number, String choice, String text, String place, String then) {
+        public Call(String action, int number, String choice, String text, String place) {
+            this(action, number, choice, text, place, "");
+        }
     }
 
     public enum Trouble {

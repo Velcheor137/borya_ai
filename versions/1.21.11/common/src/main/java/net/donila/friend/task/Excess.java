@@ -74,6 +74,8 @@ public final class Excess {
             return true;
         } else if (who.clearing() != null && who.clearing().fill != null && s.is(who.clearing().fill)) {
             return true;
+        } else if (who.life().keeps(s)) {
+            return true;
         } else if (who.firewood() != null && s.is(ItemTags.LOGS)) {
             return true;
         } else {

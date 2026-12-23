@@ -1,0 +1,54 @@
+package net.donila.friend.chat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+/** One question of his that waits for «да» or «нет». Until then nothing is spent, broken or forgotten. In memory only. */
+final class Confirm {
+    static final String YES = "да";
+    static final String NO = "нет";
+    static final int TICKS = 1200;
+    private static final Set<String> AGREES = Set.of("да", "ага", "угу", "давай", "конечно", "можно", "делай", "хорошо", "ок", "окей", "согласен", "согласна", "разрешаю", "yes");
+    private static final Set<String> REFUSES = Set.of("нет", "не", "неа", "нельзя", "отмена", "передумал", "передумала", "no");
+    private static final Set<String> FILLER = Set.of("ну", "надо", "да", "а", "пожалуйста", "ладно", "боря", "борь", "спасибо");
+    private static Ask asked;
+
+    record Ask(UUID player, String question, Supplier<Deeds.Outcome> yes, Supplier<Deeds.Outcome> no, int until) {
+    }
+
+    private Confirm() {
+    }
+
+    static void ask(Ask one) {
+        asked = one;
+    }
+
+    static void clear() {
+        asked = null;
+    }
+
+    static Ask now(UUID player, int tick) {
+        if (asked != null && (tick > asked.until() || tick < asked.until() - TICKS)) {
+            asked = null;
+        }
+        return asked != null && asked.player().equals(player) ? asked : null;
+    }
+
+    /** A plain «да» or «нет» needs no model; {@code null} when the line says something else as well. */
+    static Boolean answer(String line) {
+        List<String> words = new ArrayList<>(List.of(line.toLowerCase(Locale.ROOT).replace('ё', 'е').replaceAll("[^\\p{L}]+", " ").strip().split(" ")));
+        if (words.size() > 4) {
+            return null;
+        }
+        boolean yes = words.stream().anyMatch(AGREES::contains);
+        boolean no = words.stream().anyMatch(REFUSES::contains);
+        if (yes && !no && words.stream().allMatch(word -> AGREES.contains(word) || FILLER.contains(word))) {
+            return true;
+        }
+        return no && words.stream().allMatch(word -> REFUSES.contains(word) || FILLER.contains(word)) ? Boolean.FALSE : null;
+    }
+}

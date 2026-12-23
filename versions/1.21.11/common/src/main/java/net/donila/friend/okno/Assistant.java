@@ -3,6 +3,7 @@ package net.donila.friend.okno;
 import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.chat.ChatText;
 import net.donila.friend.chat.Reply;
+import net.donila.friend.diagnostics.Report;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Errands;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 public final class Assistant {
     public static final int BAG = 27;
     public static final String STOP = "стоп";
+    public static final String REPORT = "отчёт";
     /** A click on a cell of his bag, and on a cell of the player's own inventory. */
     public static final String GIVE_SLOT = "из_мешка";
     public static final String TAKE_SLOT = "из_инвентаря";
@@ -49,6 +51,11 @@ public final class Assistant {
         BoryaEntity borya = Wheel.nearest2(player);
         switch (action) {
             case STOP -> BoryaChat.pressed(player, STOP);
+            case REPORT -> {
+                if (borya != null) {
+                    Report.save(borya, player);
+                }
+            }
             case GIVE_SLOT -> {
                 if (borya != null) {
                     Errands.giveSlot(player, borya, t.getIntOr("slot", -1), t.getIntOr("number", 0) == 1);
@@ -110,6 +117,7 @@ public final class Assistant {
         CompoundTag t = new CompoundTag();
         t.put("orders", BoryaChat.orders(player, borya));
         t.put("memories", BoryaChat.memories(player, borya));
+        t.put("finds", BoryaChat.finds(borya));
         t.putInt("slots", BoryaSkills.bagSlots());
         Task task = borya.tasks().current();
         t.putString("why", task == null ? "" : task.why(borya));

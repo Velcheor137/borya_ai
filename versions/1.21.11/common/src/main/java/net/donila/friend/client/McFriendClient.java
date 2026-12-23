@@ -61,6 +61,7 @@ public class McFriendClient {
         Platform.get().client().registerEntityRenderer(ModEntities.FRIEND, FriendRenderer::new);
         Platform.get().client().registerEntityRenderer(ModEntities.WALKER, WalkerRenderer::new);
         Platform.get().client().registerEntityRenderer(ModEntities.BORYA, BoryaRenderer::new);
+        Platform.get().client().registerEntityRenderer(ModEntities.BOBBER, BoryaBobberRenderer::new);
         Platform.get().client().registerMenuScreen(BoryaBag.TYPE, BoryaBagScreen::new);
         Platform.get().client().registerEntityRenderer(Peepers.PEEPER, PeeperRenderer::new);
         if (Platform.get().isDevelopment()) {
@@ -79,6 +80,7 @@ public class McFriendClient {
         BoryaWindowClient.register();
         net.donila.friend.skills.HomeSkillNetwork.registerClient();
         Platform.get().network().onClient(MineWindow.TYPE, (payload, context) -> context.client().execute(() -> SkillsScreen.mineAtOnceNow = true));
+        Platform.get().network().onClient(net.donila.friend.chat.LookAsk.TYPE, (payload, context) -> context.client().execute(() -> BoryaLook.wear(payload.data())));
         Platform.get().network().onClient(PhotoAsk.TYPE, (payload, context) -> context.client().execute(() -> PhotoCamera.take(payload)));
         Platform.get().network().onClient(WheelShow.TYPE, (payload, context) -> context.client().execute(() -> {
             if (context.client().screen == null) {

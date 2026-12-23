@@ -144,22 +144,24 @@ public final class TapeScreen extends Screen {
 
     /** To dig or to fill, and the cell for the block. */
     private void modes(GuiGraphics g) {
-        this.mode(g, 9, 77, "Выкопать", false);
-        this.mode(g, 80, 148, "Застроить", true);
+        this.mode(g, 9, 54, "Выкопать", false, false, false);
+        this.mode(g, 56, 101, "Застроить", true, false, false);
+        this.mode(g, 103, 148, "Заменить", true, true, false);
+        this.mode(g, 256, W - 9, "Образец", false, false, true);
         if (!TapeMarks.fills) {
-            this.text(g, Language.tr("Добычу Боря сложит в сундук рядом"), 158, 188, 144, DIM);
+            this.text(g, Language.tr(TapeMarks.samples ? "Запомнит и построит такой же" : "Добычу сложит в сундук рядом"), 154, 188, 98, DIM);
             return;
         }
         this.cell(g, 156, 182, TapeMarks.block, true);
-        this.text(g, TapeMarks.block.isEmpty() ? Language.tr("Положи сюда блок") : TapeMarks.block.getHoverName().getString(), 180, 187, 122, TapeMarks.block.isEmpty() ? TITLE : TEXT);
-        this.presses.add(new Press(156, 182, W - 9, 202, () -> this.picks = !this.picks));
+        this.text(g, TapeMarks.block.isEmpty() ? Language.tr("Положи сюда блок") : TapeMarks.block.getHoverName().getString(), 180, 187, 72, TapeMarks.block.isEmpty() ? TITLE : TEXT);
+        this.presses.add(new Press(156, 182, 253, 202, () -> this.picks = !this.picks));
         if (this.over(156, 182, 176, 202)) {
             this.hint = Component.literal(Language.tr("Образец: из этого блока Боря будет строить. Сам блок останется у тебя"));
         }
     }
 
-    private void mode(GuiGraphics g, int x1, int x2, String title, boolean fills) {
-        boolean chosen = TapeMarks.fills == fills;
+    private void mode(GuiGraphics g, int x1, int x2, String title, boolean fills, boolean swaps, boolean samples) {
+        boolean chosen = TapeMarks.fills == fills && TapeMarks.swaps == swaps && TapeMarks.samples == samples;
         Paint.fill(g, x1, 182, x2, 202, chosen ? 0xFFFFE9A8 : GOLD_DARK);
         Paint.fill(g, x1 + 1, 183, x2 - 1, 201, chosen ? 0xFF4A3412 : this.over(x1, 182, x2, 202) ? 0xFF35260F : 0xFF1F170A);
         String name = Language.tr(title);
@@ -167,6 +169,8 @@ public final class TapeScreen extends Screen {
         this.text(g, name, (x1 + x2 - Math.min(room, this.font.width(name))) / 2, 188, room, chosen ? TITLE : DIM);
         this.presses.add(new Press(x1, 182, x2, 202, () -> {
             TapeMarks.fills = fills;
+            TapeMarks.swaps = swaps;
+            TapeMarks.samples = samples;
             this.picks = fills && TapeMarks.block.isEmpty();
         }));
     }
@@ -235,7 +239,10 @@ public final class TapeScreen extends Screen {
             }
             this.tools(g, state, 157);
         } else {
-            this.lines(g, Language.tr(TapeMarks.fills
+            this.lines(g, Language.tr(TapeMarks.samples
+                ? "Выдели готовый домик целиком. Боря запомнит каждый блок, а потом посмотри на новое место и скажи: «Боря, построй такой же»."
+                : TapeMarks.swaps ? "Боря поменяет все блоки участка на выбранный, по одному, чтобы не осталось дыр. Сундуки и печи не тронет."
+                : TapeMarks.fills
                 ? "Боря строит снизу вверх из одного блока. Блоки берёт из своей сумки и из сундука не дальше 5 блоков от участка, кончатся — попросит. Что уже стоит, останется."
                 : "Боря копает сверху вниз. Инструмент берёт из дома или из сундука рядом. Сундуки и печи не тронет, у воды и лавы не копает."), 148, 52, 150, 9, TEXT);
         }
@@ -248,8 +255,8 @@ public final class TapeScreen extends Screen {
             this.minecraft.setScreen(null);
         });
         this.button(g, 108, 206, 176, 223, Language.tr("Очистить"), !TapeMarks.parts.isEmpty(), TapeMarks.parts::clear);
-        this.button(g, 180, 206, W - 9, 223, Language.tr("Поручить Боре"), why.isEmpty(), () -> {
-            CompoundTag order = order(TapeServer.START);
+        this.button(g, 180, 206, W - 9, 223, Language.tr(TapeMarks.samples ? "Запомнить образец" : "Поручить Боре"), why.isEmpty(), () -> {
+            CompoundTag order = order(TapeMarks.samples ? TapeServer.SAMPLE : TapeMarks.swaps ? TapeServer.SWAP : TapeServer.START);
             order.putIntArray("parts", new Area(TapeMarks.parts).save());
             if (TapeMarks.fills) {
                 order.putString("fill", BuiltInRegistries.ITEM.getKey(TapeMarks.block.getItem()).toString());
@@ -312,6 +319,9 @@ public final class TapeScreen extends Screen {
             }
         } else {
             this.tools(g, state, 157);
+        }
+        if (state.getIntOr("queue", 0) > 0) {
+            this.text(g, String.format(Locale.ROOT, Language.tr("В очереди ещё участков: %s"), state.getIntOr("queue", 0)), 148, y + (builds ? 11 : 0), 150, DIM);
         }
         boolean chest = state.getBooleanOr("chest", false);
         this.cell(g, 9, 182, new ItemStack(Items.CHEST), false);

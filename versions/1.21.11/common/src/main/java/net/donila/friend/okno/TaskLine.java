@@ -119,6 +119,18 @@ public final class TaskLine {
         Map.entry("сажает саженцы", thing2("Сажает саженцы", Items.OAK_SAPLING)),
         Map.entry("ждёт на месте", thing2("Ждёт на месте", Items.CLOCK)),
         Map.entry("дурачится", thing2("Дурачится", Items.JUKEBOX)),
+        Map.entry("строит по образцу", thing2("Строит по образцу", Items.OAK_DOOR)),
+        Map.entry("меняет блоки", thing2("Меняет блоки", Items.BRICKS)),
+        Map.entry("копает колодец", thing2("Копает колодец", Items.LADDER)),
+        Map.entry("продолжает, как показали", thing2("Продолжает, как показали", Items.BRICKS)),
+        Map.entry("возвращает, как было", thing2("Возвращает, как было", Items.BRICKS)),
+        Map.entry("мастерит по просьбе", thing2("Мастерит по просьбе", Items.CRAFTING_TABLE)),
+        Map.entry("возится со своим сундуком", thing2("Возится со своим сундуком", Items.CHEST)),
+        Map.entry("спасает твои вещи", thing2("Спасает твои вещи", Items.CHEST)),
+        Map.entry("ловит рыбу", thing2("Ловит рыбу", Items.FISHING_ROD)),
+        Map.entry("украшает свой уголок", thing2("Украшает свой уголок", Items.FLOWER_POT)),
+        Map.entry("ищет цветок в подарок", thing2("Ищет цветок в подарок", Items.POPPY)),
+        Map.entry("кормит друга", thing2("Кормит друга", Items.BONE)),
         Map.entry("помогает на грядках", thing2("Помогает на грядках", Items.IRON_HOE)),
         Map.entry("помогает разводить зверей", thing2("Помогает разводить зверей", Items.WHEAT))
     );
