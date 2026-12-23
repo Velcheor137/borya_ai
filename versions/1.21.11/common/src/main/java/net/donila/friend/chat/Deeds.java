@@ -17,6 +17,8 @@ import net.donila.friend.errand.Reminders;
 import net.donila.friend.errand.Things;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.settings.AiSettings;
+import net.donila.friend.tape.TapeServer;
+import net.donila.friend.task.ClearsArea;
 import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
@@ -208,6 +210,8 @@ final class Deeds {
             case STOP_ERRAND:
                 String stopped = stop(player, borya, false);
                 return new Outcome(borya.bubble().lastAccepted(), stopped);
+            case CLEARING:
+                return clearing(player, borya, reply);
             case SHOW:
                 return show(player, borya, call.choice());
             case GESTURE:
@@ -495,6 +499,20 @@ final class Deeds {
             + (place == null ? "" : ", только на показанном месте"));
     }
 
+    /** The area is chosen with the tape, here the work can only be stopped, begun again or given up. */
+    private static Outcome clearing(ServerPlayer player, BoryaEntity borya, Reply reply) {
+        String choice = reply.call().choice().toLowerCase(java.util.Locale.ROOT);
+        String action = choice.startsWith("прод") ? TapeServer.RESUME : choice.startsWith("брос") ? TapeServer.CANCEL : TapeServer.PAUSE;
+        if (!TapeServer.change(player, borya, action)) {
+            return cannot(player, "участка нет, его выделяют рулеткой: 2 доски и 2 железных слитка");
+        }
+        return switch (action) {
+            case TapeServer.RESUME -> say(player, borya, spoken(reply, "Ладно, продолжаю."), "Боря продолжит работу на участке");
+            case TapeServer.CANCEL -> say(player, borya, spoken(reply, "Ладно, бросил участок."), "Боря бросил участок");
+            default -> say(player, borya, spoken(reply, "Ладно, пока перерыв."), "Работа на участке на паузе");
+        };
+    }
+
     /** «Стоп» works without the model and the network. */
     static String stop(ServerPlayer player, BoryaEntity borya, boolean waited) {
         if (borya.errand() != null) {
@@ -508,6 +526,10 @@ final class Deeds {
             borya.waitsTo(0L);
             BoryaChat.speak(player, borya, "Ладно, больше не жду.");
             return "Боря больше не ждёт на месте";
+        }
+        if (borya.tasks().current() instanceof ClearsArea && TapeServer.change(player, borya, TapeServer.PAUSE)) {
+            BoryaChat.speak(player, borya, "Ладно, участок подождёт. Продолжить можно в рулетке.");
+            return "Работа на участке на паузе";
         }
         if (borya.tasks().current() instanceof Task own && own.ownWork(borya)) {
             borya.rest();

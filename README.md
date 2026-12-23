@@ -86,6 +86,31 @@ history, skills and the wardrobe. The place for chopping and gathering can be sh
 radius, the left button chooses. The window needs neither the chat nor a key. When an order is finished, one line with
 a golden bar comes to the chat: what is done and how much. The chat settings turn that off.
 
+### Tape measure (Fabric 1.21.11 only)
+
+The tape measure marks a place for Borya to dig out or to fill. The 2×2 recipe is two planks and two iron ingots,
+crosswise. A right click with the tape in hand opens its window.
+
+1. “Mark” hides the window. The left button sets the first and the second corner, `PgUp` and `PgDn` move the top and the
+   bottom, the arrows move the sides, `Shift` with them makes the box smaller, `Backspace` removes a part. Up to 12 boxes
+   make any shape together. The right button brings the window back.
+2. “Dig out” or “Fill”. To fill, put a block from your inventory in the slot: it is a sample and stays with you.
+3. “Give to Borya” hands him the work. A side is up to 48 blocks, 32,768 blocks in all.
+4. The window shows how much is done, what he is busy with and his tools. Pause and cancel are there too.
+
+The area waits until Borya is free: sleep, food and other orders go first. He works by day.
+
+**Digging** goes from the top down: he leaves himself stairs in a deep pit and removes them at the end. Stone needs a
+pickaxe and the mining skill: he takes a pickaxe at home, makes one or asks for it. He leaves alone blocks with things
+inside and those beside water or lava. He cannot dig a deep shaft one block wide or reach a place without an open top.
+
+**Filling** goes from the bottom up with one kind of block. Whole cubes will do, sand and gravel will not. What stands
+there already stays; grass, flowers, torches and water give way. He goes down into a deep pit by steps of the same blocks.
+Beside a tall figure he puts up temporary stairs and takes them away later. When the blocks run out he asks for more.
+
+**A chest or a barrel** within 5 blocks of the edge of the area is his store. He takes a pickaxe, a shovel, an axe and
+building blocks from it and puts what he has dug there. One stack of stone and one of dirt he keeps for himself.
+
 ### Wardrobe (Fabric 1.21.11 only)
 
 Mod settings → **“Appearance”** → **“Borya's wardrobe”**: coat, clothes, hat and their colours, with Borya shown beside

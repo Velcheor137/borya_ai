@@ -101,6 +101,7 @@ public final class Tasks {
                 new SaplingsIntoChest(),
                 new Farming(),
                 new Husbandry(),
+                new ClearsArea(),
                 new DigsStone(),
                 new Blocks(),
                 new MakesThings(),

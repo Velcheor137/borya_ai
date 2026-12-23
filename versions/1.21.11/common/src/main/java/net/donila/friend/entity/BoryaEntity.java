@@ -127,6 +127,7 @@ import net.donila.friend.wheel.Wheel;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Gesture;
 import net.donila.friend.errand.Reminders;
+import net.donila.friend.tape.Clearing;
 import net.donila.friend.wood.Request;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -395,6 +396,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private final Map<String, BoryaEntity.Wants> wants;
     private Request firewood;
     private Errand errand;
+    private Clearing clearing;
     private final Reminders reminders = new Reminders();
     private Gesture askedGesture;
     private long waitsTo;
@@ -2721,6 +2723,14 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.errand = order;
     }
 
+    public Clearing clearing() {
+        return this.clearing;
+    }
+
+    public void clearing(Clearing work) {
+        this.clearing = work;
+    }
+
     public Reminders reminders() {
         return this.reminders;
     }
@@ -3930,6 +3940,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.met.load(nbt);
         this.said.load(nbt, this.level().getGameTime());
         this.firewood = nbt.contains("Дрова") ? Request.load(nbt.getCompoundOrEmpty("Дрова")) : null;
+        this.clearing = nbt.contains("Clearing") ? Clearing.load(nbt.getCompoundOrEmpty("Clearing")) : null;
         this.errand = nbt.contains("Errand") ? Errand.load(nbt.getCompoundOrEmpty("Errand"), this.registryAccess()) : null;
         this.reminders.load(nbt);
         this.waitsTo = nbt.getLongOr("WaitsTo", 0L);
@@ -4032,6 +4043,9 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
             nbt.put("Дрова", this.firewood.save());
         }
 
+        if (this.clearing != null) {
+            nbt.put("Clearing", this.clearing.save());
+        }
         if (this.errand != null) {
             nbt.put("Errand", this.errand.save(this.registryAccess()));
         }

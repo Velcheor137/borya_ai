@@ -64,6 +64,7 @@ import net.donila.friend.talk.Sounds;
 import net.donila.friend.talk.Talk;
 import net.donila.friend.talk.TalkCommand;
 import net.donila.friend.talk.TalkPanel;
+import net.donila.friend.tape.TapeServer;
 import net.donila.friend.task.Fight;
 import net.donila.friend.task.Sleep;
 import net.donila.friend.task.CraftingTableShow;
@@ -171,6 +172,7 @@ public class McFriend {
         Platform.get().network().onServer(WheelPick.TYPE, (choice, context) -> context.server().execute(() -> Wheel.choice(context.player(), choice)));
         BoryaWindowServer.register();
         Assistant.register();
+        TapeServer.register();
         net.donila.friend.skills.HomeSkillNetwork.register();
         Platform.get().network().s2c(BoryaBeds.TYPE, BoryaBeds.CODEC);
         Platform.get().network().s2c(TrackPayload.TYPE, TrackPayload.CODEC);

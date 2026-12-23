@@ -156,6 +156,7 @@ public class McFriendClient {
             PointerHud.render(canvas, share2.getGameTimeDeltaPartialTick(false));
             RecoveryHud.render(canvas);
             PlacePicker.hint(canvas);
+            TapeMarks.hint(canvas);
         });
         Platform.get().client().tickEnd(
                 client -> {
@@ -251,5 +252,6 @@ public class McFriendClient {
         Platform.get().client().afterEntities(BedPawRenderer::render);
         Platform.get().client().afterEntities(CraftingTableGhost::render);
         PlacePicker.register();
+        TapeMarks.register();
     }
 }

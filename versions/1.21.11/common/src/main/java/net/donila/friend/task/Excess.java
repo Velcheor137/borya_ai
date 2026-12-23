@@ -72,6 +72,8 @@ public final class Excess {
     static boolean yourOrNeed(BoryaEntity who, ItemStack s) {
         if (s.is(ItemTags.BEDS)) {
             return true;
+        } else if (who.clearing() != null && who.clearing().fill != null && s.is(who.clearing().fill)) {
+            return true;
         } else if (who.firewood() != null && s.is(ItemTags.LOGS)) {
             return true;
         } else {

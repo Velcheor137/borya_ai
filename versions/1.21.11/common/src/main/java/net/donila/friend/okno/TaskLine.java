@@ -39,6 +39,8 @@ public final class TaskLine {
         Map.entry("сказать тебе", thing2("Хочет тебе что-то сказать", Items.WRITABLE_BOOK)),
         Map.entry("издали", thing2("Смотрит издали", Items.SPYGLASS)),
         Map.entry("разобрать стройку", thing2("Разбирает свою стройку", Items.COBBLESTONE)),
+        Map.entry("застраивает участок", thing2("Застраивает участок", Items.BRICKS)),
+        Map.entry("расчищает участок", thing2("Расчищает участок", Items.IRON_SHOVEL)),
         Map.entry("копает себе землю", thing2("Копает себе землю", Items.DIRT)),
         Map.entry("рубит себе дерево", thing2("Рубит себе дерево", Items.OAK_LOG)),
         Map.entry("делает топор", makes("Делает топор", Items.WOODEN_AXE)),

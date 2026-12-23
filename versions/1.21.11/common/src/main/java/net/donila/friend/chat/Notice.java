@@ -23,6 +23,7 @@ public final class Notice {
         GATHER("✦", "Сбор"),
         CHEST("■", "Сундук"),
         PLANT("❀", "Посадка"),
+        CLEAR("▦", "Участок"),
         ASK("♦", "Просьба"),
         SKILL("★", "Навыки");
 

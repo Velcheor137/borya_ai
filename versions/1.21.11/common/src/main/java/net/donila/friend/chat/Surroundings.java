@@ -19,6 +19,9 @@ import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.Sights;
+import net.donila.friend.tape.Clearing;
+import net.donila.friend.tape.TapeServer;
+import net.donila.friend.task.ClearsArea;
 import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.Wood;
@@ -92,6 +95,12 @@ final class Surroundings {
         String mine = mine(who.ownMine());
         if (!mine.isEmpty()) {
             lines.add(mine);
+        }
+        Clearing area = who.clearing();
+        if (area != null) {
+            lines.add("Участок, который игрок выделил рулеткой: " + (area.fill == null ? "Боря его раскапывает, убрано"
+                : "Боря его застраивает, " + new ItemStack(area.fill).getHoverName().getString() + " при себе " + ClearsArea.blocks(who, area.fill) + ", поставлено")
+                + " блоков " + area.dug + " из " + area.total + ", сейчас: " + TapeServer.status(who, area) + ".");
         }
         lines.add("Рубить точно по счёту: " + (OpenSkills.tool() >= WoodOrder.EXACT_TIER ? "умеет" : "не умеет") + ". Дом: "
             + (who.home().home() == null ? "нет" : "есть") + ".");

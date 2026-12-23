@@ -430,7 +430,7 @@ final class Dismantle implements Task {
         }
     }
 
-    private static boolean saw22(ServerLevel world3, Vec3 eye2, BlockPos b) {
+    static boolean saw22(ServerLevel world3, Vec3 eye2, BlockPos b) {
         double[] toward = new double[]{0.05, 0.5, 0.95};
 
         for (double x : toward) {
