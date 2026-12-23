@@ -43,6 +43,11 @@ public final class BoryaSack extends SimpleContainer {
     private static final int[] ONE_THING = new int[]{27, 28, 29, 30, 31, 32, 34};
     public static final int[] STOCK = new int[]{37, 38, 39, 40, 41, 42, 43};
     private static final int[] USUALLY = new int[27];
+    private static final java.util.Set<Item> PLAIN = java.util.Set.of(
+        Items.STONE, Items.DEEPSLATE, Items.COBBLED_DEEPSLATE, Items.TUFF, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.CALCITE,
+        Items.DRIPSTONE_BLOCK, Items.MOSSY_COBBLESTONE, Items.BASALT, Items.SMOOTH_BASALT, Items.BLACKSTONE, Items.NETHERRACK, Items.END_STONE,
+        Items.SANDSTONE, Items.RED_SANDSTONE, Items.COARSE_DIRT, Items.ROOTED_DIRT
+    );
 
     public static int stock(int cellN) {
         for (int toward = 0; toward < ONE_THING.length; toward++) {
@@ -113,6 +118,17 @@ public final class BoryaSack extends SimpleContainer {
 
     public static boolean block(ItemStack s) {
         return s.is(Items.COBBLESTONE) || s.is(Items.DIRT);
+    }
+
+    /** What a bridge or a pillar may be made of: 3 is his own stock, 2 is plain stone, 1 is wood when nothing else is left, 0 is never. */
+    public static int brick(ItemStack s) {
+        if (block(s)) {
+            return 3;
+        } else if (PLAIN.contains(s.getItem())) {
+            return 2;
+        } else {
+            return s.is(ItemTags.PLANKS) || s.is(ItemTags.LOGS) ? 1 : 0;
+        }
     }
 
     public static boolean shovelNotAlongStrength(ItemStack s) {

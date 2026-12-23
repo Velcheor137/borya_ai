@@ -29,7 +29,7 @@ import net.minecraft.world.BlockRenderView;
 
 @ClientOnly
 public final class BedPawRenderer {
-    private static final Identifier PAW = McFriend.id("textures/block/borya_paw.png");
+    private static final Identifier PAW = McFriend.id("textures/entity/borya_paw.png");
     private static final float PIXELS = 0.015625f;
     static final float WIDTH = 0.375f;
     static final float LENGTH = 0.328125f;

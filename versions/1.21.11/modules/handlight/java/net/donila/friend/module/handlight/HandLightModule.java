@@ -19,14 +19,14 @@ public final class HandLightModule implements FriendModule {
         boolean needsHand = !borya.isAlive() || borya.perished() || borya.isSleeping()
                 || borya.inFaint() || borya.fightHimNow() || borya.getTarget() != null
                 || borya.runsAwayNow() || borya.isInWater() || borya.isPassenger();
-        if (needsHand || light > 5 || !held.isEmpty() || lightItem(borya.getMainHandItem())) {
+        if (needsHand || light > 5 || !held.isEmpty() && !held.is(Items.SHIELD) || borya.isUsingItem() || BoryaEntity.light(borya.getMainHandItem())) {
             borya.setHandLight(ItemStack.EMPTY);
             return;
         }
 
         for (int slot = 0; slot < borya.bag().getContainerSize(); slot++) {
             ItemStack stack = borya.bag().getItem(slot);
-            if (!lightItem(stack)) continue;
+            if (!BoryaEntity.light(stack)) continue;
             if (!borya.setHandLight(new ItemStack(stack.getItem()))) return;
             if (FriendModules.option("handlight.remarks", true) && !borya.bubble().say()) {
                 Remark.say2(borya, McFriend.id("handlight_torch"), null);
@@ -37,9 +37,4 @@ public final class HandLightModule implements FriendModule {
             return;
         }
         borya.setHandLight(ItemStack.EMPTY);
-    }
-
-    private static boolean lightItem(ItemStack stack) {
-        return stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.LANTERN) || stack.is(Items.SOUL_LANTERN);
-    }
-}
+    }}

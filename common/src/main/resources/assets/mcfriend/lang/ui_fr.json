@@ -951,5 +951,13 @@
   "Ладно, застрою, как буду свободен.": "Bon, je remplirai quand je serai libre.",
   "Ладно, продолжаю.": "Bon, je continue.",
   "Ладно, пока перерыв.": "Bon, une pause.",
-  "Ладно, участок подождёт. Продолжить можно в рулетке.": "Bon, la zone attendra. Tu peux reprendre avec le mètre ruban."
+  "Ладно, участок подождёт. Продолжить можно в рулетке.": "Bon, la zone attendra. Tu peux reprendre avec le mètre ruban.",
+  "Тут наш дом": "C'est chez nous ici",
+  "Запомнит место, где ты стоишь. Верстак и стены не нужны.": "Retient l'endroit où tu te tiens. Ni établi ni murs nécessaires.",
+  "Забыть дом": "Oublier la maison",
+  "Забудет, где дом. Новый покажешь потом.": "Oublie où est la maison. Tu en montreras une autre plus tard.",
+  "дома и так нет": "il n'y a pas de maison de toute façon",
+  "дома нет: скажи ему «тут наш дом» там, где живёшь": "pas de maison : dis-lui « c'est chez nous ici » là où tu habites",
+  "это место уже дом, или тут не обычный мир": "c'est déjà la maison, ou ce n'est pas la Surface",
+  "Тут? Ну ладно, место запомнил. Крышу потом сделаем?": "Ici ? Bon, d'accord, j'ai retenu l'endroit. On fera un toit plus tard ?"
 }

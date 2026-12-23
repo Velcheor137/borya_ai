@@ -506,7 +506,7 @@ public final class Underground {
                         if (decision2 != Pickaxe.Decision.LAVA_BY && decision2 != Pickaxe.Decision.LAVA_BEHIND) {
                             BlockState howExists = world3.getBlockState(best);
                             if (!Pickaxe.wasWould(who, howExists) || !hintNow && who.getRandom().nextInt(5) != 0) {
-                                if (dark(world3, best)) {
+                                if (dark(world3, best) && !who.lights(Vec3.atCenterOf(best))) {
                                     this.wait2 = new Underground.Display(
                                         best,
                                         Vec3.atCenterOf(best),
@@ -891,7 +891,7 @@ public final class Underground {
     }
 
     static boolean inDark(BoryaEntity who, Mob m) {
-        return m != null && listenSelf(who) && darkIn(who.level(), BlockPos.containing(m.getEyePosition()));
+        return m != null && listenSelf(who) && darkIn(who.level(), BlockPos.containing(m.getEyePosition())) && !who.lights(m.getEyePosition());
     }
 
     static boolean inDarkWillSay(BoryaEntity who, Mob m, Object whose) {

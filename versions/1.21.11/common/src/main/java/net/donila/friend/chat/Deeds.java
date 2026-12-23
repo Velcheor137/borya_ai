@@ -19,6 +19,7 @@ import net.donila.friend.home.HomeMemory;
 import net.donila.friend.settings.AiSettings;
 import net.donila.friend.tape.TapeServer;
 import net.donila.friend.task.ClearsArea;
+import net.donila.friend.task.DoesErrand;
 import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
@@ -69,7 +70,7 @@ final class Deeds {
     static ListTag orders(ServerPlayer player, BoryaEntity borya) {
         List<WheelShow.Answer> buttons = Wheel.answer(player, borya, null);
         ListTag list = new ListTag();
-        for (Deed deed : List.of(Deed.WOOD, Deed.GATHER, Deed.PLANT, Deed.TO_CHEST, Deed.MINE, Deed.FOOD, Deed.GARDEN, Deed.ANIMALS, Deed.HOME, Deed.GUIDE)) {
+        for (Deed deed : List.of(Deed.WOOD, Deed.GATHER, Deed.PLANT, Deed.TO_CHEST, Deed.MINE, Deed.FOOD, Deed.GARDEN, Deed.ANIMALS, Deed.HOME, Deed.GUIDE, Deed.OUR_HOME, Deed.FORGET_HOME)) {
             String why = "";
             if (deed.wheel.length > 0) {
                 WheelShow.Answer button = button(buttons, deed);
@@ -78,6 +79,8 @@ final class Deeds {
                 why = "у него нет саженцев";
             } else if (deed == Deed.TO_CHEST && !Box.has(borya.bag(), Errands.mayGive(""))) {
                 why = "мешок пустой";
+            } else if (deed == Deed.FORGET_HOME && borya.home().home() == null) {
+                why = "дома и так нет";
             }
             CompoundTag one = new CompoundTag();
             one.putString("id", deed.id);
@@ -131,6 +134,9 @@ final class Deeds {
         }
         if (!answers.isEmpty()) {
             lines.add("Боря ждёт ответа игрока. Варианты для ответить_на_вопрос: " + String.join(", ", answers) + ".");
+        }
+        if (borya.switched(Wheel.FOLLOWS)) {
+            lines.add("Боря уже ходит за игроком следом.");
         }
         Errand errand = borya.errand();
         if (errand != null) {
@@ -190,8 +196,22 @@ final class Deeds {
                 boolean lies = Errands.gift(player, borya);
                 return say(player, borya, lies ? spoken(reply, "Иду!") : "Давай, кидай. Жду.", lies ? deed.event : "Боря ждёт, пока игрок бросит вещь");
             case COME:
-                Errands.walk(player, borya, Errand.Kind.COME, player.blockPosition());
-                return say(player, borya, spoken(reply, "Иду."), deed.event);
+                return walk(player, borya, Errand.Kind.COME, player.blockPosition(), spoken(reply, "Иду."), deed.event);
+            case FOLLOW:
+                if (borya.switched(Wheel.FOLLOWS)) {
+                    return say(player, borya, spoken(reply, "Да я и так за тобой."), "Боря и так ходит за игроком");
+                }
+                return pressButton(player, borya, deed, reply);
+            case OUR_HOME:
+                Outcome home = pressButton(player, borya, deed, reply);
+                boolean asks = borya.home().question(borya.level().getGameTime()) != HomeMemory.Question.NO;
+                return asks ? new Outcome(home.said(), "Боря спросил, переезд это или времянка") : home;
+            case FORGET_HOME:
+                if (borya.home().home() == null) {
+                    return say(player, borya, "А у нас и нет дома.", "Дома и так не было");
+                }
+                borya.home().forgets();
+                return say(player, borya, spoken(reply, "Ладно, забыл, где наш дом."), deed.event);
             case WAIT:
                 borya.flip(Wheel.FOLLOWS, false);
                 borya.errand(null);
@@ -228,9 +248,25 @@ final class Deeds {
             case ANSWER:
                 return ANSWERS.contains(call.choice()) ? press(player, borya, deed, call.choice(), reply.text()) : cannot(player, "непонятно, что ответить");
             default:
-                WheelShow.Answer button = button(Wheel.answer(player, borya, null), deed);
-                return button == null ? cannot(player, absent(deed)) : press(player, borya, deed, button.id(), reply.text());
+                return pressButton(player, borya, deed, reply);
         }
+    }
+
+    private static Outcome pressButton(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply) {
+        WheelShow.Answer button = button(Wheel.answer(player, borya, null), deed);
+        return button == null ? cannot(player, absent(deed)) : press(player, borya, deed, button.id(), reply.text());
+    }
+
+    /**
+     * «Иду» waits until he sees the road. It is said at once when he already knows what is wrong and the model has read it,
+     * and when something more important keeps him from going now.
+     */
+    private static Outcome walk(ServerPlayer player, BoryaEntity borya, Errand.Kind kind, BlockPos place, String said, String event) {
+        Task now = borya.tasks().current();
+        boolean atOnce = borya.hitch().reason(borya.level().getGameTime()) != null || player.distanceTo(borya) > DoesErrand.YOU_FAR
+            || now != null && now.rank() > DoesErrand.RANK;
+        Errands.walk(player, borya, kind, place, atOnce ? "" : said);
+        return atOnce ? say(player, borya, said, event) : new Outcome("", event);
     }
 
     private static String spoken(Reply reply, String usual) {
@@ -264,9 +300,8 @@ final class Deeds {
             return noHome(player, borya);
         }
         borya.flip(Wheel.FOLLOWS, false);
-        Errands.walk(player, borya, Errand.Kind.GO, place);
         Marks.show(player, List.of(place));
-        return say(player, borya, spoken(reply, "Иду туда."), Deed.GO_THERE.event);
+        return walk(player, borya, Errand.Kind.GO, place, spoken(reply, "Иду туда."), Deed.GO_THERE.event);
     }
 
     private static Outcome toChest(ServerPlayer player, BoryaEntity borya, Reply reply, Moment moment) {
@@ -318,7 +353,7 @@ final class Deeds {
         }
         if (word.startsWith("дом")) {
             HomeMemory.Home home = borya.home().home();
-            return home == null ? null : BlockPos.containing(home.x(), home.lower(), home.z());
+            return home == null ? null : HomeMemory.floor(borya.level(), home, borya.getBbHeight());
         }
         if (word.startsWith("сундук")) {
             return Errands.chest(borya.level(), borya.blockPosition());
@@ -637,13 +672,13 @@ final class Deeds {
     private static String absent(Deed deed) {
         return switch (deed) {
             case STAY -> "он и так не идёт за тобой, а вдали от дома его можно только отправить домой";
-            case HOME -> "отправить домой можно, когда он идёт за тобой и вы дальше 100 блоков от дома";
+            case HOME -> "дома нет: скажи ему «тут наш дом» там, где живёшь";
             case GUIDE -> "дома нет, он рядом или Боря занят другим";
             case STOP_GUIDE -> "он никуда не ведёт";
             case STOP_WOOD -> "он сейчас не рубит";
             case STOP_MINE -> "он сейчас не в шахте";
             case MINE -> "сам ходить в шахту он ещё не научился, это открывается в окне навыков (клавиша K)";
-            case OUR_HOME -> "рядом нет верстака, или это место уже дом";
+            case OUR_HOME -> "это место уже дом, или тут не обычный мир";
             case GIVE_ORE -> "руду он отдаёт только в шахте";
             default -> "сейчас не получится";
         };

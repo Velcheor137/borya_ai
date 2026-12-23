@@ -560,10 +560,13 @@ public class SkillsScreen extends Screen {
         int x0 = m.x() - 24 + (int)tr[0];
         int y0 = m.y() - 24 + (int)tr[1];
 
-        for (SkillsScreen.Point tr2 : RING_SHAPE.get(growth)) {
-            int color2 = tr2.edge() ? (above ? -1 : -1728053248) : (tr2.share2() < experience(in) ? 0xFF000000 | in.color2() : 1795162112);
-            Paint.fill(g, x0 + tr2.x(), y0 + tr2.y(), x0 + tr2.x() + 1, y0 + tr2.y() + 1, color2);
-        }
+        // One drawing for the whole ring: a point at a time it was the heaviest picture of the mod.
+        Paint.together(g, () -> {
+            for (SkillsScreen.Point tr2 : RING_SHAPE.get(growth)) {
+                int color2 = tr2.edge() ? (above ? -1 : -1728053248) : (tr2.share2() < experience(in) ? 0xFF000000 | in.color2() : 1795162112);
+                Paint.fill(g, x0 + tr2.x(), y0 + tr2.y(), x0 + tr2.x() + 1, y0 + tr2.y() + 1, color2);
+            }
+        });
 
         boolean darker = this.darker(h);
         String locket = in.id() + "_" + h.saw() + "_" + growth;

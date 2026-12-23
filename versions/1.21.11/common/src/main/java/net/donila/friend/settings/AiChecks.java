@@ -25,6 +25,11 @@ public final class AiChecks {
         return "mcfriend.settings.ai.ok";
     }
 
+    /** A key is one word of printable ASCII: spaces, line ends and letters of another layout get in while pasting. */
+    public static String cleanKey(String text) {
+        return text == null ? "" : text.replaceAll("[^\\x21-\\x7E]", "");
+    }
+
     public static boolean validUrl(String url) {
         if (url == null) return false;
         String trimmed = url.trim();

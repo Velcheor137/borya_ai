@@ -53,6 +53,10 @@ public final class Errand {
     public int taken;
     public int unreached;
     public long waitTo;
+    /** What he answers when the road is found; not saved, like the scares. */
+    public String say = "";
+    /** How many times lava or fire has driven him away from it. */
+    public int scares;
     /** What he has taken for the player and has not handed over yet. */
     public final List<ItemStack> got = new ArrayList<>();
 

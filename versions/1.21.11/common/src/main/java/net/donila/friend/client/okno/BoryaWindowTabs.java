@@ -48,6 +48,7 @@ final class BoryaWindowTabs {
     private static final int RIGHT = 353;
     private static final int BOTTOM = 206;
     private static final int CELL = 18;
+    private static final int ROW = 14;
     private static final int MEMORY_ROWS = 7;
     private static final int[] NUMBERS = {0, 1, 4, 8, 16, 32, 48, 64, 128};
     private static final String[] WOODS = {"", "дуб", "берёза", "ель", "тёмный дуб", "акация", "джунгли", "вишня", "мангр", "бледный дуб"};
@@ -102,7 +103,9 @@ final class BoryaWindowTabs {
         GARDEN("работать_на_грядках", "Заняться грядками", "Соберёт спелое и посеет заново.", Items.WHEAT, "", NONE, false, false, "", ""),
         ANIMALS("кормить_зверей", "Покормить зверей", "Покормит, чтобы стадо росло.", Items.CARROT, "", NONE, false, false, "", ""),
         HOME("идти_домой", "Отправить домой", "Пойдёт домой один и будет там.", Items.OAK_DOOR, "", NONE, false, false, "", ""),
-        GUIDE("проводить_игрока_домой", "Проводить меня домой", "Пойдёт впереди и покажет дорогу.", Items.COMPASS, "", NONE, false, false, "", "");
+        GUIDE("проводить_игрока_домой", "Проводить меня домой", "Пойдёт впереди и покажет дорогу.", Items.COMPASS, "", NONE, false, false, "", ""),
+        OUR_HOME("тут_наш_дом", "Тут наш дом", "Запомнит место, где ты стоишь. Верстак и стены не нужны.", Items.RED_BED, "", NONE, false, false, "", ""),
+        FORGET_HOME("забыть_дом", "Забыть дом", "Забудет, где дом. Новый покажешь потом.", Items.BARRIER, "", NONE, false, false, "", "");
 
         private final String action;
         private final String title;
@@ -205,18 +208,18 @@ final class BoryaWindowTabs {
     private void orders(GuiGraphics g) {
         this.box(g, LEFT, TOP, 152, BOTTOM);
         for (Job one : Job.values()) {
-            int y = TOP + 2 + one.ordinal() * 17;
-            boolean over = this.over(LEFT + 1, y, 151, y + 17);
+            int y = TOP + 3 + one.ordinal() * ROW;
+            boolean over = this.over(LEFT + 1, y, 151, y + ROW);
             boolean may = why(one).isEmpty();
             if (one == job) {
-                Paint.fill(g, LEFT + 1, y, 151, y + 17, 0xFF3A2C18);
-                Paint.fill(g, LEFT + 1, y, LEFT + 3, y + 17, GOLD);
+                Paint.fill(g, LEFT + 1, y, 151, y + ROW, 0xFF3A2C18);
+                Paint.fill(g, LEFT + 1, y, LEFT + 3, y + ROW, GOLD);
             } else if (over) {
-                Paint.fill(g, LEFT + 1, y, 151, y + 17, 0x30FFD966);
+                Paint.fill(g, LEFT + 1, y, 151, y + ROW, 0x30FFD966);
             }
-            this.thing(g, new ItemStack(one.icon), LEFT + 6, y + 2, 0.8F);
-            this.text(g, one.title, LEFT + 23, y + 5, 108, one == job ? TITLE : may ? TEXT : OFF);
-            this.presses.add(new Press(LEFT + 1, y, 151, y + 17, right -> {
+            this.thing(g, new ItemStack(one.icon), LEFT + 6, y + 1, 0.75F);
+            this.text(g, one.title, LEFT + 23, y + 3, 108, one == job ? TITLE : may ? TEXT : OFF);
+            this.presses.add(new Press(LEFT + 1, y, 151, y + ROW, right -> {
                 if (job != one) {
                     job = one;
                     kind = 0;

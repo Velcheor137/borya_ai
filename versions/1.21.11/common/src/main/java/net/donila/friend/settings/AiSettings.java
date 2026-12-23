@@ -124,8 +124,7 @@ public final class AiSettings {
     }
 
     public static String apiKey() {
-        String key = Settings.get().apiKey;
-        return key == null ? "" : key;
+        return AiChecks.cleanKey(Settings.get().apiKey);
     }
 
     public static String temperatureText() {
@@ -182,7 +181,7 @@ public final class AiSettings {
 
     public static void setApiKey(String text) {
         Settings settings = Settings.get();
-        settings.apiKey = text == null ? "" : text;
+        settings.apiKey = AiChecks.cleanKey(text);
         keepKey(settings);
         settings.save();
     }

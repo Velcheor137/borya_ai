@@ -466,7 +466,8 @@ public final class ClearsArea implements Task {
 
     /** A step that has fallen or was never there: a hole in the stairs, and he has something to put into it. */
     private boolean gone(BoryaEntity who, ServerLevel world, BlockPos step) {
-        return world.isLoaded(step) && world.getBlockState(step).isAir() && who.existsThanBuilding() && this.pitUnder(world, step);
+        return world.isLoaded(step) && world.getBlockState(step).isAir()
+            && blocks(who, Items.COBBLESTONE) + blocks(who, Items.DIRT) > 0 && this.pitUnder(world, step);
     }
 
     /** The stairs are needed only while something is left to dig below them. */

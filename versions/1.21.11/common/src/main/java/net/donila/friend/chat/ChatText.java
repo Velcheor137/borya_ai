@@ -25,6 +25,15 @@ public final class ChatText {
         return (text.length() + 2) / 3;
     }
 
+    /** «на северо-восток, блоков 140, ниже на 40»: which way to go for the given shift. */
+    static String way(double dx, double dy, double dz) {
+        String[] sides = {"на север", "на северо-восток", "на восток", "на юго-восток", "на юг", "на юго-запад", "на запад", "на северо-запад"};
+        long far = Math.round(Math.hypot(dx, dz));
+        long high = Math.round(Math.abs(dy));
+        String side = far < 3L ? "прямо тут" : sides[Math.floorMod((int)Math.round(Math.toDegrees(Math.atan2(dx, -dz)) / 45.0), 8)] + ", блоков " + far;
+        return side + (high < 3L ? "" : (dy > 0.0 ? ", выше на " : ", ниже на ") + high);
+    }
+
     public static String shorten(String text, int most) {
         String clean = text == null ? "" : text.replaceAll("\\s+", " ").strip();
         return clean.length() <= most ? clean : clean.substring(0, most - 1).strip() + "…";

@@ -78,6 +78,7 @@ public final class BoryaChat {
     private record Photo(int number, UUID player, List<ChatApi.Message> messages, String line, String said, int until) {
     }
 
+    private static final String AI_OK = "mcfriend.settings.ai.ok";
     static final String STOP = "стоп";
     static final String WHERE = "где";
     static final String COMMAND = "borya";
@@ -263,6 +264,37 @@ public final class BoryaChat {
         }
     }
 
+    /**
+     * Something stands in his way: he tells it himself, in the words of the model. Without a model to ask, or when it is busy
+     * or does not answer, there is a ready line.
+     */
+    public static void trouble(ServerPlayer player, BoryaEntity borya) {
+        String fact = Surroundings.hitch(borya, player);
+        String ready = borya.hitch().ready(borya.bricks());
+        boolean busy = pending != null || turn != null || looking != null || photo != null;
+        if (busy || !Settings.get().chat || !AI_OK.equals(status()) || !silent(borya).isEmpty()
+            || !player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
+            report(player, borya, ready, fact);
+            return;
+        }
+
+        List<ChatApi.Message> messages = new ArrayList<>();
+        messages.add(new ChatApi.Message("system", persona));
+        history.into(messages);
+        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + Surroundings.self(borya, player, (ServerLevel)borya.level())
+            + "\n\n[Что случилось]\n" + fact + "\nИгрок этого ещё не знает и ничего сейчас не говорил. Скажи ему об этом сам, action — просто_сказать."));
+        ask(player, messages, reply -> {
+            boolean still = Wheel.nearest2(player) == borya && silent(borya).isEmpty() && borya.hitch().reason(borya.level().getGameTime()) != null;
+            if (still) {
+                report(player, borya, reply.text().isEmpty() ? ready : reply.text(), fact);
+            }
+        }, trouble -> report(player, borya, ready, fact));
+    }
+
+    private static String status() {
+        return AiSettings.status(AiSettings.url(), AiSettings.model(), AiSettings.apiKey(), AiSettings.temperatureText(), AiSettings.tokensText(), AiSettings.timeoutText());
+    }
+
     private static void hear(ServerPlayer player, String raw) {
         if (!player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
             return;
@@ -304,8 +336,8 @@ public final class BoryaChat {
             return;
         }
 
-        String wrong = AiSettings.status(AiSettings.url(), AiSettings.model(), AiSettings.apiKey(), AiSettings.temperatureText(), AiSettings.tokensText(), AiSettings.timeoutText());
-        if (!"mcfriend.settings.ai.ok".equals(wrong)) {
+        String wrong = status();
+        if (!AI_OK.equals(wrong)) {
             player.sendSystemMessage(Component.translatable(wrong).withStyle(ChatFormatting.GRAY));
             return;
         }
@@ -369,6 +401,10 @@ public final class BoryaChat {
     }
 
     private static void ask(ServerPlayer player, List<ChatApi.Message> messages, java.util.function.Consumer<Reply> then) {
+        ask(player, messages, then, trouble -> tell(player, "Боря не ответил: " + trouble.word));
+    }
+
+    private static void ask(ServerPlayer player, List<ChatApi.Message> messages, java.util.function.Consumer<Reply> then, java.util.function.Consumer<Reply.Trouble> failed) {
         MinecraftServer server = player.level().getServer();
         UUID who = player.getUUID();
         int mine = ++number;
@@ -387,9 +423,9 @@ public final class BoryaChat {
                 return;
             }
             Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-            Reply.Trouble trouble = cause instanceof Reply.Failed failed ? failed.trouble : Reply.Trouble.NETWORK;
+            Reply.Trouble trouble = cause instanceof Reply.Failed known ? known.trouble : Reply.Trouble.NETWORK;
             McFriend.LOGGER.warn("Чат: запрос не удался — {}", cause instanceof Reply.Failed ? cause.getMessage() : cause.getClass().getSimpleName());
-            tell(server.getPlayerList().getPlayer(who), "Боря не ответил: " + trouble.word);
+            failed.accept(trouble);
         }));
     }
 
@@ -436,7 +472,7 @@ public final class BoryaChat {
             : now < photoNotBefore ? "он только что смотрел"
             : borya.distanceTo(player) > 32.0 ? "игрок слишком далеко"
             : Foe.nearbyDangerous(borya) ? "рядом опасность"
-            : borya.level().getMaxLocalRawBrightness(player.blockPosition()) < 4 ? "вокруг темно"
+            : borya.level().getMaxLocalRawBrightness(player.blockPosition()) < 4 && !borya.lights(player.getEyePosition()) ? "вокруг темно"
             : "";
         if (!cannot.isEmpty()) {
             speak(player, borya, "Не разглядел.");

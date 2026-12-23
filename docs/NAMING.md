@@ -9015,7 +9015,7 @@ mcfriend:table_placed
 mcfriend:table_show
 mcfriend:table_where
 mcfriend:textures/
-mcfriend:textures/block/borya_paw.png
+mcfriend:textures/entity/borya_paw.png
 mcfriend:textures/entity/borya2.png
 mcfriend:textures/entity/peeper_eyes.png
 mcfriend:textures/entity/vein.png

@@ -956,5 +956,13 @@
   "Ладно, застрою, как буду свободен.": "Fine, I will fill it when I am free.",
   "Ладно, продолжаю.": "Fine, I go on.",
   "Ладно, пока перерыв.": "Fine, a break for now.",
-  "Ладно, участок подождёт. Продолжить можно в рулетке.": "Fine, the area can wait. You can resume it in the tape measure."
+  "Ладно, участок подождёт. Продолжить можно в рулетке.": "Fine, the area can wait. You can resume it in the tape measure.",
+  "Тут наш дом": "This is our home",
+  "Запомнит место, где ты стоишь. Верстак и стены не нужны.": "Remembers the place where you stand. No crafting table or walls needed.",
+  "Забыть дом": "Forget the home",
+  "Забудет, где дом. Новый покажешь потом.": "Forgets where the home is. You can show a new one later.",
+  "дома и так нет": "there is no home anyway",
+  "дома нет: скажи ему «тут наш дом» там, где живёшь": "there is no home: tell him \"this is our home\" where you live",
+  "это место уже дом, или тут не обычный мир": "this place is already home, or this is not the Overworld",
+  "Тут? Ну ладно, место запомнил. Крышу потом сделаем?": "Here? Well, fine, I noted the place. Will we make a roof later?"
 }

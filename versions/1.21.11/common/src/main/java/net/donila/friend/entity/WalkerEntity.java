@@ -818,11 +818,12 @@ public class WalkerEntity extends PathfinderMob {
     }
 
     private ItemStack brick() {
-        if (this.brick(this.getMainHandItem())) {
+        boolean own = this.bag instanceof BoryaSack && (!(this instanceof BoryaEntity borya) || !borya.ordered());
+        if (this.brick(this.getMainHandItem()) && (!own || BoryaSack.brick(this.getMainHandItem()) > 1)) {
             return this.getMainHandItem();
         }
 
-        if (!(this.bag instanceof BoryaSack sack && (!(this instanceof BoryaEntity borya) || !borya.ordered()))) {
+        if (!own) {
             for (int slot = 0; slot < this.bag.getContainerSize(); slot++) {
                 ItemStack stack = this.bag.getItem(slot);
                 if (this.brick(stack)) {
@@ -832,7 +833,7 @@ public class WalkerEntity extends PathfinderMob {
 
             return ItemStack.EMPTY;
         } else {
-            sack.completeBlock();
+            ((BoryaSack)this.bag).completeBlock();
 
             for (int slot : BoryaSack.BLOCK) {
                 if (this.brick(this.bag.getItem(slot))) {
@@ -840,7 +841,15 @@ public class WalkerEntity extends PathfinderMob {
                 }
             }
 
-            return ItemStack.EMPTY;
+            ItemStack best = this.brick(this.getMainHandItem()) ? this.getMainHandItem() : ItemStack.EMPTY;
+            for (int slot = 0; slot < this.bag.getContainerSize(); slot++) {
+                ItemStack stack = this.bag.getItem(slot);
+                if (this.brick(stack) && BoryaSack.brick(stack) > BoryaSack.brick(best)) {
+                    best = stack;
+                }
+            }
+
+            return best;
         }
     }
 

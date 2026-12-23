@@ -35,7 +35,7 @@ public record Moment(BlockPos look, BlockPos player, int radius) {
             case PLAYER -> this.player;
             case HOME -> {
                 HomeMemory.Home home = borya.home().home();
-                yield home == null ? null : BlockPos.containing(home.x(), home.lower(), home.z());
+                yield home == null ? null : HomeMemory.floor(borya.level(), home, borya.getBbHeight());
             }
             default -> borya.blockPosition();
         };

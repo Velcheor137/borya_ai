@@ -150,7 +150,7 @@ public final class HomeIdle implements Task {
                     this.goNotEarly = 0L;
                 } else {
                     if (!go2 && world3.getGameTime() >= this.goNotEarly) {
-                        BlockPos whereTo = BlockPos.containing(home.x(), home.lower(), home.z());
+                        BlockPos whereTo = HomeMemory.floor(world3, home, who.getBbHeight());
                         if (this.trip >= 0) {
                             this.notLeftPlace++;
                         }

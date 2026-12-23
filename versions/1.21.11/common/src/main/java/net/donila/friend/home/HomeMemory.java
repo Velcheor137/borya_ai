@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.donila.friend.diary.Diary;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.move.Terrain;
 import net.donila.friend.task.OtherWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BedBlock;
@@ -700,6 +702,28 @@ public final class HomeMemory {
         return b instanceof ChestBlock
             || b instanceof BarrelBlock
             || b instanceof BedBlock;
+    }
+
+    /** Where to stand at home: the remembered bottom lies a little under the floor. */
+    public static BlockPos floor(Level world, HomeMemory.Home home, double height) {
+        BlockPos middle = BlockPos.containing(home.x(), home.lower() + 2, home.z());
+        for (int off = 0; off <= 6; off++) {
+            for (BlockPos cell : List.of(middle.above(off), middle.below(off))) {
+                if (world.isLoaded(cell) && Terrain.standable(world, cell, height)) {
+                    return cell;
+                }
+            }
+        }
+        return BlockPos.containing(home.x(), home.lower(), home.z());
+    }
+
+    /** The player names another place their home: he asks first, the old one is not thrown away by one press. */
+    public void askToMove(HomeMemory.Home where, long now) {
+        this.question = HomeMemory.Question.MOVE_HOUSE;
+        this.candidate = where;
+        this.questionUntil = now + 1200L;
+        this.askedX = where.x();
+        this.askedZ = where.z();
     }
 
     public static HomeMemory.Home clusterArea(

@@ -20,6 +20,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -703,6 +704,13 @@ public final class ModSettingsScreen extends Screen {
             super(font, x, y, width, height, Component.translatable("mcfriend.settings.ai.key"));
             setMaxLength(512);
             addFormatter((text, offset) -> FormattedCharSequence.forward(Secrets.mask(text == null ? "" : text), Style.EMPTY));
+        }
+
+        /** On some systems Ctrl+V also types its own letter, and the key gets a tail nobody sees behind the dots. */
+        @Override
+        public boolean charTyped(CharacterEvent typed) {
+            Minecraft game = Minecraft.getInstance();
+            return game.hasControlDown() && !game.hasAltDown() || super.charTyped(typed);
         }
 
         @Override

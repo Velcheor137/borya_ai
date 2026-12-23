@@ -26,6 +26,7 @@ import net.donila.friend.skills.FightProgress;
 import net.donila.friend.skills.MineProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.talk.Lines;
+import net.donila.friend.task.OtherWorld;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.task.Foe;
@@ -74,6 +75,12 @@ public final class Wheel {
         "Как так-то, ни стен, ни крыши... Но раз ты сказал дом — значит дом.",
         "Серьёзно? Вот это — наш дом? Ну ок, буду носить сюда.",
         "Я стен не вижу, если честно. Но ладно, запомнил где верстак."
+    };
+    /** Neither walls nor a crafting table: only the player's word. */
+    private static final String[] BARE_HOME = new String[]{
+        "Дом? А стены где? Ну... ладно, запомнил.",
+        "Тут? Ну ладно, место запомнил. Крышу потом сделаем?",
+        "Как так-то, ни стен, ни крыши... Но раз ты сказал дом — значит дом."
     };
     public static final String WOKE_HIM = "разбудить";
     public static final String TREE = "дерево";
@@ -220,6 +227,13 @@ public final class Wheel {
             );
         }
 
+        if (borya.home().home() != null && OtherWorld.top(player.level()) && answer.stream().noneMatch(one -> one.id().equals(HOME2))) {
+            boolean locked = borya.mine().locked();
+            String cannot = locked ? "Сначала выйдите из шахты" : borya.walled() != null ? "Боря замурован"
+                : borya.inFaint() ? "Боря в обмороке" : borya.isSleeping() ? "Боря спит" : wait;
+            answer.add(new WheelShow.Answer(HOME2, "Иди домой", cannot.isEmpty(), cannot, INTERACTION));
+        }
+
         if (borya.guidingHome()) {
             answer.add(new WheelShow.Answer(STOP_GUIDING, "Хватит вести", true, ""));
         } else {
@@ -303,11 +317,10 @@ public final class Wheel {
             answer.add(new WheelShow.Answer("дом_да", relocation ? "Да, теперь живём тут" : "Насовсем, это наш дом", true, ""));
             answer.add(new WheelShow.Answer("дом_времянка", relocation ? "Нет, это времянка" : "Просто времянка", true, ""));
         } else {
-            BlockPos craftingTable = craftingTableNearby(player);
-            if (craftingTable != null) {
+            if (OtherWorld.top(player.level())) {
                 HomeMemory.Home currentHome = borya.home().primaryHome();
                 boolean alreadyHome = currentHome != null
-                    && BoryaBed.inHome(currentHome, craftingTable)
+                    && BoryaBed.inHome(currentHome, homeCentre(player))
                     && BoryaBed.inHome(currentHome, player.blockPosition())
                     && (bed == null || BoryaBed.inHome(currentHome, bed));
                 if (!alreadyHome) {
@@ -1129,11 +1142,17 @@ public final class Wheel {
         return best2;
     }
 
-    private static boolean assignHome(ServerPlayer player, BoryaEntity borya) {
+    /** The crafting table is the heart of a home; without one it is the place where the player stands. */
+    private static BlockPos homeCentre(ServerPlayer player) {
         BlockPos craftingTable = craftingTableNearby(player);
-        if (craftingTable == null) {
+        return craftingTable == null ? player.blockPosition() : craftingTable;
+    }
+
+    private static boolean assignHome(ServerPlayer player, BoryaEntity borya) {
+        if (!OtherWorld.top(player.level())) {
             return false;
         }
+        BlockPos craftingTable = homeCentre(player);
 
         ServerLevel world3 = player.level();
         long now2 = world3.getGameTime();
@@ -1170,8 +1189,15 @@ public final class Wheel {
             newHome = HomeMemory.clusterArea(world3, craftingTable, player.getUUID(), now2, HomeGuess.Tier.HOME, 1.0);
         }
 
+        HomeMemory.Home was = borya.home().primaryHome();
+        if (was != null && Math.hypot(was.x() - newHome.x(), was.z() - newHome.z()) > 16.0) {
+            borya.home().askToMove(newHome, now2);
+            borya.bubble().say2("Ого, мы переезжаем? Или это просто времянка?");
+            return true;
+        }
+
         borya.home().assignManually(borya, newHome, now2);
-        String[] remarks = withWalls != null ? HOME_RECOGNIZED : WALLLESS_HOME;
+        String[] remarks = withWalls != null ? HOME_RECOGNIZED : craftingTableNearby(player) != null ? WALLLESS_HOME : BARE_HOME;
         borya.bubble().say2(remarks[borya.getRandom().nextInt(remarks.length)]);
         return true;
     }

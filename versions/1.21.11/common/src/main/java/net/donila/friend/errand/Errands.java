@@ -59,9 +59,14 @@ public final class Errands {
         return !borya.level().getEntitiesOfClass(ItemEntity.class, borya.getBoundingBox().inflate(Errand.FAR), e::about).isEmpty();
     }
 
-    public static void walk(ServerPlayer player, BoryaEntity borya, Errand.Kind kind, BlockPos place) {
-        Errand e = new Errand(kind, player.getUUID());
+    /** @param say what he answers as soon as he sees the road; the same request again does not start the walk anew */
+    public static void walk(ServerPlayer player, BoryaEntity borya, Errand.Kind kind, BlockPos place, String say) {
+        Errand now = borya.errand();
+        boolean same = now != null && now.kind == kind && now.whose.equals(player.getUUID());
+        Errand e = same ? now : new Errand(kind, player.getUUID());
         e.place = place;
+        e.say = say;
+        e.spent = 0;
         begin(borya, e);
     }
 

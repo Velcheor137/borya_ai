@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 
 @ClientOnly
 public final class BedPawRenderer {
-    private static final ResourceLocation PAW = McFriend.id("textures/block/borya_paw.png");
+    private static final ResourceLocation PAW = McFriend.id("textures/entity/borya_paw.png");
     private static final float PIXELS = 0.015625F;
     static final float WIDTH = 0.375F;
     static final float LENGTH = 0.328125F;

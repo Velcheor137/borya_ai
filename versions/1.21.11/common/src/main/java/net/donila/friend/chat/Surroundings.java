@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import net.donila.friend.diary.When;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.Placed;
 import net.donila.friend.meter.Meters;
 import net.donila.friend.okno.TaskLine;
@@ -18,6 +19,7 @@ import net.donila.friend.perception.Ears;
 import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.task.Foe;
+import net.donila.friend.task.OtherWorld;
 import net.donila.friend.task.Sights;
 import net.donila.friend.tape.Clearing;
 import net.donila.friend.tape.TapeServer;
@@ -78,7 +80,23 @@ final class Surroundings {
         return look;
     }
 
-    private static String self(BoryaEntity who, ServerPlayer player, ServerLevel world) {
+    /** What stands in his way, or an empty string. */
+    static String hitch(BoryaEntity who, ServerPlayer player) {
+        return who.hitch().words(who.level().getGameTime(), player.getBlockY() - who.getBlockY(), who.bricks());
+    }
+
+    private static String home(BoryaEntity who, ServerLevel world) {
+        HomeMemory.Home home = who.home().home();
+        if (home == null) {
+            return "нет";
+        }
+        if (!OtherWorld.top(world)) {
+            return "есть, но не в этом мире";
+        }
+        return ChatText.way(home.x() - who.getX(), HomeMemory.floor(world, home, who.getBbHeight()).getY() - who.getY(), home.z() - who.getZ()) + " от Бори";
+    }
+
+    static String self(BoryaEntity who, ServerPlayer player, ServerLevel world) {
         List<String> lines = new ArrayList<>();
         lines.add("Место: " + Where.word(world, who.blockPosition()) + ". Время: " + When.word(world, who.blockPosition()) + ".");
         lines.add("Самочувствие Бори: сытость " + tenth(who, Meters.SATIETY) + ", силы " + tenth(who, Meters.ENERGY)
@@ -88,6 +106,12 @@ final class Surroundings {
         lines.add("Чем занят: " + TaskLine.from(who).lines() + (why.isEmpty() ? "" : " — " + why) + "."
             + (task != null && task.ownWork(who) ? " Он сам так решил, игрок не просил." : "")
             + (who.resting() ? " Игрок просил его не браться за свои дела." : ""));
+        String hitch = hitch(who, player);
+        if (!hitch.isEmpty()) {
+            lines.add("Мешает: " + hitch + ".");
+        }
+        lines.add("Блоков для моста и столба: " + who.bricks() + "." + (who.hasBagOverflow() ? " Мешок полон." : "")
+            + (who.handLight().isEmpty() ? "" : " В лапе у него " + who.handLight().getHoverName().getString() + ", рядом с ним светло."));
         String wood = wood(who);
         if (!wood.isEmpty()) {
             lines.add(wood);
@@ -103,7 +127,7 @@ final class Surroundings {
                 + " блоков " + area.dug + " из " + area.total + ", сейчас: " + TapeServer.status(who, area) + ".");
         }
         lines.add("Рубить точно по счёту: " + (OpenSkills.tool() >= WoodOrder.EXACT_TIER ? "умеет" : "не умеет") + ". Дом: "
-            + (who.home().home() == null ? "нет" : "есть") + ".");
+            + home(who, world) + ".");
         lines.add(skills());
         if (Foe.nearbyDangerous(who)) {
             lines.add("Рядом опасность!");

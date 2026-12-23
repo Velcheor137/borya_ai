@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.Appearance;
+import net.donila.friend.errand.Hitch;
 import net.donila.friend.meter.Tiredness;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.talk.Lines;
@@ -17,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Plane;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -52,6 +55,10 @@ final class Follow implements Task {
     static final int NOT_WILL_REACH_TICK = 300;
     static final double NOT_WILL_REACH_SHIFT = 3.0;
     static final int NOT_WILL_REACH_LOOK = 20;
+    static final int IN_VAIN = 3;
+    static final int TELL_AFTER = 100;
+    private int inVain;
+    private Vec3 cameTo;
     private long notWillReachWith = -1L;
     private Vec3 notWillReachWhere;
     private boolean notWillReachSurely;
@@ -557,17 +564,40 @@ final class Follow implements Task {
             this.rest--;
         } else if (this.nearby(who, away)) {
             this.notSteppedTo = 0;
+            this.inVain = 0;
             this.arrived(who);
         } else if (this.walking && !this.mine(who) && this.aim != null && who.position().distanceTo(Vec3.atBottomCenterOf(this.aim)) > 1.5) {
             this.notWillReachFromHere(who);
             this.pause(who);
             if (++this.notSteppedTo >= 3) {
                 this.rest = 200;
+                this.cannotReach(who);
             }
         } else if (this.walking && this.mine(who)) {
             this.onTheWay(who);
+        } else if (this.walking && this.cameInVain(who)) {
+            this.notWillReachFromHere(who);
+            this.pause(who);
+            this.cannotReach(who);
         } else {
             this.aimAt(who);
+        }
+    }
+
+    /** He has come where he wanted, and the player is still not near: the same spot again and again leads nowhere. */
+    private boolean cameInVain(BoryaEntity who) {
+        this.inVain = this.cameTo != null && this.cameTo.distanceTo(who.position()) < 1.5 ? this.inVain + 1 : 1;
+        this.cameTo = who.position();
+        return this.inVain >= IN_VAIN;
+    }
+
+    private void cannotReach(BoryaEntity who) {
+        if (this.player instanceof ServerPlayer you && who.switched("ходить за мной")) {
+            long now = who.level().getGameTime();
+            who.hitch().met(Hitch.Reason.NO_ROAD, "к игроку", now);
+            if (who.hitch().timeToTell(now)) {
+                BoryaChat.trouble(you, who);
+            }
         }
     }
 
@@ -687,15 +717,24 @@ final class Follow implements Task {
     }
 
     private BlockPos youStands(BoryaEntity who) {
-        BlockPos feet = this.player.blockPosition();
-        return !this.player.onGround() && !flies(this.player) && !this.player.isInWater() && !this.player.onClimbable() && !this.player.isPassenger()
-            ? Terrain.footing(who.level(), feet, this.player.getBbHeight())
-            : feet;
+        return stands(this.player);
     }
 
     private double youHeight(BoryaEntity who) {
-        BlockPos where = this.youStands(who);
-        return where.equals(this.player.blockPosition()) ? this.player.getY() : Terrain.footHeight(who.level(), where);
+        return height(this.player);
+    }
+
+    /** The cell the player stands in, or the one they are about to land in. */
+    static BlockPos stands(Player you) {
+        BlockPos feet = you.blockPosition();
+        return !you.onGround() && !flies(you) && !you.isInWater() && !you.onClimbable() && !you.isPassenger()
+            ? Terrain.footing(you.level(), feet, you.getBbHeight())
+            : feet;
+    }
+
+    static double height(Player you) {
+        BlockPos where = stands(you);
+        return where.equals(you.blockPosition()) ? you.getY() : Terrain.footHeight(you.level(), where);
     }
 
     private void aimAt(BoryaEntity who) {
@@ -808,6 +847,10 @@ final class Follow implements Task {
             }
 
             long now2 = who.level().getGameTime();
+            if (this.notWillReachWith >= 0L && now2 - this.notWillReachWith >= TELL_AFTER) {
+                this.cannotReach(who);
+            }
+
             if (!(away <= 8.0) && (Cramped.underGround(who.level(), who.blockPosition()) || Cramped.underGround(who.level(), this.player.blockPosition()))) {
                 if (this.notNearbyWith < 0L) {
                     this.notNearbyWith = now2;
@@ -827,34 +870,13 @@ final class Follow implements Task {
             this.notWillReachWith = -1L;
             this.notWillReachSurely = false;
             this.notNearbyWith = -1L;
+            who.hitch().gone();
         }
     }
 
     private BlockPos pillarTowardYou(BoryaEntity who) {
         if (who.existsThanBuilding() && !flies(this.player)) {
-            BlockPos you = this.youStands(who);
-            BlockPos best = null;
-            double nearest = Double.MAX_VALUE;
-
-            int height = (int) Math.ceil(who.getBbHeight());
-
-            for (Direction sides : Plane.HORIZONTAL) {
-                BlockPos toward = you.relative(sides);
-                boolean empty = true;
-
-                for (int y = 0; y < height && empty; y++) {
-                    BlockPos cell = toward.above(y);
-                    empty = who.level().getBlockState(cell).getCollisionShape(who.level(), cell).isEmpty()
-                        && who.level().getFluidState(cell).isEmpty();
-                }
-
-                double d3 = toward.distSqr(who.blockPosition());
-                if (empty && d3 < nearest) {
-                    nearest = d3;
-                    best = toward;
-                }
-            }
-
+            BlockPos best = beside(who, this.player);
             if (best != null && !best.equals(this.pillarWas)) {
                 McFriend.LOGGER.info("Боря: места у тебя нет — строю столб к тебе, в {}", best.toShortString());
             }
@@ -864,6 +886,33 @@ final class Follow implements Task {
         } else {
             return null;
         }
+    }
+
+    /** The free cell next to the player that he may build a bridge or a pillar to. */
+    static BlockPos beside(BoryaEntity who, Player player) {
+        BlockPos you = stands(player);
+        BlockPos best = null;
+        double nearest = Double.MAX_VALUE;
+        int height = (int) Math.ceil(who.getBbHeight());
+
+        for (Direction sides : Plane.HORIZONTAL) {
+            BlockPos toward = you.relative(sides);
+            boolean empty = true;
+
+            for (int y = 0; y < height && empty; y++) {
+                BlockPos cell = toward.above(y);
+                empty = who.level().getBlockState(cell).getCollisionShape(who.level(), cell).isEmpty()
+                    && who.level().getFluidState(cell).isEmpty();
+            }
+
+            double d3 = toward.distSqr(who.blockPosition());
+            if (empty && d3 < nearest) {
+                nearest = d3;
+                best = toward;
+            }
+        }
+
+        return best;
     }
 
     private boolean nearby(BoryaEntity who, double away) {
@@ -879,7 +928,7 @@ final class Follow implements Task {
         return who.existsThanBuilding() && !flies(this.player) ? place3 -> place3.getY() > you - 1.0 : place3 -> true;
     }
 
-    private static boolean flies(Player you) {
+    static boolean flies(Player you) {
         return you.getAbilities().flying || you.isFallFlying();
     }
 

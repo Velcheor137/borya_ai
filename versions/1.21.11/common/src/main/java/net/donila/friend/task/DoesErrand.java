@@ -16,6 +16,7 @@ import net.donila.friend.drop.Toss;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Errands;
+import net.donila.friend.errand.Hitch;
 import net.donila.friend.errand.Things;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.talk.PlayerLanguage;
@@ -39,14 +40,21 @@ import net.minecraft.world.phys.Vec3;
 
 /** Goes, gathers, brings and plants what the player has asked for in the chat or in the window. */
 public final class DoesErrand implements Task {
-    static final int RANK = 11;
+    public static final int RANK = 11;
     private static final int STUCK = 200;
     private static final int STUCK_WALKING = 400;
+    /** The way to the player is worth more tries: he may be carried over, or be given blocks for a bridge. */
+    private static final int STUCK_TO_YOU = 500;
+    private static final int STUCK_NO_BLOCKS = 800;
+    private static final int CARRIED_OVER = 300;
+    private static final int FAILS = 3;
+    private static final int SCARES = 3;
+    private static final int THINKS = 40;
     private static final int LID = 12;
     private static final int THROW_EACH = 5;
     private static final int PLANT_EACH = 10;
     private static final int STAYS = 600;
-    private static final double YOU_FAR = 64.0;
+    public static final double YOU_FAR = 64.0;
     private final Parcel feet = new Parcel();
     private final Set<UUID> skipped = new HashSet<>();
     private final Set<BlockPos> notHere = new HashSet<>();
@@ -56,6 +64,9 @@ public final class DoesErrand implements Task {
     private Vec3 wayTo;
     private double nearest;
     private int nearerAt;
+    private boolean sent;
+    private int fails;
+    private boolean hadBlocks;
     private int notBefore;
     private boolean opened;
     private boolean falling;
@@ -90,6 +101,8 @@ public final class DoesErrand implements Task {
         this.aim = null;
         this.spot = null;
         this.wayTo = null;
+        this.sent = false;
+        this.hadBlocks = who.existsThanBuilding();
         this.notBefore = 0;
         this.opened = false;
         this.falling = true;
@@ -105,7 +118,13 @@ public final class DoesErrand implements Task {
     @Override
     public void end(BoryaEntity who) {
         this.shut(who);
-        who.stop();
+        // While he runs from the heat his feet are not ours: a stop here used to leave him standing by the lava.
+        if (!who.fleeing()) {
+            who.stop();
+        }
+        who.hurry(false);
+        who.swimming(false);
+        who.building3(false);
         Gaze.release2(who, this.aim);
         Gaze.release2(who, you(who, this.errand));
         this.aim = null;
@@ -133,6 +152,10 @@ public final class DoesErrand implements Task {
             return;
         }
 
+        if (e.scares >= SCARES && (e.carrying || e.kind == Errand.Kind.COME || e.kind == Errand.Kind.GO)) {
+            this.gives(who, you, e, Hitch.Reason.DANGER);
+            return;
+        }
         if (e.carrying) {
             this.brings(who, you, e);
             return;
@@ -141,7 +164,7 @@ public final class DoesErrand implements Task {
             case GATHER, GIFT -> this.gathers(who, world, you, e);
             case COME -> {
                 Gaze.eye3(who, you);
-                this.arrives(who, you, this.go(who, you.blockPosition(), you.position(), 2.5), "Тут я.");
+                this.arrives(who, you, this.comes(who, you), "Тут я.");
             }
             case GO -> this.arrives(who, you, this.go(who, e.place, e.place.getBottomCenter().add(0.0, 1.0, 0.0), 2.0), "Пришёл.");
             case CHEST -> this.intoChest(who, world, you, e);
@@ -150,7 +173,19 @@ public final class DoesErrand implements Task {
         }
     }
 
+    /** Under the player's feet is not «here»: he counts as come only on the same level, and builds up to it if he can. */
+    private Way comes(BoryaEntity who, ServerPlayer you) {
+        boolean flies = Follow.flies(you);
+        boolean level = flies || you.isInWater() || Math.abs(who.getY() - Follow.height(you)) <= 1.0;
+        BlockPos beside = this.fails > 0 && !flies && who.existsThanBuilding() ? Follow.beside(who, you) : null;
+        return this.go(who, beside != null ? beside : Follow.stands(you), you.position(), level ? 2.5 : -1.0, beside != null);
+    }
+
     private Way go(BoryaEntity who, BlockPos whereTo, Vec3 target, double reach) {
+        return this.go(who, whereTo, target, reach, false);
+    }
+
+    private Way go(BoryaEntity who, BlockPos whereTo, Vec3 target, double reach, boolean exact) {
         double far = who.position().distanceTo(target);
         if (far <= reach) {
             if (this.feet.go2(who)) {
@@ -163,23 +198,94 @@ public final class DoesErrand implements Task {
             this.wayTo = target;
             this.nearest = far;
             this.nearerAt = who.tickCount;
+            this.sent = false;
+            this.fails = 0;
         }
+        boolean blocks = who.existsThanBuilding();
+        if (blocks && !this.hadBlocks) {
+            this.nearerAt = who.tickCount;
+            this.fails = 0;
+        }
+        this.hadBlocks = blocks;
+
+        Errand e = this.errand;
+        boolean toYou = e.carrying || e.kind == Errand.Kind.COME;
         int waits = who.tickCount - this.nearerAt;
-        if (waits > STUCK_WALKING || waits > STUCK && !this.feet.go2(who)) {
+        int most = !toYou ? STUCK : blocks || e.carrying ? STUCK_TO_YOU : STUCK_NO_BLOCKS;
+        if (waits > Math.max(most, STUCK_WALKING) || waits > most && !this.feet.go2(who)) {
             this.wayTo = null;
             who.stop();
             return Way.STUCK;
         }
-        this.feet.toward(who, whereTo, target, 1.5);
+        if (toYou && this.fails >= FAILS && waits > CARRIED_OVER && who.tickCount % 20 == 0
+            && Teleport.towardYouDatNoRoad(who, you(who, e), "поручение")) {
+            this.wayTo = null;
+            return Way.GOING;
+        }
+        if (this.feet.timeTo(who, target, 1.5)) {
+            if (this.sent && !this.feet.go2(who) && ++this.fails == FAILS && (toYou || e.kind == Errand.Kind.GO)) {
+                this.cannotReach(who, e);
+            }
+            this.sent = true;
+            who.hurry(true);
+            who.swimming(true);
+            who.building3(toYou || e.kind != Errand.Kind.GATHER && e.kind != Errand.Kind.PLANT);
+            if (exact) {
+                who.sendToExact(whereTo);
+            } else {
+                who.sendTo(whereTo);
+            }
+            this.feet.sentOff(who, target);
+        }
         return Way.GOING;
+    }
+
+    /** He keeps trying, but the player already knows what is wrong. */
+    private void cannotReach(BoryaEntity who, Errand e) {
+        long now = who.level().getGameTime();
+        who.hitch().met(Hitch.Reason.NO_ROAD, whereTo(e), now);
+        e.say = "";
+        if (who.hitch().timeToTell(now)) {
+            BoryaChat.trouble(you(who, e), who);
+        }
+    }
+
+    private static String whereTo(Errand e) {
+        return e.kind == Errand.Kind.GO && !e.carrying ? "на показанное место" : "к игроку";
+    }
+
+    /** He gives the walk up and says why, unless he has just said it. */
+    private void gives(BoryaEntity who, ServerPlayer you, Errand e, Hitch.Reason reason) {
+        long now = who.level().getGameTime();
+        who.hitch().met(reason, whereTo(e), now);
+        boolean tell = who.hitch().timeToTell(now);
+        String held = e.got.isEmpty() ? "" : " Вещи пока у меня.";
+        this.finish(who, you, tell ? "" : "Нет, никак не дойду." + held,
+            "Боря не дошёл и бросил поручение" + (e.got.isEmpty() ? "" : ", вещи у него: " + Errand.words(e.got)));
+        if (tell) {
+            BoryaChat.trouble(you, who);
+        }
+    }
+
+    /** «Иду» is said when he sees the road, not when he is asked. */
+    private void says(BoryaEntity who, ServerPlayer you, Errand e) {
+        boolean searches = who.searchRoad();
+        if (!e.say.isEmpty() && (this.feet.go2(who) && !searches || searches && e.spent >= THINKS)) {
+            String said = searches ? "Сейчас, дорогу ищу." : e.say;
+            e.say = "";
+            BoryaChat.report(you, who, said, "");
+        }
     }
 
     private void arrives(BoryaEntity who, ServerPlayer you, Way way, String said) {
         if (way == Way.THERE) {
+            who.hitch().gone();
             who.waitsTo(who.level().getGameTime() + STAYS);
             this.finish(who, you, said, "Боря дошёл");
         } else if (way == Way.STUCK) {
-            this.finish(who, you, "Не могу туда дойти.", "Боря не смог дойти");
+            this.gives(who, you, this.errand, Hitch.Reason.NO_ROAD);
+        } else {
+            this.says(who, you, this.errand);
         }
     }
 
@@ -293,11 +399,12 @@ public final class DoesErrand implements Task {
         if (!e.got.isEmpty()) {
             Way way = this.go(who, you.blockPosition(), you.position(), 3.0);
             if (way == Way.STUCK) {
-                this.finish(who, you, "Не могу до тебя дойти. Вещи пока у меня.", "Боря не дошёл до игрока, вещи у него: " + Errand.words(e.got));
+                this.gives(who, you, e, Hitch.Reason.NO_ROAD);
             }
             if (way != Way.THERE || who.tickCount < this.notBefore) {
                 return;
             }
+            who.hitch().gone();
             String words = Errand.words(e.got);
             int given = 0;
             for (ItemStack one : e.got) {

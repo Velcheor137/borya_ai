@@ -125,6 +125,7 @@ import net.donila.friend.task.Valuables;
 import net.donila.friend.task.Mine;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.errand.Errand;
+import net.donila.friend.errand.Hitch;
 import net.donila.friend.errand.Gesture;
 import net.donila.friend.errand.Reminders;
 import net.donila.friend.tape.Clearing;
@@ -189,12 +190,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.DynamicGameEventListener;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -396,6 +400,8 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private final Map<String, BoryaEntity.Wants> wants;
     private Request firewood;
     private Errand errand;
+    private final Hitch hitch = new Hitch();
+    private static final double LIT = 10.0;
     private Clearing clearing;
     private final Reminders reminders = new Reminders();
     private Gesture askedGesture;
@@ -677,10 +683,28 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         return previous.isEmpty() && !light.isEmpty();
     }
 
+    /** The torch or lantern he shines with, or nothing. */
+    public ItemStack handLight() {
+        return light(this.getMainHandItem()) ? this.getMainHandItem() : this.entityData.get(HAND_LIGHT);
+    }
+
+    public static boolean light(ItemStack stack) {
+        return stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.LANTERN) || stack.is(Items.SOUL_LANTERN);
+    }
+
+    /** With a light in his paw he takes the place around him for lit, though the world itself stays dark. */
+    public boolean lights(Vec3 point) {
+        if (this.handLight().isEmpty() || this.getEyePosition().distanceTo(point) > LIT) {
+            return false;
+        }
+        BlockHitResult hit = this.level().clip(new ClipContext(this.getEyePosition(), point, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(BlockPos.containing(point));
+    }
+
     @Override
     public ItemStack getItemBySlot(EquipmentSlot slot) {
         ItemStack equipped = super.getItemBySlot(slot);
-        if (slot == EquipmentSlot.OFFHAND && equipped.isEmpty() && this.level().isClientSide() && this.isAlive()) {
+        if (slot == EquipmentSlot.OFFHAND && (equipped.isEmpty() || equipped.is(Items.SHIELD) && !this.entityData.get(HAND_LIGHT).isEmpty()) && this.level().isClientSide() && this.isAlive()) {
             return this.entityData.get(HAND_LIGHT);
         }
         return equipped;
@@ -2723,6 +2747,11 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.errand = order;
     }
 
+    /** What stands in his way now. */
+    public Hitch hitch() {
+        return this.hitch;
+    }
+
     public Clearing clearing() {
         return this.clearing;
     }
@@ -3578,7 +3607,30 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     }
 
     public boolean existsThanBuilding() {
-        return this.howMany(Items.COBBLESTONE) + this.howMany(Items.DIRT) > 0;
+        return this.bricks() > 0;
+    }
+
+    /** How many blocks he has for bridges and pillars. */
+    public int bricks() {
+        int n = this.mayLay(this.getMainHandItem()) ? this.getMainHandItem().getCount() : 0;
+        for (int slot = 0; slot < this.bag().getContainerSize(); slot++) {
+            ItemStack stack = this.bag().getItem(slot);
+            if (this.mayLay(stack)) {
+                n += stack.getCount();
+            }
+        }
+        return n;
+    }
+
+    /** What he carries for the player and what he was given for a building is not his to spend. */
+    private boolean mayLay(ItemStack stack) {
+        int rank = BoryaSack.brick(stack);
+        if (rank == 0 || rank == 3) {
+            return rank == 3;
+        }
+        return !(rank == 1 && this.firewood != null)
+            && !(this.clearing != null && this.clearing.fill != null && stack.is(this.clearing.fill))
+            && !(this.errand != null && this.errand.got.stream().anyMatch(one -> one.is(stack.getItem())));
     }
 
     @Override
@@ -3588,12 +3640,12 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     @Override
     protected boolean brick(ItemStack stack) {
-        return super.brick(stack) && (this.ordered || stack.is(Items.COBBLESTONE) || stack.is(Items.DIRT));
+        return super.brick(stack) && (this.ordered || this.mayLay(stack));
     }
 
     @Override
     protected int brick2(ItemStack found) {
-        return this.ordered ? super.brick2(found) : this.howMany(Items.COBBLESTONE) + this.howMany(Items.DIRT);
+        return this.ordered ? super.brick2(found) : this.bricks();
     }
 
     @Override

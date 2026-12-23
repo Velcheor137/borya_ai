@@ -241,6 +241,9 @@ public final class Tasks {
         if (who.ordered()) {
             this.drop(who, "приказ человека", true);
         } else if (who.fleeing()) {
+            if (this.current instanceof DoesErrand && who.errand() != null) {
+                who.errand().scares++;
+            }
             this.drop(who, "жар — отходит", true);
         } else if (who.getsOut()) {
             this.drop(who, "застрял — выбирается", true);
