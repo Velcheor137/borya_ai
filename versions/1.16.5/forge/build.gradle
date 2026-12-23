@@ -4,7 +4,7 @@ plugins {
 
 apply from: '../../../gradle/mod-version.gradle'
 group = 'net.donila'
-archivesBaseName = 'mcfriend-forge'
+archivesBaseName = 'borya_ai-forge'
 
 java {
     toolchain {

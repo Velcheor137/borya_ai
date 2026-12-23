@@ -164,7 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          src="$(find "$DIR/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' \
+          src="$(find "$DIR/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' \
             ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' \
             | sort | head -1)"
           if [ -z "$src" ]; then
@@ -172,7 +172,7 @@ jobs:
             ls -la "$DIR/build/libs" >&2 || true
             exit 1
           fi
-          cp -v "$src" "dist/mcfriend-${VER}-${SUFFIX}.jar"
+          cp -v "$src" "dist/borya_ai-${VER}-${SUFFIX}.jar"
 
       - name: jar
         uses: actions/upload-artifact@v4
@@ -217,12 +217,12 @@ jobs:
           set -euo pipefail
 
           expected=(
-            "mcfriend-${VER}-1.21.11-fabric.jar"
-            "mcfriend-${VER}-1.21.1-fabric.jar"
-            "mcfriend-${VER}-1.21.1-forge.jar"
-            "mcfriend-${VER}-1.21.1-neoforge.jar"
-            "mcfriend-${VER}-1.20.1-forge.jar"
-            "mcfriend-${VER}-1.20.1-neoforge.jar"
+            "borya_ai-${VER}-1.21.11-fabric.jar"
+            "borya_ai-${VER}-1.21.1-fabric.jar"
+            "borya_ai-${VER}-1.21.1-forge.jar"
+            "borya_ai-${VER}-1.21.1-neoforge.jar"
+            "borya_ai-${VER}-1.20.1-forge.jar"
+            "borya_ai-${VER}-1.20.1-neoforge.jar"
           )
 
           echo "Ассеты в dist/:"

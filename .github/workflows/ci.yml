@@ -169,7 +169,7 @@ jobs:
         if: matrix.target != 'neoforge-1.20.1' && matrix.target != 'fabric-1.21.11'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
           test -n "$jar"
           probe=()
           if [[ "${{ matrix.target }}" == forge-1.20.1 ]]; then
@@ -182,7 +182,7 @@ jobs:
         if: matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           probe=("${{ matrix.dir }}"/build/ci-mods/mcfriend-carryon-test-*.jar)
           python3 -u tools/ci/adastra.py "$jar" "${probe[0]}" "$RUNNER_TEMP/adastra"
 
@@ -190,7 +190,7 @@ jobs:
         if: matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           probe=("${{ matrix.dir }}"/build/ci-mods/mcfriend-carryon-test-*.jar)
           python3 -u tools/ci/ice_and_fire.py "$jar" "${probe[0]}" "$RUNNER_TEMP/ice-and-fire"
 
@@ -198,7 +198,7 @@ jobs:
         if: matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           probe=("${{ matrix.dir }}"/build/ci-mods/mcfriend-carryon-test-*.jar)
           python3 -u tools/ci/from_the_fog.py "$jar" "${probe[0]}" "$RUNNER_TEMP/from-the-fog"
 
@@ -206,7 +206,7 @@ jobs:
         if: matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
           probe=(versions/forge-1.20.1/forge/build/ci-mods/mcfriend-carryon-test-*.jar)
           python3 -u tools/ci/butchercraft.py "$jar" "${probe[0]}" "$RUNNER_TEMP/butchercraft"
 
@@ -214,7 +214,7 @@ jobs:
         if: matrix.target == 'forge-1.20.1' || matrix.target == 'neoforge-1.21.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
           probe=()
           if [[ "${{ matrix.target }}" == forge-1.20.1 ]]; then
             probe=(--probe versions/forge-1.20.1/forge/build/ci-mods/mcfriend-carryon-test-*.jar)
@@ -225,14 +225,14 @@ jobs:
         if: matrix.target == 'fabric-1.21.1' || matrix.target == 'forge-1.21.1' || matrix.target == 'neoforge-1.21.1' || matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
           python3 -u tools/ci/simple_voice.py "${{ matrix.target }}" "$jar" "$RUNNER_TEMP/simple-voice"
 
       - name: Boot the server with TaCZ
         if: matrix.target == 'forge-1.20.1' || matrix.target == 'neoforge-1.21.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n 1)"
           probe=()
           if [[ "${{ matrix.target }}" == forge-1.20.1 ]]; then
             probe=(--probe versions/forge-1.20.1/forge/build/ci-mods/mcfriend-carryon-test-*.jar)
@@ -250,7 +250,7 @@ jobs:
           esac
           dir="${{ matrix.dir }}"
           version="$(sed -n "s/^${loader}_version=//p" "$dir/gradle.properties")"
-          jar="$(find "$dir/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "$dir/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           python3 tools/recovery_smoke.py --loader "$loader" --game "$game" --loader-version "$version" \
             --jar "$jar" --directory "$RUNNER_TEMP/recovery"
 
@@ -258,14 +258,14 @@ jobs:
         if: matrix.target == 'neoforge-1.21.1' || matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           python3 -u tools/ci/emotecraft_server.py "${{ matrix.target }}" "$jar" "$RUNNER_TEMP/emotecraft"
 
       - name: Exercise Create block collision and kinetic hazards
         if: matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           probe=("${{ matrix.dir }}"/build/ci-mods/mcfriend-carryon-test-*.jar)
           python3 -u tools/ci/create_terrain.py "$jar" "${probe[0]}" "$RUNNER_TEMP/create"
 
@@ -274,7 +274,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           python3 -u tools/ci/weather2.py "$jar" "$RUNNER_TEMP/weather2"
 
       - name: Fetch the last pre-rename sources for the world upgrade test
@@ -289,7 +289,7 @@ jobs:
         if: matrix.target == 'forge-1.20.1'
         run: |
           set -euo pipefail
-          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' ! -name '*-sources.jar' -print -quit)"
+          jar="$(find "${{ matrix.dir }}/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' ! -name '*-sources.jar' -print -quit)"
           probe=("${{ matrix.dir }}"/build/ci-mods/mcfriend-carryon-test-*.jar)
           python3 -u tools/ci/securitycraft.py "$jar" "${probe[0]}" "$RUNNER_TEMP/securitycraft"
 
@@ -310,9 +310,10 @@ jobs:
           mkfifo commands
           exec 3<>commands
           for phase in before after; do
-            project="$previous"
-            if [ "$phase" = after ]; then project="$root"; fi
-            cp "$project"/build/libs/mcfriend-*.jar mods/borya.jar
+            # До переименования файл назывался mcfriend.
+            project="$previous"; name=mcfriend
+            if [ "$phase" = after ]; then project="$root"; name=borya_ai; fi
+            cp "$project/build/libs/$name"-*.jar mods/borya.jar
             timeout 240 java -Dmixin.debug.verbose=true -jar launcher.jar nogui <commands >"$phase.log" 2>&1 &
             pid=$!
             trap 'kill "$pid" 2>/dev/null || true; tail -100 "$phase.log"' EXIT
@@ -419,7 +420,7 @@ jobs:
         if: matrix.target == 'neoforge-1.20.1'
         run: |
           set -euo pipefail
-          mod_jar="$(realpath ${{ matrix.dir }}/build/libs/mcfriend-neoforge-1.20.1-*.jar)"
+          mod_jar="$(realpath ${{ matrix.dir }}/build/libs/borya_ai-neoforge-1.20.1-*.jar)"
           jar tf "$mod_jar" > "$RUNNER_TEMP/neo-jar-entries.txt"
           for entry in META-INF/mods.toml mcfriend.mixins.json mcfriend.client.mixins.json mcfriend.refmap.json net/donila/friend/forge/McFriendForge.class; do
             grep -Fx "$entry" "$RUNNER_TEMP/neo-jar-entries.txt"

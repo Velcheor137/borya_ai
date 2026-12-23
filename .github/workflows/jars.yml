@@ -72,14 +72,14 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          mapfile -t jars < <(find "$DIR/build/libs" -maxdepth 1 -name 'mcfriend-*.jar' \
+          mapfile -t jars < <(find "$DIR/build/libs" -maxdepth 1 -name 'borya_ai-*.jar' \
             ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | sort)
           if [ "${#jars[@]}" -eq 0 ]; then
             echo "Не найден jar в $DIR/build/libs" >&2
             exit 1
           fi
           mkdir -p dist
-          cp -v "${jars[0]}" "dist/mcfriend-${VER}-${TARGET}.jar"
+          cp -v "${jars[0]}" "dist/borya_ai-${VER}-${TARGET}.jar"
 
       - uses: actions/upload-artifact@v4
         with:

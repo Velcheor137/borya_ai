@@ -64,7 +64,7 @@ def main():
     python_step(env, "post_fixes.py")
     python_step(env, "build-forge.py")
     gradle("forge", args.jdk8, "jar", "reobfJar", *version)
-    output = BUILD / "libs" / "mcfriend-forge-1.16.5.jar"
+    output = BUILD / "libs" / "borya_ai-forge-1.16.5.jar"
     shutil.copyfile(BUILD / "reobfJar" / "output.jar", output)
     print(output)
 

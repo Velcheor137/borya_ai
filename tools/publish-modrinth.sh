@@ -12,7 +12,7 @@
 #   MODRINTH_PROJECT_ID   по умолчанию xRYHBcAy
 #   MODRINTH_TOKEN        если пусто — предупреждение и выход 0
 #   MODRINTH_API_BASE     по умолчанию https://api.modrinth.com/v2
-#   GH_REPO               по умолчанию Sollarix-Software/mcfriend-advanced
+#   GH_REPO               по умолчанию Velcheor137/borya_ai
 #   DRY_RUN=1             только показать, что было бы загружено
 #
 # Зависимости: bash, jq, curl, sha1sum, sha512sum, gh (если нужно скачать
@@ -29,9 +29,9 @@ source "${SCRIPT_DIR}/publish-common.sh"
 API_BASE="${MODRINTH_API_BASE:-https://api.modrinth.com/v2}"
 PROJECT_ID="${MODRINTH_PROJECT_ID:-xRYHBcAy}"
 FABRIC_API_ID="${FABRIC_API_PROJECT_ID:-P7dR8mSH}"
-USER_AGENT="${MODRINTH_USER_AGENT:-Sollarix-Software/mcfriend-advanced (https://github.com/Sollarix-Software/mcfriend-advanced)}"
+USER_AGENT="${MODRINTH_USER_AGENT:-Velcheor137/borya_ai (https://github.com/Velcheor137/borya_ai)}"
 DIST_DIR="${DIST_DIR:-dist}"
-REPO="${GH_REPO:-Sollarix-Software/mcfriend-advanced}"
+REPO="${GH_REPO:-Velcheor137/borya_ai}"
 DRY_RUN="${DRY_RUN:-0}"
 
 modrinth_version_type() {
@@ -347,7 +347,7 @@ publish_all() {
   local missing=0
   local suffix mc loader java_ver name
   while read -r suffix mc loader java_ver; do
-    name="mcfriend-${ver}-${suffix}.jar"
+    name="borya_ai-${ver}-${suffix}.jar"
     if [ ! -f "${DIST_DIR}/${name}" ]; then
       echo "НЕТ АССЕТА: $name" >&2
       missing=1
@@ -383,7 +383,7 @@ publish_all() {
   local failed=0
 
   while read -r suffix mc loader java_ver; do
-    name="mcfriend-${ver}-${suffix}.jar"
+    name="borya_ai-${ver}-${suffix}.jar"
     local path="${DIST_DIR}/${name}"
     local number="${ver}+${suffix}"
     local sha1 sha512

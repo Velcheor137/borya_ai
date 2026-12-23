@@ -7,7 +7,7 @@ apply from: '../../../gradle/mod-version.gradle'
 group = 'net.donila'
 
 base {
-    archivesName = 'mcfriend'
+    archivesName = 'borya_ai'
 }
 
 repositories {

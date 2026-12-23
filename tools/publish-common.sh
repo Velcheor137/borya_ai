@@ -67,7 +67,7 @@ ensure_assets() {
   local missing=0
   local suffix mc loader java_ver name
   while read -r suffix mc loader java_ver; do
-    name="mcfriend-${ver}-${suffix}.jar"
+    name="borya_ai-${ver}-${suffix}.jar"
     if [ ! -f "${dist_dir}/${name}" ]; then
       missing=1
     fi
@@ -88,7 +88,7 @@ ensure_assets() {
     echo "Релиз $tag ещё черновик, на $target_name не публикуем." >&2
     return 1
   fi
-  gh release download "$tag" --repo "$repo" --dir "$dist_dir" --pattern 'mcfriend-*.jar'
+  gh release download "$tag" --repo "$repo" --dir "$dist_dir" --pattern 'borya_ai-*.jar'
 }
 
 load_changelog() {

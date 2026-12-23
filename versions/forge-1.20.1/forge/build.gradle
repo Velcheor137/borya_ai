@@ -13,7 +13,7 @@ if (!(loader in ['forge', 'neoforge'])) {
 def neoForge = loader == 'neoforge'
 
 base {
-    archivesName = neoForge ? "mcfriend-neoforge-1.20.1" : project.archives_base_name
+    archivesName = neoForge ? "borya_ai-neoforge-1.20.1" : project.archives_base_name
 }
 
 java {
