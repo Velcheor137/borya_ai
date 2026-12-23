@@ -27,6 +27,8 @@ public class Settings {
     public Map<String, String> providerKeys = new LinkedHashMap<String, String>();
     public boolean chat = false;
     public boolean eyes = false;
+    /** Lines in the chat about finished works. */
+    public boolean notices = true;
     /** Models that refused a function or a picture when they were checked. */
     public String wordsOnlyModel = "";
     public String blindModel = "";

@@ -143,7 +143,16 @@ public final class PlacePicker {
         int wide = client.font.width(text) + 16;
         int x = (g.guiWidth() - wide) / 2;
         int y = g.guiHeight() - 72;
-        WorkHud.plate(g, x, y, x + wide, y + 18);
+        plate(g, x, y, x + wide, y + 18);
         Paint.drawCenteredString(g, client.font, text, g.guiWidth() / 2, y + 5, 0xFFFFD966);
+    }
+
+    /** Black with a golden edge and brighter corners, like the frame of his window. */
+    private static void plate(GuiGraphics g, int x1, int y1, int x2, int y2) {
+        Paint.fill(g, x1, y1, x2, y2, 0xFF6B5326);
+        Paint.fill(g, x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xE01B1409);
+        for (int[] corner : new int[][] {{x1, y1}, {x2 - 3, y1}, {x1, y2 - 3}, {x2 - 3, y2 - 3}}) {
+            Paint.fill(g, corner[0], corner[1], corner[0] + 3, corner[1] + 3, 0xFFC9A24A);
+        }
     }
 }

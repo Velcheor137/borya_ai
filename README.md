@@ -73,6 +73,7 @@ More things to ask for. “Here” and “there” mean the place you look at:
 
 - “руби вот тут и подбери саженцы”, “сруби вон то дерево”: he chops only at the place shown;
 - “сходи подбери саженцы”, “держи”, “дай десять палок”, “убери в сундук”, “посади тут саженцы”;
+- “накопай железа”, “принеси десять угля”, “сходи за алмазами”, “не ходи в шахту”;
 - “иди сюда”, “жди тут”, “встань вон там”, “покажи, где овца”;
 - “напомни через десять минут про печку”, “кинь кубик”, “давай в камень-ножницы-бумагу”, “помаши”, “станцуй”.
 
@@ -82,8 +83,8 @@ More things to ask for. “Here” and “there” mean the place you look at:
 
 A right click on Borya with an empty hand opens it too. Tabs on the left: what he is doing, orders, things, memory, speech
 history, skills and the wardrobe. The place for chopping and gathering can be shown in the world: the wheel changes the
-radius, the left button chooses. The window needs neither the chat nor a key. An order in progress is shown in the corner
-of the screen; the chat settings turn that off.
+radius, the left button chooses. The window needs neither the chat nor a key. When an order is finished, one line with
+a golden bar comes to the chat: what is done and how much. The chat settings turn that off.
 
 ### Wardrobe (Fabric 1.21.11 only)
 

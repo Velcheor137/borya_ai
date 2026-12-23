@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Map.Entry;
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.Notice;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.WalkerEntity;
@@ -26,6 +27,7 @@ import net.donila.friend.move.Surface;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.skills.MineProgress;
 import net.donila.friend.talk.Lines;
+import net.donila.friend.talk.PlayerLanguage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.core.Direction;
@@ -34,7 +36,9 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
@@ -126,6 +130,8 @@ public final class HimselfIntoMine implements Task {
     private boolean slippedUnder;
     private static final int BRIDGE = 10;
     private static final int EMPTY_ON_PREP_FLOOR_N = 100;
+    /** One kind of ore comes up rarer, so he does not leave the floor so soon. */
+    private static final int EMPTY_ONE_KIND = 300;
     private int empty;
     private BlockPos interruptedWhere;
     private int interruptedStorey = -1;
@@ -781,7 +787,7 @@ public final class HimselfIntoMine implements Task {
             return "нет кирки";
         }
 
-        if (p.goals2 == OwnMine.Goal.DIAMOND && !OwnMine.hasDiamondMiningPick(who)) {
+        if (!OwnMine.hasPick(who, p.goals2)) {
             return "нет кирки";
         }
 
@@ -1386,6 +1392,11 @@ public final class HimselfIntoMine implements Task {
 
                 BlockPos tier = sh.step().get(ya);
                 int belt = OwnMine.belt(tier.getY());
+                if (p.tooDeep(belt)) {
+                    this.home2(who, world3, sh, p, "нет руды");
+                    return;
+                }
+
                 p.againCarryDown(belt);
                 boolean end = ya == sh.step().size() - 1 && (tier.getY() <= -58 || this.springy);
                 if (p.must(belt) && (OwnMine.heightFloorN(belt, tier.getY()) || end)) {
@@ -1603,7 +1614,8 @@ public final class HimselfIntoMine implements Task {
         }
 
         boolean lowerNowhere = belt == OwnMine.belt(sh.lower().getY()) && (sh.lower().getY() <= -58 || this.springy);
-        if (this.empty >= 100 && !this.storeyPassed[belt] && !lowerNowhere) {
+        int patience = p.goals2.ore == null ? EMPTY_ON_PREP_FLOOR_N : EMPTY_ONE_KIND;
+        if (this.empty >= patience && !this.storeyPassed[belt] && !lowerNowhere) {
             McFriend.LOGGER
                 .info(
                     "Боря: своя шахта — этаж пояса {} не даёт нужной руды ({} блоков камня подряд): иду ниже; руды {} из {} ({}/{}/{})",
@@ -2295,6 +2307,7 @@ public final class HimselfIntoMine implements Task {
         OwnMine.Expedition p = who.ownMine().trip();
         if (p != null) {
             int belt = OwnMine.belt(b.getY());
+            p.dug[which.ordinal()]++;
             boolean inTally = p.inTally(belt, which);
             if (inTally) {
                 p.diggingOut(belt, which);
@@ -2348,19 +2361,13 @@ public final class HimselfIntoMine implements Task {
             }
 
             Underground.Ore which = Underground.ore(s);
-            int belt = OwnMine.belt(b.getY());
-            boolean inTally = p.inTally(belt, which);
-            if (inTally) {
-                p.diggingOut(belt, which);
+            int counted = p.all2();
+            inTallyTrip(who, b, which);
+            if (p.all2() > counted) {
                 this.empty = 0;
             }
 
             MineProgress.addExperience(Mines.weight(which));
-            McFriend.LOGGER
-                .info(
-                    "Боря: своя шахта — выкопал {} в {} (пояс {}: {} из {}{}); всего {} из {}",
-                    new Object[]{which.mark, b.toShortString(), belt + 1, p.mines[belt], p.share2[belt], inTally ? "" : ", сверх счёта", p.all2(), p.norm}
-                );
         }
     }
 
@@ -2888,9 +2895,11 @@ public final class HimselfIntoMine implements Task {
                         (world3.getGameTime() - p.began) / 20L
                     }
                 );
+            tellTrip(world3, p, ore ? "отдаёт тебе" : "");
             sh.ended(false);
             this.ended = true;
         } else if (who.home().home() == null && ore) {
+            tellTrip(world3, p, "носит с собой");
             if (p.step2 != OwnMine.Step.AT_MET) {
                 McFriend.LOGGER
                     .info(
@@ -2916,9 +2925,62 @@ public final class HimselfIntoMine implements Task {
                         (world3.getGameTime() - p.began) / 20L
                     }
                 );
+            tellTrip(world3, p, ore ? "несёт в сундук" : "");
             sh.ended(p.behindMe);
             this.ended = true;
         }
+    }
+
+    /** One line for the player about the whole trip, wherever he is. */
+    private static void tellTrip(ServerLevel world3, OwnMine.Expedition p, String where) {
+        ServerPlayer you = p.whose == null ? null : world3.getServer().getPlayerList().getPlayer(p.whose);
+        if (you == null || p.told) {
+            return;
+        }
+
+        p.told = true;
+        List<Component> parts = new ArrayList<>();
+        for (Underground.Ore which : Underground.Ore.values()) {
+            if (p.dug[which.ordinal()] > 0) {
+                parts.add(Component.empty().append(OwnMine.block(which).getName()).append(" ×" + p.dug[which.ordinal()]));
+            }
+        }
+
+        String whySo = whySoHome(p.throwName);
+        if (parts.isEmpty()) {
+            if (whySo.isEmpty()) {
+                return;
+            }
+            parts.add(Notice.part(you, "без руды"));
+        }
+
+        parts.add(Component.literal(String.format(Locale.ROOT, PlayerLanguage.tr(you, "за %s мин"), Math.max(1L, (world3.getGameTime() - p.began) / 1200L))));
+        if (!whySo.isEmpty()) {
+            parts.add(Notice.part(you, whySo));
+        }
+        if (!where.isEmpty()) {
+            parts.add(Notice.part(you, where));
+        }
+        Notice.send(you, Notice.Kind.MINE, parts);
+    }
+
+    /** Why he came back, in a word for the player; empty when he did what he was asked or was called back. */
+    static String whySoHome(String throwName) {
+        return switch (throwName) {
+            case "устал" -> "устал";
+            case "нет кирки" -> "без кирки";
+            case "голоден" -> "проголодался";
+            case "мало здоровья" -> "ранен";
+            case "злые" -> "внизу злые мобы";
+            case "мешок полон" -> "мешок полон";
+            case "20 минут" -> "вышло время";
+            case "застрял" -> "застрял";
+            case "нет места" -> "негде копать вход";
+            case "лестницу завалило", "до шахты не дойти" -> "до шахты не дойти";
+            case "нет блоков" -> "нечего подложить под ноги";
+            case "нет руды", "дно", "лестница упёрлась" -> "больше руды не нашёл";
+            default -> "";
+        };
     }
 
     private static Player you(ServerLevel world3, BoryaEntity who, OwnMine.Expedition p) {

@@ -323,7 +323,7 @@ public final class ModSettingsScreen extends Screen {
             AiSettings::chat, AiSettings::toggleChat);
         y = toggle(x, y, w, "mcfriend.settings.chat.eyes", "mcfriend.settings.chat.eyes.hint",
             AiSettings::eyes, AiSettings::toggleEyes);
-        y = toggle(x, y, w, "mcfriend.settings.work", "mcfriend.settings.work.hint", WorkHud::on, WorkHud::toggle);
+        y = toggle(x, y, w, "mcfriend.settings.work", "mcfriend.settings.work.hint", AiSettings::notices, AiSettings::toggleNotices);
         refreshStatus();
         checkKey = statusKey;
         addPress(Component.translatable("mcfriend.settings.chat.check"), button -> {

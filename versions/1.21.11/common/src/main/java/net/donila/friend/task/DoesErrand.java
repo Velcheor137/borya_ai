@@ -3,20 +3,25 @@ package net.donila.friend.task;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.box.Box;
 import net.donila.friend.chat.BoryaChat;
+import net.donila.friend.chat.Notice;
 import net.donila.friend.drop.Drops;
 import net.donila.friend.drop.Toss;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Errands;
 import net.donila.friend.errand.Things;
+import net.donila.friend.mind.Settings;
+import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.wood.Trees;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -267,6 +272,10 @@ public final class DoesErrand implements Task {
                 full ? "Боря ничего не взял: мешок полный" : "Боря ничего не поднял");
         } else if (e.keep || e.kind == Errand.Kind.GIFT) {
             String words = Errand.words(e.got);
+            if (e.kind == Errand.Kind.GATHER) {
+                this.told(who, you, Notice.Kind.GATHER, words, "оставил себе", missed(e, full), "Боря взял: " + words);
+                return;
+            }
             // The gear says itself that he cannot use the thing and gives it back.
             if (who.gear().back() == null) {
                 this.finish(who, you, "Взял: " + words + "." + missed, "Боря взял: " + words);
@@ -275,7 +284,7 @@ public final class DoesErrand implements Task {
             }
         } else {
             e.carrying = true;
-            this.brought = missed;
+            this.brought = missed(e, full);
         }
     }
 
@@ -305,8 +314,13 @@ public final class DoesErrand implements Task {
             }
             e.got.clear();
             this.notBefore = who.tickCount + THROW_EACH;
-            this.finish(who, you, given == 0 ? "Ой. А вещей-то уже нет." : "Держи: " + words + "." + this.brought,
-                given == 0 ? "Отдавать оказалось нечего" : "Боря отдал игроку: " + words);
+            if (given == 0) {
+                this.finish(who, you, "Ой. А вещей-то уже нет.", "Отдавать оказалось нечего");
+            } else if (e.kind == Errand.Kind.GATHER) {
+                this.told(who, you, Notice.Kind.GATHER, words, "отдал тебе", this.brought, "Боря отдал игроку: " + words);
+            } else {
+                this.finish(who, you, "Держи: " + words + ".", "Боря отдал игроку: " + words);
+            }
             return;
         }
         this.finish(who, you, "", "");
@@ -347,8 +361,11 @@ public final class DoesErrand implements Task {
             }
         }
         String words = Errand.words(put);
-        this.finish(who, you, moved == 0 ? "В сундук ничего не влезло." : "Положил: " + words + ".",
-            moved == 0 ? "В сундук ничего не влезло" : "Боря положил в сундук: " + words);
+        if (moved == 0) {
+            this.finish(who, you, "В сундук ничего не влезло.", "В сундук ничего не влезло");
+        } else {
+            this.told(who, you, Notice.Kind.CHEST, words, "положил в сундук", "", "Боря положил в сундук: " + words);
+        }
     }
 
     private static List<ItemStack> held(Container bag, Predicate<ItemStack> fits) {
@@ -389,7 +406,7 @@ public final class DoesErrand implements Task {
             this.wayTo = null;
         }
         if (this.spot == null) {
-            this.planted(who, you, e, " Больше места нет.");
+            this.planted(who, you, e, "больше места нет");
             return;
         }
 
@@ -414,7 +431,7 @@ public final class DoesErrand implements Task {
         if (e.taken == 0) {
             this.finish(who, you, more.isEmpty() ? "Саженцев-то у меня и нет." : "Тут сажать негде.", "Боря ничего не посадил");
         } else {
-            this.finish(who, you, "Посадил " + e.taken + "." + more + " Теперь ждём.", "Боря посадил саженцев: " + e.taken);
+            this.told(who, you, Notice.Kind.PLANT, String.format(Locale.ROOT, PlayerLanguage.tr(you, "саженцы ×%s"), e.taken), "", more, "Боря посадил саженцев: " + e.taken);
         }
     }
 
@@ -462,6 +479,22 @@ public final class DoesErrand implements Task {
             return;
         }
         this.finish(who, you, e.got.isEmpty() ? "Долго вожусь, не выходит." : "Долго вожусь. Вещи пока у меня.", "Боря не успел и бросил поручение");
+    }
+
+    private static String missed(Errand e, boolean full) {
+        return full ? "мешок полон" : e.unreached > 0 ? "до остального не добраться" : "";
+    }
+
+    /** The work is done: the player gets one line about it, and Borya does not repeat it aloud. */
+    private void told(BoryaEntity who, ServerPlayer you, Notice.Kind kind, String what, String where, String more, String event) {
+        List<Component> parts = new ArrayList<>(List.of(Component.literal(what)));
+        for (String part : List.of(where, more)) {
+            if (!part.isEmpty()) {
+                parts.add(Notice.part(you, part));
+            }
+        }
+        Notice.send(you, kind, parts);
+        this.finish(who, you, Settings.get().notices ? "" : "Готово.", event);
     }
 
     private void finish(BoryaEntity who, ServerPlayer you, String said, String event) {

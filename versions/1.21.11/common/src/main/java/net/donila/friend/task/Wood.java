@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
@@ -14,6 +15,7 @@ import net.donila.friend.module.dynamictrees.DynamicTreesModule;
 import net.donila.friend.box.Box;
 import net.donila.friend.drop.Toss;
 import net.donila.friend.chat.BoryaChat;
+import net.donila.friend.chat.Notice;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errands;
 import net.donila.friend.errand.Marks;
@@ -26,6 +28,7 @@ import net.donila.friend.meter.Tiredness;
 import net.donila.friend.move.Breaking;
 import net.donila.friend.move.Moves;
 import net.donila.friend.talk.Lines;
+import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.wood.Axes;
 import net.donila.friend.wood.Chops;
@@ -3301,6 +3304,10 @@ public final class Wood implements Task {
     }
 
     private void ready(BoryaEntity who, Request r2, boolean clean) {
+        if (r2.inChest == 0) {
+            tellWood(who, r2, r2.chopped, "отдал тебе");
+        }
+
         if (r2.behindMe) {
             who.flip("ходить за мной", true);
         }
@@ -3308,6 +3315,13 @@ public final class Wood implements Task {
         who.firewood(null);
         this.ended = true;
         McFriend.LOGGER.info("Боря: дрова — просьба кончилась{}", clean ? "" : " (не всё ты поднял)");
+    }
+
+    /** Only for the wood the player has asked for: his own small works are not worth a line. */
+    private static void tellWood(BoryaEntity who, Request r2, int logs, String where) {
+        if (logs > 0 && !r2.oneself && r2.whose != null && who.level().getServer().getPlayerList().getPlayer(r2.whose) instanceof ServerPlayer you) {
+            Notice.send(you, Notice.Kind.WOOD, List.of(Component.literal(String.format(Locale.ROOT, PlayerLanguage.tr(you, "брёвна ×%s"), logs)), Notice.part(you, where)));
+        }
     }
 
     private boolean steppedToHome(BoryaEntity who, ServerLevel world3, HomeMemory.Home home) {
@@ -3413,6 +3427,7 @@ public final class Wood implements Task {
                     this.chestStep = 2;
                     this.pauseTo = world3.getGameTime() + 10L;
                     McFriend.LOGGER.info("Боря: дрова — положил в сундук {} брёвен у {}", log, this.chestWhereTo.toShortString());
+                    tellWood(who, r2, log, "положил в сундук");
                 } else {
                     Box.close(world3, this.chestWhereTo);
                     this.chestWhereTo = null;

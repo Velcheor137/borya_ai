@@ -77,6 +77,16 @@ public final class AiSettings {
         settings.save();
     }
 
+    public static boolean notices() {
+        return Settings.get().notices;
+    }
+
+    public static void toggleNotices() {
+        Settings settings = Settings.get();
+        settings.notices = !settings.notices;
+        settings.save();
+    }
+
     /** The player allowed it and the model has not refused a picture. */
     public static boolean canSee() {
         return eyes() && !wordsOnly() && !model().equals(Settings.get().blindModel);

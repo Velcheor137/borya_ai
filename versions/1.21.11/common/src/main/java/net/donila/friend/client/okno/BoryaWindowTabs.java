@@ -52,7 +52,7 @@ final class BoryaWindowTabs {
     private static final int[] NUMBERS = {0, 1, 4, 8, 16, 32, 48, 64, 128};
     private static final String[] WOODS = {"", "дуб", "берёза", "ель", "тёмный дуб", "акация", "джунгли", "вишня", "мангр", "бледный дуб"};
     private static final String[] THINGS = {"всё", "саженцы", "брёвна", "еда", "семена", "руда", "инструменты"};
-    private static final String[] MINES = {"все", "верх", "алмазы"};
+    private static final String[] MINES = {"все", "верх", "уголь", "железо", "золото", "редстоун", "лазурит", "алмазы"};
     private static final String[] NONE = {};
 
     /** Kept between openings: the player comes back to where they were. */
@@ -97,7 +97,7 @@ final class BoryaWindowTabs {
         GATHER("подобрать_вещи", "Подобрать вещи", "Соберёт, что валяется, и принесёт. Под опадающей листвой подождёт саженцы.", Items.HOPPER, "Что", THINGS, true, true, "Оставить у себя", "себе"),
         PLANT("посадить_саженцы", "Посадить саженцы", "Посадит из своего мешка под открытым небом, не тесно.", Items.OAK_SAPLING, "", NONE, true, true, "", ""),
         CHEST("отнести_в_сундук", "Сложить в сундук", "Отнесёт из мешка в ближайший сундук. Свои инструменты не отдаст.", Items.CHEST, "Что", THINGS, true, true, "", ""),
-        MINE("идти_в_шахту", "Сходить в шахту", "Спустится сам и вернётся с рудой.", Items.IRON_PICKAXE, "За чем", MINES, false, false, "", ""),
+        MINE("идти_в_шахту", "Сходить в шахту", "Спустится сам и вернётся с рудой.", Items.IRON_PICKAXE, "За чем", MINES, true, false, "", ""),
         FOOD("искать_еду", "Найти еду", "Поищет, что можно съесть вам обоим.", Items.COOKED_BEEF, "", NONE, false, false, "", ""),
         GARDEN("работать_на_грядках", "Заняться грядками", "Соберёт спелое и посеет заново.", Items.WHEAT, "", NONE, false, false, "", ""),
         ANIMALS("кормить_зверей", "Покормить зверей", "Покормит, чтобы стадо росло.", Items.CARROT, "", NONE, false, false, "", ""),

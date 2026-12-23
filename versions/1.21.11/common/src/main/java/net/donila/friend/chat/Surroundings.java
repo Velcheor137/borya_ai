@@ -19,6 +19,7 @@ import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.Sights;
+import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.Wood;
 import net.donila.friend.wood.Request;
@@ -87,6 +88,10 @@ final class Surroundings {
         String wood = wood(who);
         if (!wood.isEmpty()) {
             lines.add(wood);
+        }
+        String mine = mine(who.ownMine());
+        if (!mine.isEmpty()) {
+            lines.add(mine);
         }
         lines.add("Рубить точно по счёту: " + (OpenSkills.tool() >= WoodOrder.EXACT_TIER ? "умеет" : "не умеет") + ". Дом: "
             + (who.home().home() == null ? "нет" : "есть") + ".");
@@ -162,6 +167,22 @@ final class Surroundings {
 
     private static String tenth(BoryaEntity who, String meter) {
         return Math.round(who.meters().value(meter)) + " из 10";
+    }
+
+    private static String mine(OwnMine mine) {
+        OwnMine.Expedition trip = mine.trip();
+        if (trip == null) {
+            return mine.waitRain() ? "Шахта: пойдёт, когда кончится дождь." : mine.awaitingPickaxe() ? "Шахта: сначала сделает железную кирку."
+                : mine.preparing() ? "Шахта: собирает факелы в дорогу." : "";
+        }
+        String step = switch (trip.step2) {
+            case PLACE -> "ищет место для входа";
+            case DOWN -> "копает внизу";
+            case UP -> "возвращается наверх";
+            case FROM_GIVE -> "несёт руду";
+            case AT_MET -> "руда при нём, отдаст при встрече";
+        };
+        return "Шахта: пошёл за рудой (" + trip.goals2.word + "), нужных блоков " + trip.all2() + " из " + trip.norm + ", сейчас " + step + ".";
     }
 
     private static String wood(BoryaEntity who) {

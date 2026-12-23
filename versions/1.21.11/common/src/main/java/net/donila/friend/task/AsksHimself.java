@@ -1,6 +1,7 @@
 package net.donila.friend.task;
 
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.Notice;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.Appearance;
@@ -11,7 +12,6 @@ import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.wheel.Wheel;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -58,7 +58,7 @@ public final class AsksHimself {
 
             this.notify2 = "mcfriend.ask." + which + "." + n;
             this.notify3++;
-            player.displayClientMessage(Component.translatable(this.notify2, new Object[]{Component.keybind("key.mcfriend.wheel")}).withStyle(ChatFormatting.GREEN), false);
+            player.sendSystemMessage(Notice.line(player, Notice.Kind.ASK, Component.translatable(this.notify2, new Object[]{Component.keybind("key.mcfriend.wheel")})));
             McFriend.LOGGER.info("Боря: оповещение тебе в чат — {}", this.notify2);
         }
     }

@@ -1,8 +1,5 @@
 package net.donila.friend.okno;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.chat.ChatText;
 import net.donila.friend.chat.Reply;
@@ -15,7 +12,6 @@ import net.donila.friend.platform.Platform;
 import net.donila.friend.skills.BoryaSkills;
 import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
-import net.donila.friend.wood.Request;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -34,9 +30,6 @@ public final class Assistant {
     private static final int LONGEST = 200;
     private static final int RADIUS = 32;
     private static final double THROWS = 8.0;
-    /** Without an end: «everything here». */
-    private static final int ENDLESS = 100000;
-    private static final Map<UUID, WorkState> sent = new HashMap<>();
 
     private Assistant() {
     }
@@ -44,11 +37,8 @@ public final class Assistant {
     public static void register() {
         Platform.get().network().c2s(OrderPacket.TYPE, OrderPacket.CODEC);
         Platform.get().network().s2c(AssistantState.TYPE, AssistantState.CODEC);
-        Platform.get().network().s2c(WorkState.TYPE, WorkState.CODEC);
         Platform.get().network().onServer(OrderPacket.TYPE, (packet, context) -> context.server().execute(() -> ordered(context.player(), packet.data())));
         Platform.get().events().serverTickEnd(Assistant::tick);
-        Platform.get().events().serverStopping(server -> sent.clear());
-        Platform.get().events().playerDisconnect((player, server) -> sent.remove(player.getUUID()));
     }
 
     private static void ordered(ServerPlayer player, CompoundTag t) {
@@ -106,32 +96,10 @@ public final class Assistant {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            WorkState now = work(player);
-            if (!now.same(sent.get(player.getUUID()))) {
-                sent.put(player.getUUID(), now);
-                Platform.get().sendToPlayer(player, now);
-            }
             if (player.containerMenu instanceof BoryaWindow window) {
                 send(player, window);
             }
         }
-    }
-
-    private static WorkState work(ServerPlayer player) {
-        BoryaEntity borya = Wheel.nearest2(player);
-        if (borya == null) {
-            return WorkState.NONE;
-        }
-        Errand errand = borya.errand();
-        Request wood = borya.firewood();
-        TaskLine.Task line = TaskLine.from(borya);
-        if (errand != null && errand.whose.equals(player.getUUID())) {
-            return new WorkState(line.lines(), line.icon(), errand.taken, errand.number);
-        }
-        if (wood != null && wood.go2() && !wood.oneself && player.getUUID().equals(wood.whose)) {
-            return new WorkState(line.lines(), line.icon(), wood.chopped, wood.single || wood.howMany >= ENDLESS ? 0 : wood.howMany);
-        }
-        return borya.waits() ? new WorkState(line.lines(), line.icon(), 0, 0) : WorkState.NONE;
     }
 
     private static void send(ServerPlayer player, BoryaWindow window) {

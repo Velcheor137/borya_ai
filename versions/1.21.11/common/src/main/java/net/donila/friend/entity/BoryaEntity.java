@@ -31,6 +31,7 @@ import net.donila.friend.debug.WeatherPanel;
 import net.donila.friend.debug.FromWhere;
 import net.donila.friend.chat.Memories;
 import net.donila.friend.chat.MemoryTag;
+import net.donila.friend.chat.Notice;
 import net.donila.friend.diary.Diary;
 import net.donila.friend.diary.When;
 import net.donila.friend.diary.Where;
@@ -127,7 +128,6 @@ import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Gesture;
 import net.donila.friend.errand.Reminders;
 import net.donila.friend.wood.Request;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
@@ -2189,11 +2189,9 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
                                 player.displayClientMessage(Component.translatable("mcfriend.borya.point"), true);
                                 Mc.notifySound(player, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.0F);
                                 Mc.notifySound(player, (SoundEvent)SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8F, 1.0F);
-                                player.displayClientMessage(
-                                    Component.translatable("mcfriend.borya.point_chat", new Object[]{Component.keybind("key.mcfriend.skills")})
-                                        .withStyle(ChatFormatting.GREEN),
-                                    false
-                                );
+                                if (player instanceof ServerPlayer you) {
+                                    you.sendSystemMessage(Notice.line(you, Notice.Kind.SKILL, Component.translatable("mcfriend.borya.point_chat", new Object[]{Component.keybind("key.mcfriend.skills")})));
+                                }
                             }
                         }
                     }

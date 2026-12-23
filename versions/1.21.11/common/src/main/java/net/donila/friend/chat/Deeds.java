@@ -17,6 +17,7 @@ import net.donila.friend.errand.Reminders;
 import net.donila.friend.errand.Things;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.settings.AiSettings;
+import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.wheel.WheelShow;
@@ -69,7 +70,7 @@ final class Deeds {
         for (Deed deed : List.of(Deed.WOOD, Deed.GATHER, Deed.PLANT, Deed.TO_CHEST, Deed.MINE, Deed.FOOD, Deed.GARDEN, Deed.ANIMALS, Deed.HOME, Deed.GUIDE)) {
             String why = "";
             if (deed.wheel.length > 0) {
-                WheelShow.Answer button = button(buttons, deed, "");
+                WheelShow.Answer button = button(buttons, deed);
                 why = button == null ? absent(deed) : button.may() ? "" : button.whySo();
             } else if (deed == Deed.PLANT && !Errands.hasSapling(borya, "")) {
                 why = "у него нет саженцев";
@@ -110,7 +111,7 @@ final class Deeds {
             if (deed.wheel.length == 0) {
                 continue;
             }
-            WheelShow.Answer button = button(buttons, deed, "");
+            WheelShow.Answer button = button(buttons, deed);
             if (button != null) {
                 if (button.may()) {
                     can.add(deed.id);
@@ -179,6 +180,8 @@ final class Deeds {
                 return say(player, borya, reply.text().isEmpty() ? "Ладно." : reply.text(), deed.event);
             case WOOD:
                 return wood(player, borya, reply, moment);
+            case MINE:
+                return intoMine(player, borya, reply);
             case GATHER:
                 return gather(player, borya, reply, moment);
             case TAKE:
@@ -221,7 +224,7 @@ final class Deeds {
             case ANSWER:
                 return ANSWERS.contains(call.choice()) ? press(player, borya, deed, call.choice(), reply.text()) : cannot(player, "непонятно, что ответить");
             default:
-                WheelShow.Answer button = button(Wheel.answer(player, borya, null), deed, call.choice());
+                WheelShow.Answer button = button(Wheel.answer(player, borya, null), deed);
                 return button == null ? cannot(player, absent(deed)) : press(player, borya, deed, button.id(), reply.text());
         }
     }
@@ -347,10 +350,10 @@ final class Deeds {
     }
 
     /** The first usable button of the deed, or a grey one that explains the refusal. */
-    private static WheelShow.Answer button(List<WheelShow.Answer> buttons, Deed deed, String choice) {
+    private static WheelShow.Answer button(List<WheelShow.Answer> buttons, Deed deed) {
         WheelShow.Answer grey = null;
         for (String id : deed.wheel) {
-            String exact = deed == Deed.MINE ? id + ":" + (choice.equals("верх") || choice.equals("алмазы") ? choice : "все") : id;
+            String exact = deed == Deed.MINE ? id + ":все" : id;
             for (WheelShow.Answer button : buttons) {
                 if (button.id().equals(id) || button.id().equals(exact) || deed == Deed.WOOD && button.id().equals("дерево:32")) {
                     if (button.may()) {
@@ -361,6 +364,26 @@ final class Deeds {
             }
         }
         return grey;
+    }
+
+    /** The wheel knows three kinds of trips, in words the player may ask for any ore and any number. */
+    private static Outcome intoMine(ServerPlayer player, BoryaEntity borya, Reply reply) {
+        WheelShow.Answer button = button(Wheel.answer(player, borya, null), Deed.MINE);
+        if (button == null || !button.may()) {
+            return cannot(player, button == null ? absent(Deed.MINE) : button.whySo());
+        }
+        OwnMine.Goal goal = OwnMine.Goal.of(reply.call().choice());
+        if (!OwnMine.skilled(goal)) {
+            return cannot(player, "для этой руды нужен навык кирки получше, он открывается в окне навыков (клавиша K)");
+        }
+        int number = Math.clamp(reply.call().number(), 0, OwnMine.MOST);
+        int before = borya.bubble().accepted();
+        borya.waitsTo(0L);
+        Wheel.inMineBegan(player, borya, goal, number);
+        boolean went = borya.ownMine().inTrip() || borya.ownMine().preparing();
+        McFriend.LOGGER.info("Чат: «{}» — {}, {} ({})", Deed.MINE.id, went ? "сделано" : "отказ", goal.word, number);
+        String event = went ? Deed.MINE.event + ": " + goal.word + (number > 0 ? ", блоков " + number : "") : "Боря отказался: его кирка эту руду не возьмёт";
+        return borya.bubble().accepted() != before ? new Outcome(borya.bubble().lastAccepted(), event) : say(player, borya, spoken(reply, "Сейчас схожу."), event);
     }
 
     private static Outcome press(ServerPlayer player, BoryaEntity borya, Deed deed, String id, String words) {
@@ -427,7 +450,7 @@ final class Deeds {
         Request now = borya.firewood();
         boolean busy = now != null && now.go2() && !now.oneself && !now.help;
         int total = busy ? Math.max(now.exact, now.howMany) + logs : logs;
-        WheelShow.Answer button = button(Wheel.answer(player, borya, null), Deed.WOOD, "");
+        WheelShow.Answer button = button(Wheel.answer(player, borya, null), Deed.WOOD);
         if (!busy && (button == null || !button.may())) {
             return cannot(player, button == null ? absent(Deed.WOOD) : button.whySo());
         }
@@ -494,12 +517,12 @@ final class Deeds {
         List<WheelShow.Answer> buttons = Wheel.answer(player, borya, null);
         List<Deed> stops = new ArrayList<>();
         for (Deed deed : List.of(Deed.STOP_WOOD, Deed.STOP_MINE, Deed.STOP_GUIDE)) {
-            WheelShow.Answer button = button(buttons, deed, "");
+            WheelShow.Answer button = button(buttons, deed);
             if (button != null && button.may()) {
                 stops.add(deed);
             }
         }
-        if (stops.isEmpty() && button(buttons, Deed.STAY, "") instanceof WheelShow.Answer stay && stay.may()) {
+        if (stops.isEmpty() && button(buttons, Deed.STAY) instanceof WheelShow.Answer stay && stay.may()) {
             stops.add(Deed.STAY);
         }
 
@@ -509,7 +532,7 @@ final class Deeds {
         }
         if (stops.size() == 1) {
             Deed deed = stops.get(0);
-            return press(player, borya, deed, button(buttons, deed, "").id(), deed == Deed.STAY ? "Ладно, стою." : "").event();
+            return press(player, borya, deed, button(buttons, deed).id(), deed == Deed.STAY ? "Ладно, стою." : "").event();
         }
         if (borya.foundFood() != null) {
             BoryaChat.speak(player, borya, "Я еду ищу. Позови за собой, тогда брошу.");

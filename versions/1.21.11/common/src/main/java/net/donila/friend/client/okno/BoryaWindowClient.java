@@ -8,14 +8,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.mojang.blaze3d.platform.InputConstants.Type;
 import net.donila.friend.platform.Platform;
-import net.donila.friend.client.WorkHud;
 import net.donila.friend.okno.AssistantState;
 import net.donila.friend.okno.BoryaWindow;
 import net.donila.friend.okno.BoryaWindowWorld;
 import net.donila.friend.okno.BoryaWindowOpen;
 import net.donila.friend.okno.BoryaWindowState;
 import net.donila.friend.okno.SpeechHistoryPacket;
-import net.donila.friend.okno.WorkState;
 import net.donila.friend.okno.BoryaWindowBeings;
 import net.donila.friend.okno.BoryaWindowFigure;
 
@@ -64,7 +62,6 @@ public final class BoryaWindowClient {
             BoryaWindowState.TYPE, (state, context) -> context.client().execute(() -> BoryaWindowScreen.state = state)
         );
         Platform.get().network().onClient(AssistantState.TYPE, (state, context) -> context.client().execute(() -> BoryaWindowTabs.state = state.data()));
-        Platform.get().network().onClient(WorkState.TYPE, (state, context) -> context.client().execute(() -> WorkHud.accept(state)));
         Platform.get().network().onClient(BoryaWindowFigure.TYPE, (figure, context) -> context.client().execute(() -> BoryaWindowScreen.figure(figure)));
         Platform.get().network().onClient(BoryaWindowWorld.TYPE, (world3, context) -> context.client().execute(() -> WorldCopy.accepted2(world3)));
         Platform.get().network().onClient(BoryaWindowBeings.TYPE, (who2, context) -> context.client().execute(() -> BeingsInWindow.accepted2(who2)));
