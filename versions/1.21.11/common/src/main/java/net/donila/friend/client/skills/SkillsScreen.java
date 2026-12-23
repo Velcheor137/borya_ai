@@ -14,7 +14,9 @@ import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.mojang.blaze3d.platform.InputConstants.Type;
 import com.mojang.blaze3d.platform.Window;
 import org.joml.Matrix3x2fStack;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -29,6 +31,7 @@ import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.BranchPerks;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.skills.FightProgress;
+import net.donila.friend.skills.Friendship;
 import net.donila.friend.skills.MineProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.skills.SkillTiers;
@@ -66,6 +69,8 @@ public class SkillsScreen extends Screen {
     private static boolean waitRelease;
     private boolean keyRelease;
     public static volatile boolean mineAtOnceNow;
+    private static final long STOCK_NANOS = 4000000L;
+    private final Deque<Runnable> stock = new ArrayDeque<>();
     private SkillArt art;
     private SkillClip clip;
     private SkillUpgrades promotion;
@@ -192,53 +197,63 @@ public class SkillsScreen extends Screen {
         }
     }
 
+    /** All the pictures at once are a visible hitch: what is needed right now is made when it is drawn, the rest a little at a frame. */
+    private void stocks() {
+        long to = System.nanoTime() + STOCK_NANOS;
+        while (!this.stock.isEmpty() && System.nanoTime() < to) {
+            this.stock.poll().run();
+        }
+    }
+
     private void stockUp() {
         for (SkillBranches.Branch in : SkillBranches.ALL) {
             for (int tier = SkillTiers.show2(in.id()); tier <= SkillTiers.tier(in.id()); tier++) {
                 SkillBranches.Tier with = in.step().get(tier - 1);
                 String key = in.id() + tier;
-                SkillArt.Picture toward = this.pictureIcon(with, tier);
-                this.iconAlongPoint(key, toward);
-                this.iconLarge(key, toward);
+                int growth = tier;
+                this.stock.add(() -> this.iconAlongPoint(key, this.pictureIcon(with, growth)));
+                this.stock.add(() -> this.iconLarge(key, this.pictureIcon(with, growth)));
 
                 for (SkillBranches.Share d3 : with.loot()) {
                     if (!d3.what().equals("шерсть")) {
-                        this.object(d3.what());
+                        this.stock.add(() -> this.object(d3.what()));
                     }
                 }
 
                 if (in.id().equals("borya") && tier >= 2) {
-                    this.collar(tier);
+                    this.stock.add(() -> this.collar(growth));
                 }
             }
         }
 
         if (SkillTiers.tier("borya") > SkillTiers.show2("borya")) {
-            this.iconLarge("borya1", this.muzzle(1, false));
+            this.stock.add(() -> this.iconLarge("borya1", this.muzzle(1, false)));
         }
 
         for (int i = 0; i < 10; i++) {
-            this.stage(i);
+            int stage = i;
+            this.stock.add(() -> this.stage(stage));
         }
 
-        this.white2();
-        this.flared();
-        this.object("poisonous_potato");
+        this.stock.add(this::white2);
+        this.stock.add(this::flared);
+        this.stock.add(() -> this.object("poisonous_potato"));
 
         for (String WOOL : new String[]{"white_wool", "light_gray_wool", "gray_wool", "black_wool", "brown_wool", "pink_wool"}) {
-            this.cube(WOOL);
+            this.stock.add(() -> this.cube(WOOL));
         }
 
         if (this.clip != null) {
             for (int i = 0; i < this.clip.frame; i++) {
                 if (this.clip.effect[i]) {
-                    this.slash(i);
+                    int slash = i;
+                    this.stock.add(() -> this.slash(slash));
                 }
             }
         }
 
-        this.particleGame("heart");
-        this.particleGame("critical_hit");
+        this.stock.add(() -> this.particleGame("heart"));
+        this.stock.add(() -> this.particleGame("critical_hit"));
     }
 
     private SkillArt.Texture object(String name) {
@@ -382,6 +397,7 @@ public class SkillsScreen extends Screen {
         }
 
         Paint.begin(context);
+        this.stocks();
         this.scale();
         SkillsScreen.Arrangement L = this.arrangement();
         double[] mouse = this.mouse();
@@ -586,6 +602,8 @@ public class SkillsScreen extends Screen {
         Paint.drawCenteredString(g, this.font, in.name(), m.x(), m.y() + 15 + 7, above ? 16777045 : (darker ? 9079434 : 16777215));
         if (locked(in.id()) && Boolean.TRUE.equals(this.aboveLocked.get(in.id()))) {
             Paint.drawCenteredString(g, this.font, Language.tr("Откроется позже"), m.x(), m.y() + 15 + 18, 11184810);
+        } else if (above && Friendship.BRANCH.equals(in.id())) {
+            Paint.drawCenteredString(g, this.font, Language.tr("Растёт от подарков, вечеров, споров и боёв вместе"), m.x(), m.y() + 15 + 18, 11184810);
         }
     }
 
@@ -622,7 +640,6 @@ public class SkillsScreen extends Screen {
             case "mine" -> !OpenSkills.mine();
             case "garden" -> !OpenSkills.garden();
             case "herd" -> !OpenSkills.husbandry();
-            case "friend" -> true;
             default -> false;
         };
     }
@@ -727,6 +744,7 @@ public class SkillsScreen extends Screen {
             case "mine" -> MineProgress.levelN();
             case "borya" -> BoryaProgress.earned();
             case "garden", "herd" -> BranchPoints.earned(in.id());
+            case Friendship.BRANCH -> Friendship.earned();
             default -> 0;
         };
     }
@@ -737,6 +755,7 @@ public class SkillsScreen extends Screen {
             case "mine" -> MineProgress.share2();
             case "borya" -> BoryaProgress.share2();
             case "garden", "herd" -> BranchPoints.earned(in.id()) / 5.0F;
+            case Friendship.BRANCH -> Friendship.share();
             default -> 0.0F;
         };
     }
@@ -1460,6 +1479,7 @@ public class SkillsScreen extends Screen {
 
 
             if (this.art != null) {
+                this.stock.clear();
                 this.art.close();
                 this.art = null;
             }

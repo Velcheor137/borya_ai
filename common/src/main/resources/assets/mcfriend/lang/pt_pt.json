@@ -169,6 +169,7 @@
   "mcfriend.chat.check.money": "A conta do fornecedor está sem saldo.",
   "mcfriend.chat.check.busy": "O fornecedor está ocupado, tenta mais tarde.",
   "mcfriend.chat.check.settings": "O fornecedor recusou as definições. Verifica o nome do modelo.",
+  "mcfriend.chat.check.sign": "Há um carácter a mais na chave. Apaga-a e cola-a de novo.",
   "mcfriend.chat.check.timeout": "O fornecedor não respondeu a tempo.",
   "mcfriend.chat.check.network": "Sem ligação ao fornecedor.",
   "mcfriend.chat.check.broken": "O fornecedor enviou uma resposta ilegível.",

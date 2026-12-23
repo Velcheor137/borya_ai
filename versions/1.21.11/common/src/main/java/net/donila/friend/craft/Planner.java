@@ -23,7 +23,13 @@ public final class Planner {
     public enum Station {
         HAND("в лапах"),
         TABLE("на верстаке"),
-        FURNACE("в печке");
+        FURNACE("в печке"),
+        STONECUTTER("на камнерезе"),
+        SMITHING("на кузнечном столе"),
+        /** Three bottles at once for one ingredient. */
+        BREWING("в зельеварке"),
+        /** Bottles are filled where there is water. */
+        WATER("у воды");
 
         public final String word;
 
@@ -46,7 +52,8 @@ public final class Planner {
     /** @param uses the items chosen for all the goes together */
     public record Step(Way way, int times, Map<String, Integer> uses) {
         public int makes() {
-            return this.times * this.way.count();
+            // A stand may be not full: what is not an ingredient is a bottle.
+            return this.way.station() == Station.BREWING ? this.uses.values().stream().mapToInt(Integer::intValue).sum() - this.times : this.times * this.way.count();
         }
     }
 
@@ -70,9 +77,16 @@ public final class Planner {
     private final Map<String, Integer> burns;
     /** Items that come first when any will do, like the favourite wood. */
     private final String favourite;
+    /** Nothing needs a stonecutter, so nobody makes one: it is used when it is there. */
+    private final boolean cutter;
     private int trials;
 
     public Planner(Map<String, List<Way>> ways, Map<String, Integer> burns, String favourite) {
+        this(ways, burns, favourite, false);
+    }
+
+    public Planner(Map<String, List<Way>> ways, Map<String, Integer> burns, String favourite, boolean cutter) {
+        this.cutter = cutter;
         this.ways = ways;
         this.burns = burns;
         this.favourite = favourite == null ? "" : favourite;
@@ -175,7 +189,7 @@ public final class Planner {
         if (depth < DEEP && !path.contains(item) && ++this.trials < TRIALS) {
             path.add(item);
             for (Way way : this.ways.getOrDefault(item, List.of())) {
-                if (best != null && best.lacks() == state.lacks() || this.unpacks(way, state)) {
+                if (best != null && best.lacks() == state.lacks() || this.unpacks(way, state) || way.station() == Station.STONECUTTER && !this.cutter) {
                     continue;
                 }
                 State one = this.go(state.copy(), way, (need + way.count() - 1) / way.count(), need, depth, path);
@@ -214,8 +228,9 @@ public final class Planner {
     private State go(State state, Way way, int times, int need, int depth, Set<String> path) {
         State now = state;
         Map<String, Integer> uses = new LinkedHashMap<>();
+        boolean brews = way.station() == Station.BREWING;
         for (Need one : way.needs()) {
-            int left = one.count() * times;
+            int left = brews && one == way.needs().get(0) ? need : one.count() * times;
             for (String item : this.order(one.any(), now)) {
                 int n = now.take(item, left);
                 if (n > 0) {
@@ -244,7 +259,7 @@ public final class Planner {
             }
         }
         now.steps.add(new Step(way, times, uses));
-        int more = way.count() * times - need;
+        int more = brews ? 0 : way.count() * times - need;
         if (more > 0) {
             now.left.merge(way.makes(), more, Integer::sum);
         }

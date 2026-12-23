@@ -158,28 +158,26 @@ final class SkillArt implements AutoCloseable {
         int h = Math.max(1, im.getHeight() / 2);
         NativeImage less = new NativeImage(w, h, false);
 
+        int from = im.getWidth();
+        int[] p = im.getPixelsABGR();
+
         for (int y = 0; y < h; y++) {
+            int y0 = 2 * y * from;
+            int y1 = Math.min(2 * y + 1, im.getHeight() - 1) * from;
             for (int x = 0; x < w; x++) {
-                int x1 = Math.min(2 * x + 1, im.getWidth() - 1);
-                int y1 = Math.min(2 * y + 1, im.getHeight() - 1);
-                int[] from = {im.getPixel(2 * x, 2 * y), im.getPixel(x1, 2 * y), im.getPixel(2 * x, y1), im.getPixel(x1, y1)};
-                int out = 0;
-
-                for (int shift = 0; shift < 32; shift += 8) {
-                    int sum = 2;
-
-                    for (int c : from) {
-                        sum += c >>> shift & 0xFF;
-                    }
-
-                    out |= sum / 4 << shift;
-                }
-
-                less.setPixel(x, y, out);
+                int x1 = Math.min(2 * x + 1, from - 1);
+                less.setPixelABGR(x, y, middle(p[y0 + 2 * x], p[y0 + x1], p[y1 + 2 * x], p[y1 + x1]));
             }
         }
 
         return less;
+    }
+
+    /** The rounded middle of four colours, two channels at a time: each has eight spare bits above it. */
+    static int middle(int a, int b, int c, int d) {
+        int even = (a & 0xFF00FF) + (b & 0xFF00FF) + (c & 0xFF00FF) + (d & 0xFF00FF) + 0x20002 >>> 2 & 0xFF00FF;
+        int odd = (a >>> 8 & 0xFF00FF) + (b >>> 8 & 0xFF00FF) + (c >>> 8 & 0xFF00FF) + (d >>> 8 & 0xFF00FF) + 0x20002 >>> 2 & 0xFF00FF;
+        return odd << 8 | even;
     }
 
     static void quad(Matrix3x2f m, SkillArt.Texture tr, float x0, float y0, float x1, float y1, float r, float g, float b, float a, boolean stackUp) {

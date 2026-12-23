@@ -29,7 +29,11 @@ public final class Tasks {
     private Task current;
     private Task pushesOut;
     private int broken;
+    /** The last tick the player's big work could go on. */
+    private int givenAt = -GIVEN_FOR;
     private static final int ASIDE = 80;
+    /** A short stop of the big work is not a reason to run to his own garden. */
+    private static final int GIVEN_FOR = 60;
     private static final int ASIDE_TRIES = 24;
     private final StuckGuard stuck = new StuckGuard();
     private final Idle boatIdle = new Idle(true, 50.0F);
@@ -296,13 +300,16 @@ public final class Tasks {
                 this.drop(who, "кончилось само", false);
                 who.freed();
             }
+            if (this.current != null && this.current.ownWork(who) && !this.current.hold2(who) && this.given(who)) {
+                this.drop(who, "ждёт работа от игрока", true);
+            }
 
             for (Task task : this.all) {
                 if (this.current != null && task.rank() <= this.current.rank()) {
                     break;
                 }
 
-                if (task != ended && !(who.resting() && task.ownWork(who)) && task.claims(who)) {
+                if (task != ended && !(task.ownWork(who) && (who.resting() || this.given(who))) && task.claims(who)) {
                     if (this.current != null && this.current.hold2(who) && task.rank() < 60) {
                         break;
                     }
@@ -327,6 +334,16 @@ public final class Tasks {
                 this.current.tick(who);
             }
         }
+    }
+
+    /** The area or the building the player has asked for can go on now, so his own works wait. */
+    private boolean given(BoryaEntity who) {
+        for (Task task : this.all) {
+            if ((task instanceof ClearsArea || task instanceof BuildsPlan) && task.claims(who)) {
+                this.givenAt = who.tickCount;
+            }
+        }
+        return who.tickCount - this.givenAt < GIVEN_FOR;
     }
 
     public void interrupted(BoryaEntity who, String why) {

@@ -199,6 +199,7 @@
   "mcfriend.chat.check.money": "На счету провайдера закончились деньги.",
   "mcfriend.chat.check.busy": "Провайдер занят, попробуй позже.",
   "mcfriend.chat.check.settings": "Провайдер не принял настройки. Проверь имя модели.",
+  "mcfriend.chat.check.sign": "В ключе лишний знак. Сотри ключ и вставь заново.",
   "mcfriend.chat.check.timeout": "Провайдер не ответил вовремя.",
   "mcfriend.chat.check.network": "Нет связи с провайдером.",
   "mcfriend.chat.check.broken": "Провайдер прислал непонятный ответ.",

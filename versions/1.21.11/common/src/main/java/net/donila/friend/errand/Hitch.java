@@ -66,6 +66,6 @@ public final class Hitch {
     /** The same in a ready line, for when there is no model to ask. */
     public String ready(int bricks) {
         return this.reason == Reason.DANGER ? "Ближе не подойду. Там горячо."
-            : bricks > 0 ? "Не могу дойти. Дороги нет." : "Не могу дойти. Дороги нет, и блоков на мостик тоже. Дашь?";
+            : bricks > 0 ? "Не могу дойти. Дороги нет." : "Не могу дойти, и блоков на мостик нет. Кинь булыжника, штук десять, и я приду. Дашь?";
     }
 }

@@ -169,6 +169,7 @@
   "mcfriend.chat.check.money": "提供商账户余额不足。",
   "mcfriend.chat.check.busy": "提供商繁忙，请稍后再试。",
   "mcfriend.chat.check.settings": "提供商拒绝了这些设置。请检查模型名称。",
+  "mcfriend.chat.check.sign": "密钥里有多余的字符。请清空后重新粘贴。",
   "mcfriend.chat.check.timeout": "提供商未及时响应。",
   "mcfriend.chat.check.network": "无法连接到提供商。",
   "mcfriend.chat.check.broken": "提供商返回了无法读取的回答。",

@@ -169,6 +169,7 @@
   "mcfriend.chat.check.money": "Le compte du fournisseur est vide.",
   "mcfriend.chat.check.busy": "Le fournisseur est occupé, réessaie plus tard.",
   "mcfriend.chat.check.settings": "Le fournisseur a refusé les réglages. Vérifie le nom du modèle.",
+  "mcfriend.chat.check.sign": "La clé contient un caractère en trop. Efface-la et colle-la de nouveau.",
   "mcfriend.chat.check.timeout": "Le fournisseur n'a pas répondu à temps.",
   "mcfriend.chat.check.network": "Pas de connexion au fournisseur.",
   "mcfriend.chat.check.broken": "Le fournisseur a envoyé une réponse illisible.",

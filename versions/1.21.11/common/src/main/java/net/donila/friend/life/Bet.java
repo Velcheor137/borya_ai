@@ -120,6 +120,7 @@ public final class Bet implements Part {
         } else {
             BoryaChat.report(rival, who, "Ничья! По " + b + ".", "Спор окончен вничью: " + score);
         }
+        who.life().closer(who, rival, "спор", 1);
         who.life().day.add("спорили, кто больше " + what + ": " + score, true);
     }
 

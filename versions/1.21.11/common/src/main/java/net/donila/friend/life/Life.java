@@ -15,6 +15,8 @@ import net.donila.friend.craft.Recipes;
 import net.donila.friend.diagnostics.WorkLog;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.skills.Friendship;
+import net.donila.friend.skills.SkillTiers;
 import net.donila.friend.tape.Blueprint;
 import net.donila.friend.tape.Clearing;
 import net.donila.friend.tape.Teaching;
@@ -71,8 +73,9 @@ public final class Life {
     public final Room room = new Room();
     public final Friend friend = new Friend();
     public final Helps helps = new Helps();
+    public final Arms arms = new Arms();
     private final List<Part> parts = List.of(this.places, this.rescue, this.tally, this.day, this.dreams, this.nature, this.pact, this.bet, this.gifts, this.room, this.friend,
-        this.helps, new HouseLook(), new Finder(), new Signs());
+        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms);
     /** What he has been asked to hide in his own chest. */
     public String stash;
     /** The day he was at his own chest last. */
@@ -128,8 +131,18 @@ public final class Life {
         line(lines, "Уговор на бой до утра: ", this.pact.words());
         line(lines, "", this.bet.words(who, player));
         line(lines, "", this.friend.words(world));
+        line(lines, "Дружба с игроком: ", "ступень " + SkillTiers.tier(Friendship.BRANCH) + " из 5, растёт сама от подарков, вечеров вместе, споров, боёв рядом и спасённых вещей, каждое раз в день");
         line(lines, "Мечты игрока: ", String.join("; ", this.dreams.words()));
         return lines;
+    }
+
+    /** Something done together: the friendship grows, and at the next step he says so. */
+    public void closer(BoryaEntity who, ServerPlayer you, String what, int points) {
+        if (Friendship.grows(day(who.level()), what, points)) {
+            int tier = SkillTiers.tier(Friendship.BRANCH);
+            who.showLevelN();
+            BoryaChat.tells(you, who, "Дружба Бори с игроком стала крепче, ступень " + tier + " из 5. Последнее, что помогло: " + what + ". Порадуйся одной короткой фразой.", "А мы с тобой теперь друзья покрепче!", () -> true);
+        }
     }
 
     private static void line(List<String> lines, String title, String text) {
@@ -229,7 +242,7 @@ public final class Life {
 
     /** Blocks for the work he has now: neither for bridges nor for throwing away. */
     public boolean keeps(ItemStack stack) {
-        return this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack.getItem()))
+        return this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
             || this.plan != null && this.plan.cells.values().stream().anyMatch(state -> !state.isAir() && Blueprint.materials(state).contains(stack.getItem()));
     }
 

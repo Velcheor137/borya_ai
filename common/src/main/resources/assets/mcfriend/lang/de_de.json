@@ -169,6 +169,7 @@
   "mcfriend.chat.check.money": "Das Guthaben beim Anbieter ist aufgebraucht.",
   "mcfriend.chat.check.busy": "Der Anbieter ist ausgelastet, versuche es später.",
   "mcfriend.chat.check.settings": "Der Anbieter hat die Einstellungen abgelehnt. Prüfe den Modellnamen.",
+  "mcfriend.chat.check.sign": "Im Schlüssel steckt ein falsches Zeichen. Lösche ihn und füge ihn neu ein.",
   "mcfriend.chat.check.timeout": "Der Anbieter hat nicht rechtzeitig geantwortet.",
   "mcfriend.chat.check.network": "Keine Verbindung zum Anbieter.",
   "mcfriend.chat.check.broken": "Der Anbieter hat eine unlesbare Antwort geschickt.",

@@ -14,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 /** What he may make things of: plain materials in his bag and in the chests of the home and beside the player. His own chests are not touched. */
 public final class Stock {
@@ -23,12 +22,12 @@ public final class Stock {
 
     /** A named, enchanted or worn thing is somebody's treasure, not a material. */
     public static boolean plain(ItemStack stack) {
-        return !stack.isEmpty() && stack.getComponentsPatch().isEmpty();
+        return !stack.isEmpty() && (stack.getComponentsPatch().isEmpty() || Recipes.brew(stack));
     }
 
     /** His tools and arrows stay with him, except for those he has just made as a part of the order. */
     private static boolean free(BoryaEntity who, ItemStack stack) {
-        return plain(stack) && (BoryaSack.own2(stack) < 0 || BoryaSack.block(stack) || who.life().craft != null && who.life().craft.tools.contains(Recipes.id(stack.getItem())));
+        return plain(stack) && (BoryaSack.own2(stack) < 0 || BoryaSack.block(stack) || who.life().craft != null && who.life().craft.tools.contains(Recipes.id(stack)));
     }
 
     public static Map<String, Integer> bag(BoryaEntity who) {
@@ -36,7 +35,7 @@ public final class Stock {
         Container bag = who.bag();
         for (int slot = 0; slot < bag.getContainerSize(); slot++) {
             if (free(who, bag.getItem(slot))) {
-                all.merge(Recipes.id(bag.getItem(slot).getItem()), bag.getItem(slot).getCount(), Integer::sum);
+                all.merge(Recipes.id(bag.getItem(slot)), bag.getItem(slot).getCount(), Integer::sum);
             }
         }
         return all;
@@ -46,7 +45,7 @@ public final class Stock {
         Map<String, Integer> all = new HashMap<>();
         for (int slot = 0; box != null && slot < box.getContainerSize(); slot++) {
             if (plain(box.getItem(slot))) {
-                all.merge(Recipes.id(box.getItem(slot).getItem()), box.getItem(slot).getCount(), Integer::sum);
+                all.merge(Recipes.id(box.getItem(slot)), box.getItem(slot).getCount(), Integer::sum);
             }
         }
         return all;
@@ -98,7 +97,7 @@ public final class Stock {
             int left = n;
             for (int slot = 0; slot < bag.getContainerSize() && left > 0; slot++) {
                 ItemStack stack = bag.getItem(slot);
-                if (free(who, stack) && Recipes.id(stack.getItem()).equals(item)) {
+                if (free(who, stack) && Recipes.id(stack).equals(item)) {
                     int part = Math.min(left, stack.getCount());
                     stack.shrink(part);
                     left -= part;
@@ -110,8 +109,8 @@ public final class Stock {
     }
 
     public static void gain(BoryaEntity who, String item, int count) {
-        ItemStack one = new ItemStack(Recipes.item(item));
-        if (one.is(Items.AIR)) {
+        ItemStack one = Recipes.stack(item);
+        if (one.isEmpty()) {
             return;
         }
         for (int left = count; left > 0; left -= one.getMaxStackSize()) {

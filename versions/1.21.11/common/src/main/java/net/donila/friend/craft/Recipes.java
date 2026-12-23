@@ -10,6 +10,8 @@ import net.donila.friend.McFriend;
 import net.donila.friend.craft.Planner.Need;
 import net.donila.friend.craft.Planner.Station;
 import net.donila.friend.craft.Planner.Way;
+import net.donila.friend.errand.Things;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +19,8 @@ import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionBrewing;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.Recipe;
@@ -24,12 +28,17 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.item.crafting.SmithingTransformRecipe;
+import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.item.crafting.display.RecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 
 /** All the recipes of this world, those of other mods included, in the form the planner reads. */
 public final class Recipes {
     private static final String OWN = "minecraft:";
+    /** «potion:swiftness», «splash_potion:long_poison»: what is in the bottle is a part of the name. */
+    private static final List<Item> BOTTLES = List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION);
+    private static final String WATER = "potion:water";
     private static Object from;
     private static Map<String, List<Way>> ways = Map.of();
     private static Map<String, Integer> burns = Map.of();
@@ -37,14 +46,25 @@ public final class Recipes {
     private Recipes() {
     }
 
-    public static Planner planner(ServerLevel world, String favourite) {
+    public static Planner planner(ServerLevel world, String favourite, boolean cutter) {
         read(world);
-        return new Planner(ways, burns, favourite);
+        return new Planner(ways, burns, favourite, cutter);
     }
 
     public static boolean makes(ServerLevel world, Item item) {
+        return makes(world, id(item));
+    }
+
+    public static boolean makes(ServerLevel world, String id) {
         read(world);
-        return ways.containsKey(id(item));
+        return ways.containsKey(id);
+    }
+
+    /** The potion by its name in the language of the game, the plain one before the long and the strong; an empty string when there is none. */
+    public static String potion(ServerLevel world, String words) {
+        read(world);
+        return ways.keySet().stream().filter(id -> bottle(id) != null && Things.named(words, name(id)))
+            .min(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder())).orElse("");
     }
 
     public static List<Way> ways(ServerLevel world, Item item) {
@@ -56,6 +76,33 @@ public final class Recipes {
     public static String id(Item item) {
         String full = BuiltInRegistries.ITEM.getKey(item).toString();
         return full.startsWith(OWN) ? full.substring(OWN.length()) : full;
+    }
+
+    public static String id(ItemStack stack) {
+        return brew(stack) ? id(stack.getItem()) + ":" + stack.get(DataComponents.POTION_CONTENTS).potion().get().getRegisteredName().replaceFirst("^" + OWN, "") : id(stack.getItem());
+    }
+
+    /** An ordinary bottle with a potion, not one with effects of its own. */
+    public static boolean brew(ItemStack stack) {
+        PotionContents inside = BOTTLES.contains(stack.getItem()) && stack.getComponentsPatch().size() == 1 ? stack.get(DataComponents.POTION_CONTENTS) : null;
+        return inside != null && inside.potion().isPresent() && inside.equals(new PotionContents(inside.potion().get()));
+    }
+
+    private static Item bottle(String id) {
+        int cut = id.indexOf(':');
+        Item item = cut < 0 ? Items.AIR : BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id.substring(0, cut)));
+        return BOTTLES.contains(item) ? item : null;
+    }
+
+    public static ItemStack stack(String id) {
+        Item bottle = bottle(id);
+        Identifier inside = bottle == null ? null : Identifier.tryParse(id.substring(id.indexOf(':') + 1));
+        return inside == null ? new ItemStack(item(id))
+            : BuiltInRegistries.POTION.get(inside).map(potion -> PotionContents.createItemStack(bottle, potion)).orElse(ItemStack.EMPTY);
+    }
+
+    public static String name(String id) {
+        return stack(id).getHoverName().getString();
     }
 
     public static Item item(String id) {
@@ -88,6 +135,7 @@ public final class Recipes {
                 McFriend.LOGGER.debug("Крафт: рецепт {} не прочитан — {}", holder.id(), e.getClass().getSimpleName());
             }
         }
+        brews(world.potionBrewing(), all);
         all.values().forEach(Recipes::sort);
         Map<String, Integer> fires = new HashMap<>();
         for (Item item : List.of(Items.COAL, Items.CHARCOAL, Items.STICK)) {
@@ -108,16 +156,31 @@ public final class Recipes {
         McFriend.LOGGER.info("Крафт: знаю, как сделать {} вещей, прочитано за {} мс", all.size(), (System.nanoTime() - began) / 1000000L);
     }
 
-    /** Raw metal before its ore: ore is what one meets with a silk touch. */
+    private static void brews(PotionBrewing brewing, Map<String, List<Way>> all) {
+        all.computeIfAbsent(WATER, key -> new ArrayList<>()).add(new Way(WATER, 1, Station.WATER, List.of(new Need(List.of(id(Items.GLASS_BOTTLE)), 1))));
+        List<ItemStack> into = BuiltInRegistries.ITEM.stream().map(ItemStack::new).filter(brewing::isIngredient).toList();
+        for (Item bottle : BOTTLES) {
+            BuiltInRegistries.POTION.listElements().map(potion -> PotionContents.createItemStack(bottle, potion)).forEach(was -> into.stream()
+                .filter(one -> brewing.hasMix(was, one)).forEach(one -> {
+                    String made = id(brewing.mix(one, was));
+                    all.computeIfAbsent(made, key -> new ArrayList<>())
+                        .add(new Way(made, 3, Station.BREWING, List.of(new Need(List.of(id(was)), 3), new Need(List.of(id(one)), 1))));
+                }));
+        }
+    }
+
+    /** The stonecutter first, it wastes nothing. Raw metal before its ore: ore is what one meets with a silk touch. */
     static void sort(List<Way> list) {
-        list.sort(Comparator.comparingInt(way -> way.needs().size() == 1 && way.needs().get(0).any().stream().noneMatch(id -> id.startsWith("raw_"))
+        list.sort(Comparator.comparingInt(way -> way.station() == Station.STONECUTTER ? -1 : way.needs().size() == 1 && way.needs().get(0).any().stream().noneMatch(id -> id.startsWith("raw_"))
             && way.station() == Station.FURNACE ? 1 : 0));
     }
 
     private static Way way(Recipe<?> recipe, ContextMap context) {
         Station station = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() <= 2 && shaped.getHeight() <= 2 ? Station.HAND : Station.TABLE
             : recipe instanceof ShapelessRecipe ? Station.HAND
-            : recipe instanceof SmeltingRecipe ? Station.FURNACE : null;
+            : recipe instanceof SmeltingRecipe ? Station.FURNACE
+            : recipe instanceof StonecutterRecipe ? Station.STONECUTTER
+            : recipe instanceof SmithingTransformRecipe ? Station.SMITHING : null;
         if (station == null || recipe.isSpecial()) {
             return null;
         }

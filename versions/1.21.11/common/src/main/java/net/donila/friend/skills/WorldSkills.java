@@ -64,6 +64,10 @@ public final class WorldSkills extends SavedData {
     volatile boolean reactionHerdOpens;
     volatile int reactionGardenTier;
     volatile int reactionHerdTier;
+    volatile int earnedFriend;
+    volatile Integer tierFriendShow;
+    volatile long friendDay = -1L;
+    volatile List<String> friendToday = List.of();
 
     private WorldSkills() {
     }
@@ -145,6 +149,10 @@ public final class WorldSkills extends SavedData {
         p.reactionHerdOpens = TAG.getBooleanOr("реакцияСтадаОткрыт", false);
         p.reactionGardenTier = TAG.getIntOr("реакцияСадаСтупень", 0);
         p.reactionHerdTier = TAG.getIntOr("реакцияСтадаСтупень", 0);
+        p.earnedFriend = TAG.getIntOr("заработаноДружбы", 0);
+        p.tierFriendShow = TAG.contains("ступеньДружбыПоказана") ? TAG.getIntOr("ступеньДружбыПоказана", 0) : null;
+        p.friendDay = TAG.getLongOr("деньДружбы", -1L);
+        p.friendToday = lines2(TAG, "дружбаСегодня");
         return p;
     }
 
@@ -225,6 +233,14 @@ public final class WorldSkills extends SavedData {
         nbt.putBoolean("реакцияСтадаОткрыт", this.reactionHerdOpens);
         nbt.putInt("реакцияСадаСтупень", this.reactionGardenTier);
         nbt.putInt("реакцияСтадаСтупень", this.reactionHerdTier);
+        nbt.putInt("заработаноДружбы", this.earnedFriend);
+        if (this.tierFriendShow != null) {
+            nbt.putInt("ступеньДружбыПоказана", this.tierFriendShow);
+        }
+        nbt.putLong("деньДружбы", this.friendDay);
+        ListTag today = new ListTag();
+        this.friendToday.forEach(s -> today.add(StringTag.valueOf(s)));
+        nbt.put("дружбаСегодня", today);
         return nbt;
     }
 

@@ -113,6 +113,7 @@ public final class Day implements Part {
         if (words.isEmpty()) {
             return;
         }
+        who.life().closer(who, you, "вечер вместе", 2);
         who.askedGesture(Gesture.SIT);
         this.sits = 200;
         BoryaChat.tells(you, who, "Вечер, вы сидите рядом. Сегодня было: " + words + ". Вспомни этот день в двух-трёх коротких фразах, сначала самое опасное или смешное.",

@@ -12,7 +12,6 @@ import net.donila.friend.McFriend;
 import net.donila.friend.craft.CraftOrder;
 import net.donila.friend.craft.Recipes;
 import net.donila.friend.entity.BoryaEntity;
-import net.donila.friend.errand.ItemNames;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.task.Task;
@@ -46,7 +45,7 @@ public final class Report {
         }
         CraftOrder craft = borya.life().craft;
         if (craft != null) {
-            lines.add("Мастерит: " + ItemNames.name(Recipes.item(craft.what)) + ", готово " + craft.made + " из " + craft.number + (craft.waits() ? ", ждёт материалы" : ""));
+            lines.add("Мастерит: " + Recipes.name(craft.what) + ", готово " + craft.made + " из " + craft.number + (craft.waits() ? ", ждёт материалы" : ""));
         }
         String refused = borya.refusals().words(now);
         if (!refused.isEmpty()) {

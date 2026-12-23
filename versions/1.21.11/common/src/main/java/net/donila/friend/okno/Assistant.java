@@ -8,15 +8,18 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.Errands;
 import net.donila.friend.errand.Moment;
+import net.donila.friend.home.HomeMemory;
 import net.donila.friend.platform.Mc;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.skills.BoryaSkills;
+import net.donila.friend.task.OtherWorld;
 import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
@@ -86,6 +89,15 @@ public final class Assistant {
         return ChatText.shorten(t.getStringOr(key, ""), LONGEST);
     }
 
+    /** A click on him with Shift: what is in the hand is for him, an empty hand sends him after the player or leaves him here. */
+    public static void touched(ServerPlayer player, BoryaEntity borya) {
+        if (player.getMainHandItem().isEmpty()) {
+            BoryaChat.order(player, new Reply.Call(borya.switched(Wheel.FOLLOWS) ? "ждать_здесь" : "идти_за_игроком", 0, "", "", ""), Moment.of(player));
+        } else {
+            hands(player, borya, player.getInventory().getSelectedSlot(), false);
+        }
+    }
+
     /** The player throws the thing, and he comes for it: thanks, tries on and refuses exactly as with any gift. */
     private static void hands(ServerPlayer player, BoryaEntity borya, int slot, boolean one) {
         ItemStack stack = slot < 0 || slot >= player.getInventory().getContainerSize() ? ItemStack.EMPTY : player.getInventory().getItem(slot);
@@ -122,6 +134,10 @@ public final class Assistant {
         Task task = borya.tasks().current();
         t.putString("why", task == null ? "" : task.why(borya));
         t.putBoolean("follows", borya.switched(Wheel.FOLLOWS));
+        HomeMemory.Home home = borya.home().home();
+        if (home != null && borya.level() instanceof ServerLevel world && OtherWorld.top(world)) {
+            t.putString("home", HomeMemory.floor(world, home, borya.getBbHeight()).toShortString());
+        }
         ListTag bag = new ListTag();
         for (int slot = 0; slot < BAG; slot++) {
             ItemStack stack = borya.bag().getItem(slot);

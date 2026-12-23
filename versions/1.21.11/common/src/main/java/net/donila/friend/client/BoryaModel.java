@@ -139,6 +139,14 @@ final class BoryaModel extends PlayerModel {
                 this.rightArm.zRot -= weight * 0.5F;
                 this.leftArm.zRot += weight * 0.5F;
             }
+            case NOD -> this.head.xRot += weight * 0.35F * Mth.sin(elapsed * 0.8F);
+            case SHAKE -> this.head.yRot += weight * 0.45F * Mth.sin(elapsed * 0.8F);
+            case POINT -> {
+                // The head already looks at the place, the paw goes where the eyes do.
+                this.rightArm.xRot = Mth.lerp(weight, this.rightArm.xRot, this.head.xRot - Mth.HALF_PI);
+                this.rightArm.yRot = Mth.lerp(weight, this.rightArm.yRot, this.head.yRot);
+                this.rightArm.zRot = Mth.lerp(weight, this.rightArm.zRot, 0.0F);
+            }
         }
     }
 

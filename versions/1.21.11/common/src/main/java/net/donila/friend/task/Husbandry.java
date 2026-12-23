@@ -1,6 +1,9 @@
 package net.donila.friend.task;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
@@ -31,6 +34,7 @@ import net.minecraft.world.phys.AABB;
 public final class Husbandry implements Task {
     static final int RANK = 2;
     private static final double TOOK_OUT = 7.84;
+    private static final long LATER = 6000L;
     private static final Predicate<ItemStack> THIS_SHEARS = s -> !s.isEmpty() && s.getItem() instanceof ShearsItem;
 
     private enum Mode {
@@ -54,6 +58,8 @@ public final class Husbandry implements Task {
     private BlockPos chest;
     private Animal forFodder;
     private final Parcel parcel = new Parcel();
+    /** Beasts he could not get to, and till when he leaves them. */
+    private final Map<UUID, Long> later = new HashMap<>();
     private final ToTheChest toChest = new ToTheChest();
 
     @Override
@@ -181,7 +187,7 @@ public final class Husbandry implements Task {
             return;
         }
         if (who.distanceToSqr(goals2) > TOOK_OUT) {
-            this.parcel.toward(who, goals2.blockPosition(), goals2.position(), 1.5);
+            this.goesTo(world3, who, goals2);
             return;
         }
 
@@ -229,7 +235,7 @@ public final class Husbandry implements Task {
             return;
         }
         if (who.distanceToSqr(this.sheep) > TOOK_OUT) {
-            this.parcel.toward(who, this.sheep.blockPosition(), this.sheep.position(), 1.5);
+            this.goesTo(world3, who, this.sheep);
             return;
         }
 
@@ -258,6 +264,16 @@ public final class Husbandry implements Task {
             return;
         }
         this.nextTask(world3, who);
+    }
+
+    private void goesTo(ServerLevel world3, BoryaEntity who, Animal beast) {
+        this.parcel.toward(who, beast.blockPosition(), beast.position(), 1.5);
+        if (this.parcel.hopeless()) {
+            McFriend.LOGGER.info("Боря: до {} не дойти, оставляю", beast.getName().getString());
+            this.later.put(beast.getUUID(), world3.getGameTime() + LATER);
+            who.stop();
+            this.nextTask(world3, who);
+        }
     }
 
     private void countedPoints(BoryaEntity who) {
@@ -291,7 +307,8 @@ public final class Husbandry implements Task {
 
         double r = 8.0 + 2.0 * SkillTiers.tier(OpenSkills.HERD);
         AABB zones = new AABB(center).inflate(r, 4.0, r);
-        List<Animal> beast = world3.getEntitiesOfClass(Animal.class, zones, Husbandry::readyTowardBreeding);
+        this.later.values().removeIf(until -> world3.getGameTime() >= until);
+        List<Animal> beast = world3.getEntitiesOfClass(Animal.class, zones, a -> readyTowardBreeding(a) && !this.later.containsKey(a.getUUID()));
 
         Animal candidateWithoutFodder = null;
         for (int i = 0; i < beast.size(); i++) {
@@ -317,7 +334,7 @@ public final class Husbandry implements Task {
         boolean mayHaircut = BranchPerks.exists(OpenSkills.HERD, BranchPerks.WHEAT);
         Sheep candidateSheep = null;
         if (mayHaircut) {
-            List<Sheep> sheep = world3.getEntitiesOfClass(Sheep.class, zones, o -> o.isAlive() && o.readyForShearing());
+            List<Sheep> sheep = world3.getEntitiesOfClass(Sheep.class, zones, o -> o.isAlive() && o.readyForShearing() && !this.later.containsKey(o.getUUID()));
             if (!sheep.isEmpty()) {
                 candidateSheep = sheep.get(0);
                 if (HouseholdChests.existsInSack(who, THIS_SHEARS)) {

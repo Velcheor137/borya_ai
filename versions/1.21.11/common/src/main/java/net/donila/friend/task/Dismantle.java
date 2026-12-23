@@ -53,6 +53,12 @@ final class Dismantle implements Task {
     private final Map<BlockPos, Long> later = new HashMap<>();
     private final Set<BlockPos> climbedDown = new HashSet<>();
     private long lookIn = -1L;
+    /** After a longer break everything around may be different. */
+    static final long KEEPS = 1200L;
+    private long leftIn = -KEEPS - 1L;
+    static final long ONE_BLOCK = 240L;
+    private BlockPos digs;
+    private long digsWith;
     private boolean was;
     static final int WILL_REACH_CELL = 4000;
     static final double HOME_NEARBY = 3.5;
@@ -99,7 +105,13 @@ final class Dismantle implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.ended = false;
-        this.newName();
+        if (who.level().getGameTime() - this.leftIn > KEEPS) {
+            this.newName();
+            this.climbedDown.clear();
+        }
+        // Called away, he goes on with the same block: the places that did not do are not tried again.
+        this.became = null;
+        this.trip = -1;
     }
 
     @Override
@@ -142,6 +154,10 @@ final class Dismantle implements Task {
                     }
 
                     this.trip = -1;
+                    if (!b.equals(this.digs)) {
+                        this.digs = b;
+                        this.digsWith = var8;
+                    }
                     if (Burrow.diggingOut(who, world3, b, this)) {
                         who.building2().forgets(b);
                         McFriend.LOGGER.info("Боря: разобрал свой блок {}, помню ещё {}", b.toShortString(), who.building2().block2().size());
@@ -183,10 +199,14 @@ final class Dismantle implements Task {
 
         if (this.goals2 != null) {
             who.level().destroyBlockProgress(who.getId(), this.goals2, -1);
+            if (this.became != null && who.level().getGameTime() >= this.goTo - GO_LONG / 2) {
+                this.notBecame.add(this.became);
+                this.place++;
+            }
         }
 
-        this.newName();
-        this.climbedDown.clear();
+        this.leftIn = who.level().getGameTime();
+        this.digs = null;
         this.trip = -1;
         this.lookIn = -1L;
     }
@@ -196,8 +216,15 @@ final class Dismantle implements Task {
         return this.ended;
     }
 
+    /** He finishes the block he has begun: with bare paws it takes longer than he is usually left alone. */
+    @Override
+    public boolean hold2(BoryaEntity who) {
+        return this.digs != null && this.digs.equals(this.goals2) && who.errand() == null && who.level().getGameTime() - this.digsWith <= ONE_BLOCK;
+    }
+
     private void newName() {
         this.goals2 = null;
+        this.digs = null;
         this.became = null;
         this.place = 0;
         this.notBecame.clear();

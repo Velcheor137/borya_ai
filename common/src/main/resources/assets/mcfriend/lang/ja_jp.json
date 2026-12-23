@@ -169,6 +169,7 @@
   "mcfriend.chat.check.money": "提供元の残高がありません。",
   "mcfriend.chat.check.busy": "提供元が混雑しています。後で試してください。",
   "mcfriend.chat.check.settings": "提供元が設定を拒否しました。モデル名を確認してください。",
+  "mcfriend.chat.check.sign": "キーに余分な文字があります。消してからもう一度貼り付けてください。",
   "mcfriend.chat.check.timeout": "提供元が時間内に応答しませんでした。",
   "mcfriend.chat.check.network": "提供元に接続できません。",
   "mcfriend.chat.check.broken": "提供元の応答を読み取れませんでした。",

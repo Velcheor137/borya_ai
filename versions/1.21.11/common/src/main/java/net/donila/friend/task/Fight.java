@@ -29,6 +29,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -1507,6 +1508,7 @@ public final class Fight implements Task {
         this.ended = true;
         boolean more = this.fromBehindBackN && !angryNo(who);
         double wasHarder = this.harder;
+        who.life().arms.fist |= this.beat && !Gear.hasSword(who);
         if (this.beat && !this.creeperDashed) {
             boolean inPlace = this.goals2 != null && YOUR_DAMAGE.containsKey(this.goals2.getUUID());
             McFriend.LOGGER
@@ -1519,6 +1521,9 @@ public final class Fight implements Task {
             mark2.add(this.broken.size() > 1 ? "много злых" : "один злой");
             if (inPlace) {
                 mark2.add("вместе");
+                if (who.level().getNearestPlayer(who, 16.0) instanceof ServerPlayer you) {
+                    who.life().closer(who, you, "бой плечом к плечу", 1);
+                }
             }
 
             if (this.groupBroken.size() == 1

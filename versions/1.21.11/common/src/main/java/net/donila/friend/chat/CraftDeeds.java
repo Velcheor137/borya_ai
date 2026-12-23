@@ -39,26 +39,29 @@ final class CraftDeeds {
         };
     }
 
-    /** The model names the thing by its id in the game or by the name in the player's language. */
-    static Item thing(ServerLevel world, String words) {
-        Item exact = Recipes.item(words.strip().toLowerCase(Locale.ROOT).replace(' ', '_'));
-        return exact != Items.AIR ? exact : ItemNames.find(words, item -> Recipes.makes(world, item));
+    /** The model names the thing by its id in the game or by the name in the player's language; an empty string when there is no such thing. */
+    static String thing(ServerLevel world, String words) {
+        String id = words.strip().toLowerCase(Locale.ROOT).replace(' ', '_').replaceFirst("^minecraft:", "");
+        if (Recipes.makes(world, id) || Recipes.item(id) != Items.AIR) {
+            return id;
+        }
+        Item item = ItemNames.find(words, one -> Recipes.makes(world, one));
+        return item != null ? Recipes.id(item) : Recipes.potion(world, words);
     }
 
     private static Deeds.Outcome make(ServerPlayer player, BoryaEntity borya, Reply.Call call) {
         ServerLevel world = (ServerLevel)borya.level();
-        Item item = thing(world, call.choice());
-        if (item == null) {
+        String id = thing(world, call.choice());
+        if (id.isEmpty()) {
             return Deeds.refuse(player, borya, "Не пойму, что сделать. Как эта вещь называется?", "Не сделано: непонятно, какую вещь делать");
         }
-        String id = Recipes.id(item);
-        String name = ItemNames.name(item);
-        if (!Recipes.makes(world, item)) {
+        String name = Recipes.name(id);
+        if (!Recipes.makes(world, id)) {
             return Deeds.refuse(player, borya, name + "? Такое не делают, такое находят.", "Не сделано: рецепта «" + name + "» нет");
         }
         CraftOrder now = borya.life().craft;
         if (now != null && !now.waits() && !now.cancelled) {
-            return Deeds.refuse(player, borya, "Я ещё прошлое не доделал: " + ItemNames.name(Recipes.item(now.what)) + ".", "Не сделано: он уже мастерит " + ItemNames.name(Recipes.item(now.what)));
+            return Deeds.refuse(player, borya, "Я ещё прошлое не доделал: " + Recipes.name(now.what) + ".", "Не сделано: он уже мастерит " + Recipes.name(now.what));
         }
         String how = call.text().toLowerCase(Locale.ROOT);
         CraftOrder order = new CraftOrder(player.getUUID(), id, Math.max(1, call.number()),
@@ -67,6 +70,7 @@ final class CraftDeeds {
             // The table he has put up for the order that waits belongs to the new one now.
             order.table = now.table;
             order.oven = now.oven;
+            order.stands.addAll(now.stands);
         }
         Planner.Plan plan = CraftsForYou.plan(borya, player, id, order.number, false);
         if (!plan.ready()) {
@@ -94,7 +98,7 @@ final class CraftDeeds {
         }
         borya.life().craft = order;
         BoryaChat.buttons(player, BoryaChat.STOP);
-        return Deeds.say(player, borya, plan.steps().size() > 1 ? "Сделаю! Сначала " + ItemNames.name(Recipes.item(plan.steps().get(0).way().makes())) + ", а там и всё остальное." : "Сейчас сделаю!",
+        return Deeds.say(player, borya, plan.steps().size() > 1 ? "Сделаю! Сначала " + Recipes.name(plan.steps().get(0).way().makes()) + ", а там и всё остальное." : "Сейчас сделаю!",
             "Боря взялся сделать «" + many + "»: " + CraftOrder.words(plan));
     }
 
@@ -110,13 +114,13 @@ final class CraftDeeds {
     /** The recipe for «узнать»: what is needed, by which steps, and what is not there. */
     static String recipe(ServerPlayer player, BoryaEntity borya, String words) {
         ServerLevel world = (ServerLevel)borya.level();
-        Item item = thing(world, words);
-        if (item == null || !Recipes.makes(world, item)) {
-            return "Рецепта «" + words + "» Боря не знает: такую вещь не делают ни в руках, ни на верстаке, ни в печке.";
+        String id = thing(world, words);
+        if (!Recipes.makes(world, id)) {
+            return "Рецепта «" + words + "» Боря не знает: такую вещь не делают ни в руках, ни на одном станке.";
         }
-        Planner.Plan plan = CraftsForYou.plan(borya, player, Recipes.id(item), 1, true);
+        Planner.Plan plan = CraftsForYou.plan(borya, player, id, 1, true);
         List<String> lines = new ArrayList<>();
-        lines.add(ItemNames.name(item) + ", как сделать из того, что есть в мешке Бори и в сундуках: " + CraftOrder.words(plan) + ".");
+        lines.add(Recipes.name(id) + ", как сделать из того, что есть в мешке Бори и в сундуках: " + CraftOrder.words(plan) + ".");
         lines.add(plan.ready() ? "Всё для этого есть." : "Не хватает: " + CraftOrder.words(plan.missing()) + ".");
         return String.join("\n", lines);
     }
@@ -126,8 +130,8 @@ final class CraftDeeds {
         if (o == null || o.cancelled) {
             return "";
         }
-        return "Боря делает по просьбе игрока: " + ItemNames.name(Recipes.item(o.what)) + " ×" + o.number + ", готово " + Math.min(o.made, o.number)
-            + (o.waits() ? ", ждёт материалы" : o.furnace != null ? ", сейчас плавится " + ItemNames.name(Recipes.item(o.hot)) : "") + ".";
+        return "Боря делает по просьбе игрока: " + Recipes.name(o.what) + " ×" + o.number + ", готово " + Math.min(o.made, o.number)
+            + (o.waits() ? ", ждёт материалы" : o.furnace != null ? ", сейчас готовится " + Recipes.name(o.hot) : "") + ".";
     }
 
     private static Deeds.Outcome chest(ServerPlayer player, BoryaEntity borya, Moment moment, boolean his) {

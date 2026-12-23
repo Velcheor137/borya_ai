@@ -20,6 +20,10 @@ public final class ChatCheck {
     /** {@code show} gets a translation key and may be called from another thread. */
     public static void run(Consumer<String> show) {
         ChatApi.Access access = AiSettings.access();
+        if (access.key() != null && access.key().trim().chars().anyMatch(c -> c <= ' ' || c > '~')) {
+            show.accept("mcfriend.chat.check.sign");
+            return;
+        }
         boolean eyes = AiSettings.eyes();
         List<ChatApi.Message> order = List.of(new ChatApi.Message("user", "Игрок просит: «Пойдём со мной». Вызови функцию " + ChatApi.FUNCTION + "."));
         ChatApi.ask(access, order, Deed.schema(false)).handle((reply, error) -> {

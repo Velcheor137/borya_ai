@@ -1,13 +1,13 @@
 package net.donila.friend.craft;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import net.donila.friend.errand.ItemNames;
 import net.donila.friend.platform.Mc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -18,7 +18,7 @@ public final class CraftOrder {
     public static final int MOST = 256;
     /** Too dear to be spent without «да». */
     public static final Set<String> PRECIOUS = Set.of(
-        "diamond", "diamond_block", "emerald", "emerald_block", "netherite_scrap", "netherite_ingot", "netherite_block", "ancient_debris", "nether_star",
+        "diamond", "diamond_block", "emerald", "emerald_block", "netherite_scrap", "netherite_ingot", "netherite_block", "netherite_upgrade_smithing_template", "ancient_debris", "nether_star",
         "heart_of_the_sea", "echo_shard", "totem_of_undying", "elytra", "dragon_egg", "beacon", "golden_apple", "enchanted_golden_apple"
     );
 
@@ -44,6 +44,8 @@ public final class CraftOrder {
     /** The table and the furnace he has put up himself and will take away. */
     public BlockPos table;
     public BlockPos oven;
+    /** And whatever else: the smithing table, the brewing stand. */
+    public final Set<BlockPos> stands = new HashSet<>();
     /** Where something of his is being smelted now. */
     public BlockPos furnace;
     public String hot = "";
@@ -68,14 +70,14 @@ public final class CraftOrder {
 
     /** «железный слиток ×3, палка»: in the language of the game. */
     public static String words(Map<String, Integer> things) {
-        return things.entrySet().stream().map(e -> ItemNames.name(Recipes.item(e.getKey())) + (e.getValue() > 1 ? " ×" + e.getValue() : "")).collect(Collectors.joining(", "));
+        return things.entrySet().stream().map(e -> Recipes.name(e.getKey()) + (e.getValue() > 1 ? " ×" + e.getValue() : "")).collect(Collectors.joining(", "));
     }
 
     /** How it is made, step after step, for the player and for the model. */
     public static String words(Planner.Plan plan) {
         List<String> steps = new ArrayList<>();
         for (Planner.Step step : plan.steps()) {
-            steps.add(words(step.uses()) + " → " + ItemNames.name(Recipes.item(step.way().makes())) + (step.makes() > 1 ? " ×" + step.makes() : "") + " " + step.way().station().word);
+            steps.add(words(step.uses()) + " → " + Recipes.name(step.way().makes()) + (step.makes() > 1 ? " ×" + step.makes() : "") + " " + step.way().station().word);
         }
         return String.join("; ", steps);
     }
@@ -93,6 +95,7 @@ public final class CraftOrder {
         put(t, "table", this.table);
         put(t, "oven", this.oven);
         put(t, "furnace", this.furnace);
+        t.putLongArray("stands", this.stands.stream().mapToLong(BlockPos::asLong).toArray());
         t.putString("hot", this.hot);
         t.putInt("hotCount", this.hotCount);
         t.putLong("hotTo", this.hotTo);
@@ -120,6 +123,7 @@ public final class CraftOrder {
         o.table = get(t, "table");
         o.oven = get(t, "oven");
         o.furnace = get(t, "furnace");
+        Arrays.stream(t.getLongArray("stands").orElse(new long[0])).mapToObj(BlockPos::of).forEach(o.stands::add);
         o.hot = t.getStringOr("hot", "");
         o.hotCount = t.getIntOr("hotCount", 0);
         o.hotTo = t.getLongOr("hotTo", 0L);

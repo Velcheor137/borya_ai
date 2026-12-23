@@ -117,6 +117,7 @@ public final class Rescue implements Part {
         this.lost.clear();
         if (n > 0) {
             who.life().day.add("Боря собрал твои вещи", false);
+            who.life().closer(who, you, "спасённые вещи", 3);
             BoryaChat.report(you, who, gone.isEmpty() ? "Держи, всё собрал. Больше так не пугай." : "Собрал почти всё. Не нашёл: " + gone + ".",
                 "Боря вернул вещи после смерти игрока: " + n + (gone.isEmpty() ? "" : ", пропало: " + gone));
         }

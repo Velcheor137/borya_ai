@@ -252,6 +252,15 @@ public final class Gear {
         this.askedArmor = canArmorTo();
     }
 
+    /** The best sword he knows how to use: from one for wood to five, or zero. */
+    public static int swordSkill() {
+        return canSwordTo();
+    }
+
+    public static boolean hasSword(BoryaEntity who) {
+        return !bestSword(who).isEmpty();
+    }
+
     private static int canSwordTo() {
         for (int with = 5; with >= 1; with--) {
             if (canSword(with)) {

@@ -54,6 +54,7 @@ import net.donila.friend.move.Move;
 import net.donila.friend.move.Moves;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.note.Notes;
+import net.donila.friend.okno.Assistant;
 import net.donila.friend.okno.BoryaWindowServer;
 import net.donila.friend.perception.Ears;
 import net.donila.friend.perception.Weather;
@@ -2589,6 +2590,9 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         super.given(who, what);
         this.life.room.gift(what);
         this.life.bet.given();
+        if (who instanceof ServerPlayer you) {
+            this.life.closer(this, you, "подарок игрока", 2);
+        }
         this.noteGift(what, who);
     }
 
@@ -2605,6 +2609,12 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         if (hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty() && !player.isSecondaryUseActive()) {
             if (player instanceof ServerPlayer owner) {
                 BoryaWindowServer.opens2(owner);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (hand == InteractionHand.MAIN_HAND && player.isSecondaryUseActive()) {
+            if (player instanceof ServerPlayer owner) {
+                Assistant.touched(owner, this);
             }
             return InteractionResult.SUCCESS;
         }
@@ -2889,6 +2899,11 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         }
     }
 
+    @Override
+    protected boolean mayGoPart(BlockPos from, BlockPos where) {
+        return !this.mustReach() && from.distSqr(where) > 1024.0 && !underGround(this.level(), from) && !underGround(this.level(), where);
+    }
+
     public void freed() {
         this.byHomeCheck();
     }
@@ -3170,6 +3185,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         }
 
         if (this.tickCount % 20 == 0) {
+            this.bed.holds(this);
             this.bed.look(this);
         }
 

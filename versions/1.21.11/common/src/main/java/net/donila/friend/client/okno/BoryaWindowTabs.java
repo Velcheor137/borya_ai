@@ -261,6 +261,9 @@ final class BoryaWindowTabs {
         if (!job.extraTitle.isEmpty()) {
             this.check(g, y, job.extraTitle);
         }
+        if (job.ordinal() >= Job.HOME.ordinal() && !state.getStringOr("home", "").isEmpty()) {
+            this.text(g, Language.tr("Наш дом") + ": " + state.getStringOr("home", ""), 164, y, 183, TEXT);
+        }
 
         String why = why(job);
         if (why.isEmpty()) {

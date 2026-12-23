@@ -40,7 +40,7 @@ final class HouseLook implements Part {
     private static final int EVERY = 3;
     private static final int RIPE = 3;
     private static final int LONG = 2400;
-    private static final List<String> ORDER = List.of("печь", "калитка", "грядка", "темно", "дверь", "сундук");
+    private static final List<String> ORDER = List.of("печь", "калитка", "забор", "грядка", "темно", "дверь", "сундук");
     private final Map<String, List<BlockPos>> seen = new LinkedHashMap<>();
     private long day = -1L;
     private BlockPos from;
@@ -102,6 +102,8 @@ final class HouseLook implements Part {
     private String look(ServerLevel world, BlockPos p, BlockState state) {
         if (state.is(Blocks.SPAWNER)) {
             this.spawner = true;
+        } else if (state.isAir() && !Fence.hole(world, p).isEmpty() && animals(world, p)) {
+            return "забор";
         } else if (state.isAir()) {
             // Dark even by day and a monster has where to stand.
             return world.getBrightness(LightLayer.BLOCK, p) == 0 && world.getBrightness(LightLayer.SKY, p) == 0
@@ -110,8 +112,7 @@ final class HouseLook implements Part {
             return "грядка";
         } else if (state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand() && state.getValue(DoorBlock.OPEN) && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
             return "дверь";
-        } else if (state.getBlock() instanceof FenceGateBlock && state.getValue(FenceGateBlock.OPEN)
-            && !world.getEntitiesOfClass(Animal.class, new AABB(p).inflate(8.0), animal -> !animal.isVehicle()).isEmpty()) {
+        } else if (state.getBlock() instanceof FenceGateBlock && state.getValue(FenceGateBlock.OPEN) && animals(world, p)) {
             return "калитка";
         } else if (world.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity oven) {
             return !oven.getItem(0).isEmpty() && oven.getItem(1).isEmpty() && !state.getOptionalValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT).orElse(false) ? "печь" : "";
@@ -119,6 +120,10 @@ final class HouseLook implements Part {
             return full(Box.at(world, p)) ? "сундук" : "";
         }
         return "";
+    }
+
+    private static boolean animals(ServerLevel world, BlockPos p) {
+        return !world.getEntitiesOfClass(Animal.class, new AABB(p).inflate(8.0), animal -> !animal.isVehicle()).isEmpty();
     }
 
     /** Full, and there is something to put together in it. */
@@ -169,6 +174,14 @@ final class HouseLook implements Part {
                     world.setBlock(p, world.getBlockState(p).setValue(FenceGateBlock.OPEN, false), 10);
                     world.playSound(null, p, net.minecraft.sounds.SoundEvents.FENCE_GATE_CLOSE, SoundSource.BLOCKS, 1.0F, 1.0F);
                 }));
+            case "забор" -> life.proposes(who, you, topic, EVERY, "В заборе дыра, звери разбегутся. Заделать?", () -> {
+                List<BlockPos> hole = Fence.hole(world, p);
+                String fence = Fence.material(who, hole.size());
+                if (fence.isEmpty()) {
+                    return "Забора при себе нет, надо " + hole.size() + ". Дай мне или скажи: сделай забор.";
+                }
+                return this.chore(who, world, "чинит забор", p, () -> !Fence.hole(world, p).isEmpty(), () -> Fence.mends(who, world, Fence.hole(world, p), fence));
+            });
             case "грядка" -> life.proposes(who, you, topic, EVERY, "Грядка поспела. Собрать?", () -> {
                 BoryaChat.order(you, new Reply.Call("работать_на_грядках", 0, "", "", ""), null);
                 return "";

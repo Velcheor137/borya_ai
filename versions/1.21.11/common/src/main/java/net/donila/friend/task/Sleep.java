@@ -1023,8 +1023,9 @@ public final class Sleep implements Task {
                     .getMemory(MemoryModuleType.HOME)
                     .filter(home -> home.pos().equals(this.bed) && home.dimension() == world3.dimension())
                     .ifPresent(home -> {
+                        // The place stays taken, by Borya: a free one the villager would claim again at once.
                         villager.getBrain().eraseMemory(MemoryModuleType.HOME);
-                        world3.getPoiManager().release(this.bed);
+                        who.bed().keeps(world3, this.bed, true);
                     });
                 this.drives = -1;
                 this.notLook(who);

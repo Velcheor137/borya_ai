@@ -46,7 +46,7 @@ The key, the address and the model cannot be changed from the chat.
 |---|---|
 | Walk | “иди за мной” (follow me), “жди тут” (wait here), “построй мост ко мне” (build a bridge to me) |
 | Gather | “сруби вон то дерево” (chop that tree), “накопай железа” (dig some iron) |
-| Craft | “сделай железный нагрудник” (make an iron chestplate), “сделай 16 факелов” (16 torches) |
+| Craft | “сделай железный нагрудник” (make an iron chestplate), “сделай 16 факелов” (16 torches), “свари три зелья скорости” (brew three potions of swiftness) |
 | Dig and build | “выкопай тут 5 на 5 на 3” (dig 5 by 5 by 3 here), “выкопай колодец глубиной 20” (a shaft 20 deep) |
 | Repeat | “запомни этот домик” (remember this house), “построй такой же” (build one like it), “верни как было” (put it back) |
 | Places | “это склад” (this is the store), “отнеси камень на склад” (take the stone to the store) |
@@ -55,7 +55,7 @@ The key, the address and the model cannot be changed from the chat.
 | Learn | “что тебе качнуть?” (which skill to raise?), “почему ты не сделал?” (why didn't you do it?) |
 
 - **Several things in a row** work too: “выкопай яму, потом засыпь её” (dig a pit, then fill it).
-- **He plans a craft from the raw materials:** takes them from the chests at home, smelts and assembles. If something is
+- **He plans a craft from the raw materials:** takes them from the chests at home, smelts, brews and assembles. If something is
   missing, he says what and how much.
 - **Big work begins after your “да” (yes):** first he shows the frame and tells the estimate.
 - **He also asks before what cannot be undone:** spending skill points or diamonds, forgetting the home.
@@ -64,7 +64,7 @@ The key, the address and the model cannot be changed from the chat.
 ## What he does on his own
 
 - Gathers your things if you die and returns them when you meet.
-- Looks over the house once a day and points out one thing: a dark corner, a ripe crop, a full chest.
+- Looks over the house once a day and points out one thing: a dark corner, a ripe crop, a full chest, a hole in the fence.
 - Tells about the day by the fire in the evening.
 - Remembers the villages, lakes and caves he has passed.
 - Leaves a note on a sign when he goes out alone.
@@ -80,6 +80,7 @@ He does not touch your things without a “да”.
 |---|---|
 | `R` | The wheel of orders |
 | `H` or a right click on Borya with an empty hand | The window: work, orders, things, memory, wardrobe |
+| `Shift` and a right click on Borya | The thing in your hand is for him; with an empty hand, “follow me” or “wait here” |
 | `K` | Skills |
 | `F9` | Borders of the home, temporary places and old homes |
 
@@ -114,8 +115,8 @@ is made for Russian.
 ## What is missing
 
 - Chat in network play: it works only for the owner of a single-player world.
-- Borya cannot enchant, brew potions or build redstone machines.
-- Part of what is new in 1.5.0 has been checked by tests and in a world without a player, but not by hand in the game. The
+- Borya cannot enchant or build redstone machines, nor repair or upgrade enchanted things.
+- Part of what is new in 1.5.0 and 1.6.0 has been checked by tests and in a world without a player, but not by hand in the game. The
   fishing line, the windows and the look of buildings are worth a look of your own.
 
 Found a bug? Save a report with the button in Borya's window: it shows what he was doing and what was in his way.
@@ -127,7 +128,7 @@ You need JDK 21.
 ```bash
 cd versions/1.21.11/fabric
 ./gradlew build         # build and tests, the file is in build/libs
-./gradlew runGameTest   # Borya digs, builds and crafts in a real world, about three minutes
+./gradlew runGameTest   # Borya digs, builds and crafts in a real world, about four minutes
 ./gradlew runClient     # the game with the mod
 ```
 

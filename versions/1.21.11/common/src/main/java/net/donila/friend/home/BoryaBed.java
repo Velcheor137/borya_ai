@@ -53,6 +53,9 @@ public final class BoryaBed {
     private static final int NEARBY = 4;
     private static final int SEARCH = 48;
     private BlockPos where;
+    /** The bed that is taken for villagers: his own, or the one he sleeps in tonight. */
+    private BlockPos kept;
+    private long nightsKept = -1L;
     private boolean assigned;
     private BlockPos unreachable;
     private long nightsUnreachable = -1L;
@@ -83,6 +86,33 @@ public final class BoryaBed {
 
     public BlockPos where() {
         return this.where;
+    }
+
+    /** Villagers do not settle in the bed he keeps. @param taken the place is taken already and becomes his */
+    public void keeps(ServerLevel world3, BlockPos bed, boolean taken) {
+        if (!bed.equals(this.kept)) {
+            this.lets(world3);
+            if (taken || world3.getPoiManager().take(type -> type.is(PoiTypes.HOME), (type, p) -> p.equals(bed), bed, 1).isPresent()) {
+                this.kept = bed.immutable();
+                this.nightsKept = world3.getDayTime() / 24000L;
+            }
+        }
+    }
+
+    /** A villager who finds somebody in his bed gives the place up later, by himself: then it is taken here. */
+    public void holds(BoryaEntity who) {
+        BlockPos bed = this.kept != null ? this.kept : who.getSleepingPos().orElse(this.where);
+        if (bed != null && who.level() instanceof ServerLevel world3 && world3.getPoiManager().take(type -> type.is(PoiTypes.HOME), (type, p) -> p.equals(bed), bed, 1).isPresent()) {
+            this.kept = bed.immutable();
+            this.nightsKept = world3.getDayTime() / 24000L;
+        }
+    }
+
+    private void lets(ServerLevel world3) {
+        if (this.kept != null && world3.getPoiManager().exists(this.kept, type -> type.is(PoiTypes.HOME))) {
+            world3.getPoiManager().release(this.kept);
+        }
+        this.kept = null;
     }
 
     public void yields2(BlockPos where, long to) {
@@ -173,6 +203,13 @@ public final class BoryaBed {
                     McFriend.LOGGER.info("Боря: моя кровать — {} (твоя вторая в доме)", newName.toShortString());
                     written2(who, "моя кровать", "вторая в доме");
                 }
+            }
+
+            if (this.kept != null && !this.kept.equals(this.where) && (world3.isBrightOutside() || world3.getDayTime() / 24000L != this.nightsKept)) {
+                this.lets(world3);
+            }
+            if (this.kept == null && this.where != null && headboard(world3, this.where)) {
+                this.keeps(world3, this.where, false);
             }
         }
     }
@@ -599,8 +636,12 @@ public final class BoryaBed {
     }
 
     public void save(CompoundTag tag) {
-        if (this.where != null || this.carry != null) {
+        if (this.where != null || this.carry != null || this.kept != null) {
             CompoundTag toward = new CompoundTag();
+            if (this.kept != null) {
+                toward.putLong("держу", this.kept.asLong());
+            }
+
             if (this.where != null) {
                 toward.putLong("где", this.where.asLong());
                 toward.putBoolean("назначена", this.assigned);
@@ -627,6 +668,7 @@ public final class BoryaBed {
             CompoundTag toward = tag.getCompoundOrEmpty("Кровать");
             this.where = toward.contains("где") ? BlockPos.of(toward.getLongOr("где", 0L)) : null;
             this.assigned = toward.getBooleanOr("назначена", false);
+            this.kept = toward.contains("держу") ? BlockPos.of(toward.getLongOr("держу", 0L)) : null;
             if (toward.contains("несу")) {
                 Block which = (Block)BuiltInRegistries.BLOCK.getValue(Identifier.parse(toward.getStringOr("несу", "")));
                 this.carry = which instanceof BedBlock ? which : Blocks.RED_BED;

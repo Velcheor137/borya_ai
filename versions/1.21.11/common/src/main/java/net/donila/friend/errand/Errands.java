@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.box.Box;
+import net.donila.friend.craft.Recipes;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.BoryaSack;
 import net.minecraft.core.BlockPos;
@@ -100,13 +101,17 @@ public final class Errands {
 
     /** Exactly these things, even when they look like his own tools. */
     public static void bring(ServerPlayer player, BoryaEntity borya, Item item, int number) {
+        bring(player, borya, new ItemStack(item), number);
+    }
+
+    public static void bring(ServerPlayer player, BoryaEntity borya, ItemStack sample, int number) {
         Errand e = new Errand(Errand.Kind.GIVE, player.getUUID());
-        e.what = new ItemStack(item).getHoverName().getString();
+        e.what = sample.getHoverName().getString();
         e.carrying = true;
         int left = number;
         for (int slot = 0; slot < borya.bag().getContainerSize() && left > 0; slot++) {
             ItemStack stack = borya.bag().getItem(slot);
-            if (stack.is(item) && !stack.isDamaged()) {
+            if (stack.is(sample.getItem()) && !stack.isDamaged() && Recipes.id(stack).equals(Recipes.id(sample))) {
                 int part = Math.min(left, stack.getCount());
                 e.add(stack.copyWithCount(part));
                 left -= part;

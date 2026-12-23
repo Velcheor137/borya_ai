@@ -199,6 +199,7 @@
   "mcfriend.chat.check.money": "The provider account is out of money.",
   "mcfriend.chat.check.busy": "The provider is busy, try later.",
   "mcfriend.chat.check.settings": "The provider rejected the settings. Check the model name.",
+  "mcfriend.chat.check.sign": "There is a stray character in the key. Clear it and paste the key again.",
   "mcfriend.chat.check.timeout": "The provider did not answer in time.",
   "mcfriend.chat.check.network": "No connection to the provider.",
   "mcfriend.chat.check.broken": "The provider sent an unreadable answer.",

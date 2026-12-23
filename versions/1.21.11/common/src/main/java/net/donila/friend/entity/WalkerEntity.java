@@ -164,6 +164,7 @@ public class WalkerEntity extends PathfinderMob {
     private static final int BAG_SLOTS = 27;
     private boolean held;
     private WalkerEntity.Mode mode = WalkerEntity.Mode.FULL;
+    private static final double PATIENCE_MS = 1500.0;
     private boolean towardGoalsOrder;
     private boolean upTowardGoal;
     private boolean exactly;
@@ -1316,7 +1317,8 @@ public class WalkerEntity extends PathfinderMob {
             this.unfinished(gone, put, dry);
         }
 
-        this.thinking = Thinker.start(this.level(), from, where, this.body(), cap, aiming, this.stickyCells(), this.banned(), gone, put, dry);
+        this.thinking = Thinker.start(this.level(), from, where, this.body(), cap, aiming, this.stickyCells(), this.banned(), gone, put, dry,
+            !aiming && !keep && where != null && this.mayGoPart(from, where) ? PATIENCE_MS : 0.0);
         this.answerNotEarly = this.tickCount + this.delaySearching;
         TickMeter.searched((System.nanoTime() - snapped) / 1000000.0);
         this.thinkingRun = run;
@@ -1648,6 +1650,11 @@ public class WalkerEntity extends PathfinderMob {
     }
 
     protected boolean shortFirst(BlockPos from, BlockPos where) {
+        return false;
+    }
+
+    /** When the search is long, he may set off along the part of the road that is found. */
+    protected boolean mayGoPart(BlockPos from, BlockPos where) {
         return false;
     }
 

@@ -1,9 +1,11 @@
 package net.donila.friend.task;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -49,6 +51,12 @@ public final class DoesErrand implements Task {
     private static final int CARRIED_OVER = 300;
     private static final int FAILS = 3;
     private static final int SCARES = 3;
+    /** For one lying thing: so many ticks, more for every block of the way, and so many walks that ended short of it. */
+    private static final int REACH = 100;
+    private static final int REACH_BLOCK = 15;
+    private static final int REACH_WALKS = 2;
+    private static final double REACH_NEAR = 8.0;
+    private static final double SAME_PLACE = 3.0;
     private static final int THINKS = 40;
     private static final int LID = 12;
     private static final int THROW_EACH = 5;
@@ -56,10 +64,13 @@ public final class DoesErrand implements Task {
     private static final int STAYS = 600;
     public static final double YOU_FAR = 64.0;
     private final Parcel feet = new Parcel();
-    private final Set<UUID> skipped = new HashSet<>();
+    /** Things he could not get to and where they lay: a fallen one is worth another try. */
+    private final Map<UUID, Vec3> skipped = new HashMap<>();
     private final Set<BlockPos> notHere = new HashSet<>();
     private Errand errand;
     private ItemEntity aim;
+    private int aimTo;
+    private int walks;
     private BlockPos spot;
     private Vec3 wayTo;
     private double nearest;
@@ -69,6 +80,8 @@ public final class DoesErrand implements Task {
     private boolean hadBlocks;
     private int notBefore;
     private boolean opened;
+    /** The walk to the player given up for want of blocks: with blocks he sets off again. */
+    private Errand given;
     private boolean falling;
     private String brought = "";
 
@@ -90,6 +103,14 @@ public final class DoesErrand implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
+        if (who.errand() != null) {
+            this.given = null;
+        } else if (this.given != null && who.hitch().reason(who.level().getGameTime()) != Hitch.Reason.NO_ROAD) {
+            this.given = null;
+        } else if (this.given != null && who.existsThanBuilding() && you(who, this.given) instanceof ServerPlayer you) {
+            Errands.walk(you, who, Errand.Kind.COME, you.blockPosition(), "О, блоки! Теперь дойду.");
+            this.given = null;
+        }
         this.errand = who.errand();
         return this.errand != null && !who.isSleeping() && !who.inFaint() && you(who, this.errand) != null;
     }
@@ -296,6 +317,8 @@ public final class DoesErrand implements Task {
         if (this.aim == null && !e.enough()) {
             this.aim = this.nearest(who, world, e);
             this.wayTo = null;
+            this.walks = 0;
+            this.aimTo = who.tickCount + REACH + (this.aim == null ? 0 : (int)(who.distanceTo(this.aim) * REACH_BLOCK));
         }
         if (this.aim == null) {
             if (!e.enough() && world.getGameTime() < e.waitTo) {
@@ -315,10 +338,9 @@ public final class DoesErrand implements Task {
 
         Gaze.eye3(who, this.aim);
         if (!Pickup.tookOut2(who, this.aim)) {
-            if (this.go(who, this.aim.blockPosition(), this.aim.position(), 0.3) == Way.STUCK) {
-                this.skipped.add(this.aim.getUUID());
-                e.unreached++;
-                this.aim = null;
+            boolean walked = this.sent && !this.feet.go2(who);
+            if (this.go(who, this.aim.blockPosition(), this.aim.position(), 0.3) == Way.STUCK || walked && this.feet.go2(who) && who.distanceTo(this.aim) < REACH_NEAR && ++this.walks >= REACH_WALKS || who.tickCount > this.aimTo) {
+                this.leaves(who, world, e);
             }
             return;
         }
@@ -339,7 +361,29 @@ public final class DoesErrand implements Task {
             this.gathered(who, you, e, true);
             return;
         }
+        if (this.skipped.remove(lying.getUUID()) != null) {
+            e.unreached = this.skipped.size();
+        }
         e.add(was.copyWithCount(was.getCount() - (lying.isAlive() ? lying.getItem().getCount() : 0)));
+    }
+
+    /** Whatever lies beside the thing he cannot get to is out of his reach as well. */
+    private void leaves(BoryaEntity who, ServerLevel world, Errand e) {
+        Vec3 there = this.aim.position();
+        for (ItemEntity one : world.getEntitiesOfClass(ItemEntity.class, AABB.ofSize(there, SAME_PLACE * 2.0, SAME_PLACE, SAME_PLACE * 2.0), e::about)) {
+            if (one == this.aim || Math.abs(one.getY() - who.getY()) > 1.0) {
+                this.skipped.put(one.getUUID(), one.position());
+            }
+        }
+        who.stop();
+        this.wayTo = null;
+        this.aim = null;
+        e.unreached = this.skipped.size();
+    }
+
+    private boolean skips(ItemEntity one) {
+        Vec3 was = this.skipped.get(one.getUUID());
+        return was != null && was.distanceTo(one.position()) < 1.0;
     }
 
     private ItemEntity nearest(BoryaEntity who, ServerLevel world, Errand e) {
@@ -347,7 +391,7 @@ public final class DoesErrand implements Task {
         double far = e.kind == Errand.Kind.GIFT ? Errand.FAR : e.radius + 1.0;
         ItemEntity best = null;
         for (ItemEntity one : world.getEntitiesOfClass(ItemEntity.class, AABB.ofSize(centre, far * 2.0, far * 2.0, far * 2.0), e::about)) {
-            if (!this.skipped.contains(one.getUUID()) && !one.isInLava() && (best == null || one.distanceToSqr(who) < best.distanceToSqr(who))) {
+            if (!this.skips(one) && !one.isInLava() && (best == null || one.distanceToSqr(who) < best.distanceToSqr(who))) {
                 best = one;
             }
         }
@@ -606,6 +650,7 @@ public final class DoesErrand implements Task {
 
     /** It has not worked out: the reason is kept for «почему?», and the rest of the request is dropped. */
     private void fails(BoryaEntity who, ServerPlayer you, String said, String event) {
+        this.given = this.errand.kind == Errand.Kind.COME && who.hitch().reason(who.level().getGameTime()) == Hitch.Reason.NO_ROAD && !who.existsThanBuilding() ? this.errand : null;
         who.refusals().add(this.errand.kind.word, event, who.level().getGameTime());
         this.finish(who, you, said, event);
         BoryaChat.giveUpSteps(you);

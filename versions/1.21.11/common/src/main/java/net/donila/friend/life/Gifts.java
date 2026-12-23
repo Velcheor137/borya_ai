@@ -75,6 +75,7 @@ public final class Gifts implements Part {
             this.last = day;
             Errands.bring(you, who, gift.getItem(), 1);
             who.life().day.add("Боря сделал тебе подарок", false);
+            who.life().closer(who, you, "подарок Бори", 1);
             BoryaChat.tells(you, who, "Боря дарит игроку: " + gift.getHoverName().getString() + ". Повод: " + why + ". Скажи пару тёплых слов.", Character.toUpperCase(why.charAt(0)) + why.substring(1) + ", представляешь? Держи.", () -> true);
         }
     }

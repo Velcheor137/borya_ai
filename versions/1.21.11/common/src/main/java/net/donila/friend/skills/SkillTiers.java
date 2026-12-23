@@ -20,6 +20,8 @@ public final class SkillTiers {
             return Math.max(1, OpenSkills.tool());
         } else if (BranchPoints.own2(branch)) {
             return Math.max(1, Math.min(5, OpenSkills.opensInBranch(branch)));
+        } else if (Friendship.BRANCH.equals(branch)) {
+            return Friendship.tier(Friendship.earned());
         } else {
             return TIER.getOrDefault(branch, 1);
         }
@@ -39,18 +41,23 @@ public final class SkillTiers {
         } else if (OpenSkills.HERD.equals(branch)) {
             Integer p = WorldSkills.get().tierHerdShow;
             return Math.max(1, Math.min(tier(branch), p == null ? 1 : p));
+        } else if (Friendship.BRANCH.equals(branch)) {
+            Integer p = WorldSkills.get().tierFriendShow;
+            return Math.max(1, Math.min(tier(branch), p == null ? 1 : p));
         } else {
             return Math.min(tier(branch), SHOW.getOrDefault(branch, tier(branch)));
         }
     }
 
     private static boolean own2(String branch) {
-        return "fight".equals(branch) || "borya".equals(branch) || "mine".equals(branch) || BranchPoints.own2(branch);
+        return "fight".equals(branch) || "borya".equals(branch) || "mine".equals(branch) || Friendship.BRANCH.equals(branch) || BranchPoints.own2(branch);
     }
 
     public static void setDown2(String branch, int n) {
         if (BranchPoints.own2(branch)) {
             BranchPoints.setDownTier(branch, n);
+        } else if (Friendship.BRANCH.equals(branch)) {
+            Friendship.setDown(Math.max(1, Math.min(5, n)));
         } else if (!own2(branch)) {
             int st = Math.max(1, Math.min(5, n));
             TIER.put(branch, st);
@@ -90,6 +97,10 @@ public final class SkillTiers {
         } else if (OpenSkills.HERD.equals(branch)) {
             WorldSkills p = WorldSkills.get();
             p.tierHerdShow = st;
+            p.changed();
+        } else if (Friendship.BRANCH.equals(branch)) {
+            WorldSkills p = WorldSkills.get();
+            p.tierFriendShow = st;
             p.changed();
         } else {
             SHOW.put(branch, st);

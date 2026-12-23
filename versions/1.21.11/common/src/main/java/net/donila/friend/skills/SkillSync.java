@@ -90,6 +90,9 @@ public final class SkillSync {
         if (toward.tierHerdShow != null) {
             with.tierHerdShow = toward.tierHerdShow;
         }
+        if (toward.tierFriendShow != null) {
+            with.tierFriendShow = toward.tierFriendShow;
+        }
         with.changed();
     }
 

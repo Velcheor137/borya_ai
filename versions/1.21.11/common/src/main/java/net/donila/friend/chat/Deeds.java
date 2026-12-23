@@ -2,7 +2,9 @@ package net.donila.friend.chat;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.donila.friend.McFriend;
 import net.donila.friend.box.Box;
@@ -17,6 +19,7 @@ import net.donila.friend.errand.Reminders;
 import net.donila.friend.errand.Things;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.OwnChests;
+import net.donila.friend.module.emotecraft.BoryaGesture;
 import net.donila.friend.settings.AiSettings;
 import net.donila.friend.tape.TapeServer;
 import net.donila.friend.task.BuildsPlan;
@@ -60,6 +63,8 @@ final class Deeds {
         "снаряжение_пока", "еда_нет", "верстак_покажу", "верстак_где_хочешь", "дрова_руками", "дрова_можно", "дрова_нельзя", "дрова_отдай", "дрова_пусть",
         "pingwheel_ore_yes", "pingwheel_ore_no", "это_тебе"
     );
+
+    private static final Set<Deed> WORDLESS = EnumSet.of(Deed.TALK, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.SHOW_MEMORY, Deed.LOOK, Deed.GAME);
 
     /** What is being done now, for the list of refusals. */
     private static Deed doing = Deed.TALK;
@@ -210,7 +215,18 @@ final class Deeds {
         return "№" + m.id() + " " + m.kind().word + ": " + m.text();
     }
 
+    /** A shake of the head goes with a refusal and a nod with a yes; mere talk needs neither. */
     static Outcome perform(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply, Moment moment) {
+        Outcome outcome = performs(player, borya, deed, reply, moment);
+        if (!outcome.done()) {
+            borya.startGesture(BoryaGesture.SHAKE);
+        } else if (!WORDLESS.contains(deed)) {
+            borya.startGesture(BoryaGesture.NOD);
+        }
+        return outcome;
+    }
+
+    private static Outcome performs(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply, Moment moment) {
         Reply.Call call = reply.call();
         doing = deed;
         switch (deed) {
@@ -395,7 +411,7 @@ final class Deeds {
         }
         Vec3 point = found.getCenter();
         borya.eyes().lookHead(point, POINTS);
-        borya.swing(InteractionHand.MAIN_HAND);
+        borya.startGesture(BoryaGesture.POINT);
         if (what.isEmpty() && borya.errand() != null) {
             Errands.mark(player, borya);
         } else {
@@ -622,6 +638,7 @@ final class Deeds {
 
     /** «Стоп» works without the model and the network. */
     static String stop(ServerPlayer player, BoryaEntity borya, boolean waited) {
+        borya.hitch().gone();
         if (borya.errand() != null) {
             Errand left = borya.errand();
             borya.errand(null);
