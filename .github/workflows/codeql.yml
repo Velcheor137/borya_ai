@@ -1,8 +1,7 @@
 name: codeql
 
-# Анализ Java/Kotlin. Собираем эталон Fabric 1.21.1 — в него входит common/.
-# Копии common/ для 1.20.1 и 1.16.5 CodeQL по этой сборке не компилирует;
-# этого достаточно как первого контура. Расписание — понедельник 03:00 UTC.
+# Анализ Java/Kotlin. Собираем Fabric 1.21.11 — только эту версию сейчас и выпускаем.
+# Код других версий CodeQL по этой сборке не компилирует. Расписание — понедельник 03:00 UTC.
 #
 # «Default setup» CodeQL в настройках репозитория должен оставаться выключенным,
 # иначе он конфликтует с этим advanced-workflow.
@@ -47,8 +46,8 @@ jobs:
           build-mode: manual
           queries: security-extended
 
-      - name: Собрать эталон Fabric 1.21.1
-        working-directory: loaders/fabric-1.21.1
+      - name: Собрать Fabric 1.21.11
+        working-directory: versions/1.21.11/fabric
         run: |
           chmod +x ./gradlew
           ./gradlew build --console=plain --no-daemon

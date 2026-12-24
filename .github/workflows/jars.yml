@@ -27,17 +27,18 @@ jobs:
         include:
           - target: 1.21.11-fabric
             dir: versions/1.21.11/fabric
-          - target: 1.21.1-fabric
-            dir: loaders/fabric-1.21.1
-          - target: 1.21.1-forge
-            dir: loaders/forge-1.21.1
-          - target: 1.21.1-neoforge
-            dir: loaders/neoforge-1.21.1
-          - target: 1.20.1-forge
-            dir: versions/forge-1.20.1/forge
-          - target: 1.20.1-neoforge
-            dir: versions/forge-1.20.1/forge
-            loader: neoforge
+          # Другие версии пока не собираем: сначала доделываем мод на 1.21.11. Чтобы вернуть, снять решётки.
+          # - target: 1.21.1-fabric
+          #   dir: loaders/fabric-1.21.1
+          # - target: 1.21.1-forge
+          #   dir: loaders/forge-1.21.1
+          # - target: 1.21.1-neoforge
+          #   dir: loaders/neoforge-1.21.1
+          # - target: 1.20.1-forge
+          #   dir: versions/forge-1.20.1/forge
+          # - target: 1.20.1-neoforge
+          #   dir: versions/forge-1.20.1/forge
+          #   loader: neoforge
 
     steps:
       - uses: actions/checkout@v4

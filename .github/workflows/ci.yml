@@ -77,23 +77,24 @@ jobs:
           - target: fabric-1.21.11
             dir: versions/1.21.11/fabric
             java: "21"
-          - target: fabric-1.21.1
-            dir: loaders/fabric-1.21.1
-            java: "21"
-          - target: forge-1.21.1
-            dir: loaders/forge-1.21.1
-            java: "21"
-          - target: neoforge-1.21.1
-            dir: loaders/neoforge-1.21.1
-            java: "21"
+          # Другие версии пока не собираем: сначала доделываем мод на 1.21.11. Чтобы вернуть, снять решётки.
+          # - target: fabric-1.21.1
+          #   dir: loaders/fabric-1.21.1
+          #   java: "21"
+          # - target: forge-1.21.1
+          #   dir: loaders/forge-1.21.1
+          #   java: "21"
+          # - target: neoforge-1.21.1
+          #   dir: loaders/neoforge-1.21.1
+          #   java: "21"
           # Gradle-JVM 21; toolchain в build.gradle сам берёт JDK 17.
-          - target: forge-1.20.1
-            dir: versions/forge-1.20.1/forge
-            java: "21"
-          - target: neoforge-1.20.1
-            dir: versions/forge-1.20.1/forge
-            java: "21"
-            loader: neoforge
+          # - target: forge-1.20.1
+          #   dir: versions/forge-1.20.1/forge
+          #   java: "21"
+          # - target: neoforge-1.20.1
+          #   dir: versions/forge-1.20.1/forge
+          #   java: "21"
+          #   loader: neoforge
 
     steps:
       - uses: actions/checkout@v4

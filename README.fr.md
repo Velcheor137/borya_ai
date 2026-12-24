@@ -11,7 +11,7 @@
 agit. Il coupe du bois, creuse, construit, fabrique, se bat, pêche et se souvient de ce qui s'est passé.
 
 C'est un fork indépendant du mod « Borya ». Sa cible principale est **Fabric 1.21.11** : le tchat et les nouveautés n'existent
-que là. Les versions pour les autres Minecraft sont publiées aussi, sans ces fonctions. Guide complet : [English](README.md).
+que là. Les versions pour les autres Minecraft sont en pause ; les dernières, sans ces fonctions, se trouvent dans la 1.6.1. Guide complet : [English](README.md).
 
 ## Installation
 <a name="install"></a>

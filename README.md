@@ -11,7 +11,7 @@
 answers and acts: chops, digs, builds, crafts, fights, fishes and remembers what has happened.
 
 This is an independent fork of the “Borya” mod. Its main target is **Fabric 1.21.11**: the chat, the tape measure, the wardrobe
-and the new skills exist only there. Builds for other versions are released too, but without them.
+and the new skills exist only there. Builds for other versions are paused until the mod is finished here; the last ones, without these features, are in 1.6.1.
 
 > The model chooses, the mod checks and acts. Recipes, numbers and reasons for a refusal come from the game, not from the model.
 

@@ -11,7 +11,7 @@
 antwortet und handelt. Er fällt Bäume, gräbt, baut, stellt Dinge her, kämpft, angelt und erinnert sich an das Erlebte.
 
 Das ist ein eigenständiger Fork der Mod „Borya“. Das Hauptziel ist **Fabric 1.21.11**: Den Chat und die neuen Fähigkeiten gibt
-es nur dort. Für andere Minecraft-Versionen erscheinen auch Dateien, aber ohne sie. Ausführliche Anleitung: [English](README.md).
+es nur dort. Dateien für andere Minecraft-Versionen erscheinen vorerst nicht; die letzten, ohne diese Funktionen, gibt es in 1.6.1. Ausführliche Anleitung: [English](README.md).
 
 ## Installation
 <a name="install"></a>

@@ -11,7 +11,7 @@
 age. Corta madeira, cava, constrói, fabrica, luta, pesca e lembra do que aconteceu.
 
 Este é um fork independente do mod "Borya". O alvo principal é o **Fabric 1.21.11**: o chat e as novidades só existem nele. As
-versões para outros Minecraft também são publicadas, sem essas funções. Guia completo: [English](README.md).
+versões para outros Minecraft estão em pausa; as últimas, sem essas funções, estão na 1.6.1. Guia completo: [English](README.md).
 
 ## Instalação
 <a name="install"></a>

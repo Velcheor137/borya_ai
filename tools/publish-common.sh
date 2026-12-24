@@ -32,14 +32,15 @@ release_channel() {
 }
 
 # Печатает строки: <суффикс файла> <mc> <loader> <java>
+# Другие версии пока не выпускаем. Чтобы вернуть, добавить строки в список:
+#   1.21.1-fabric 1.21.1 fabric 21
+#   1.21.1-forge 1.21.1 forge 21
+#   1.21.1-neoforge 1.21.1 neoforge 21
+#   1.20.1-forge 1.20.1 forge 17
+#   1.20.1-neoforge 1.20.1 neoforge 17
 publish_targets() {
   cat <<'EOF'
 1.21.11-fabric 1.21.11 fabric 21
-1.21.1-fabric 1.21.1 fabric 21
-1.21.1-forge 1.21.1 forge 21
-1.21.1-neoforge 1.21.1 neoforge 21
-1.20.1-forge 1.20.1 forge 17
-1.20.1-neoforge 1.20.1 neoforge 17
 EOF
 }
 
