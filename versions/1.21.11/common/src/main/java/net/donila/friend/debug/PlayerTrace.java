@@ -3,7 +3,6 @@ package net.donila.friend.debug;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -125,7 +124,7 @@ public final class PlayerTrace {
             Path folder = Platform.get().gameDir().resolve("mcfriend").resolve("игрок");
             Files.createDirectories(folder);
             Path file = folder.resolve(LocalDateTime.now().format(NAME) + ".txt");
-            BufferedWriter in = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
+            BufferedWriter in = Ink.file(file);
             in.write(
                 "# запись игрока "
                     + who2.getName().getString()

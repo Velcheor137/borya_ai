@@ -14,6 +14,7 @@ import net.donila.friend.talk.CarrySpeech;
 import net.donila.friend.debug.ChiselTest;
 import net.donila.friend.debug.HoldKeys;
 import net.donila.friend.debug.HomePlots;
+import net.donila.friend.debug.Ink;
 import net.donila.friend.debug.JumpTest;
 import net.donila.friend.debug.Panel;
 import net.donila.friend.debug.PathReport;
@@ -97,7 +98,7 @@ import org.slf4j.LoggerFactory;
 
 public class McFriend {
     public static final String MOD_ID = "mcfriend";
-    public static final Logger LOGGER = LoggerFactory.getLogger("mcfriend");
+    public static final Logger LOGGER = Ink.log(LoggerFactory.getLogger("mcfriend"));
 
     public static void init() {
         init(() -> {});

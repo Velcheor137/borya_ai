@@ -2,7 +2,6 @@ package net.donila.friend.debug;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -495,7 +494,7 @@ public final class ActionLog {
                 }
 
                 Path file = folder.resolve(LocalDateTime.now().format(NAME) + ".txt");
-                writerClient = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
+                writerClient = Ink.file(file);
                 McFriend.LOGGER.info("Логи действий Бори, клиент: {}", file);
             } catch (IOException trouble) {
                 brokeClient = true;
@@ -554,7 +553,7 @@ public final class ActionLog {
                 }
 
                 Path file = folder.resolve(LocalDateTime.now().format(NAME) + ".txt");
-                writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
+                writer = Ink.file(file);
                 McFriend.LOGGER.info("Логи действий Бори: {}", file);
             } catch (IOException trouble) {
                 broke2(trouble);
