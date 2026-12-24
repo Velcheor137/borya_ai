@@ -195,6 +195,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.DynamicGameEventListener;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
@@ -208,6 +209,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private static final EntityDataAccessor<CompoundTag> FACE = SynchedEntityData.defineId(BoryaEntity.class, Mc.COMPOUND_TAG);
+    private static final double SOFT_STEP = 3.0;
     private final Eyes eyes = new Eyes(this, FACE).headOwn(false);
     private static final EntityDataAccessor<CompoundTag> SAYS = SynchedEntityData.defineId(BoryaEntity.class, Mc.COMPOUND_TAG);
     private static final EntityDataAccessor<Integer> VEIN = SynchedEntityData.defineId(BoryaEntity.class, EntityDataSerializers.INT);
@@ -411,6 +413,8 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private final Reminders reminders = new Reminders();
     private Gesture askedGesture;
     private long waitsTo;
+    /** Who has called him with «за мной» last. */
+    private UUID called;
     private int crouchTo;
     private UUID foundFood;
     private long foundFoodWith;
@@ -2477,8 +2481,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     }
 
     private void youWasWritten() {
-        Player you = this.level()
-            .getNearestPlayer(this.getX(), this.getY(), this.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive());
+        Player you = this.yours(-1.0);
         if (you == null) {
             this.youWas.clear();
             this.youWasWho = null;
@@ -2510,9 +2513,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         if (this.level() instanceof ServerLevel world3) {
             HomeMemory.Home var9 = this.home.home();
             boolean button = this.switched("ходить за мной") || this.firewood != null && this.firewood.behindMe || this.foundFood != null && this.foundFoodBehindMe;
-            Player you = world3.getNearestPlayer(
-                this.getX(), this.getY(), this.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive()
-            );
+            Player you = this.yours(-1.0);
             if (var9 != null && button && you != null) {
                 double you2 = Math.hypot(you.getX() - var9.x(), you.getZ() - var9.z());
                 double he = Math.hypot(this.getX() - var9.x(), this.getZ() - var9.z());
@@ -2807,6 +2808,24 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         return this.level().getGameTime() < this.waitsTo;
     }
 
+    public void called(Player by) {
+        this.called = by.getUUID();
+    }
+
+    /** He was called by this player, or nobody remembers by whom. */
+    public boolean calledBy(Player player) {
+        return this.called == null || this.called.equals(player.getUUID()) || this.level().getServer() == null
+            || this.level().getServer().getPlayerList().getPlayer(this.called) == null;
+    }
+
+    /** The player he is with: the one who has called him, otherwise the nearest. A negative distance is any. */
+    public Player yours(double within) {
+        if (this.called != null && this.switched("ходить за мной") && this.level().getPlayerByUUID(this.called) instanceof Player you) {
+            return EntitySelector.NO_SPECTATORS.test(you) && you.isAlive() && (within < 0.0 || this.distanceTo(you) < within) ? you : null;
+        }
+        return this.level().getNearestPlayer(this.getX(), this.getY(), this.getZ(), within, one -> EntitySelector.NO_SPECTATORS.test(one) && one.isAlive());
+    }
+
     /** Sits down for a moment; to be called every tick. */
     public void crouch2() {
         this.crouchTo = this.tickCount + 2;
@@ -2946,8 +2965,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
             && !"ходить за мной".equals(now2.name())
             && !(now2 instanceof HomeIdle)
             && !(now2 instanceof AtEntrance);
-        Player you = this.level()
-            .getNearestPlayer(this.getX(), this.getY(), this.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive());
+        Player you = this.yours(-1.0);
         boolean inMine = this.mine.cannotBehindByYou();
         boolean nearby = you != null && this.distanceTo(you) <= 60.0 && !inMine;
         boolean homeExists = this.home.home() != null;
@@ -3009,7 +3027,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     private void afterDeathsCheck() {
         if (this.level() instanceof ServerLevel world3) {
-            if (world3.getNearestPlayer(this.getX(), this.getY(), this.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive()) instanceof ServerPlayer player
+            if (this.yours(-1.0) instanceof ServerPlayer player
                 )
              {
                 int deaths = player.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS));
@@ -3044,8 +3062,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
             && (now2 == null || now2 instanceof NothingToDo || now2 instanceof AtEntrance || "ходить за мной".equals(now2.name()));
         if (free) {
             if (!this.wasNearby) {
-                Player you = this.level()
-                    .getNearestPlayer(this.getX(), this.getY(), this.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive());
+                Player you = this.yours(-1.0);
                 if (you != null && this.distanceTo(you) <= 60.0) {
                     this.wasNearby = true;
                     McFriend.LOGGER.info("Боря: рядом с тобой — отстану, догоню телепортом");
@@ -3420,6 +3437,15 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     public void caughtUp(boolean must) {
         this.caughtUp = must;
+    }
+
+    /** He steps down onto a bed softly: from a small height it is not trampled. */
+    @Override
+    protected void checkFallDamage(double fell, boolean onGround, BlockState state, BlockPos on) {
+        if (onGround && this.fallDistance <= SOFT_STEP && state.is(Blocks.FARMLAND)) {
+            this.resetFallDistance();
+        }
+        super.checkFallDamage(fell, onGround, state, on);
     }
 
     public boolean runsAwayNow() {
@@ -4038,6 +4064,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.errand = nbt.contains("Errand") ? Errand.load(nbt.getCompoundOrEmpty("Errand"), this.registryAccess()) : null;
         this.reminders.load(nbt);
         this.waitsTo = nbt.getLongOr("WaitsTo", 0L);
+        this.called = Mc.hasUUID(nbt, "Called") ? Mc.getUUID(nbt, "Called") : null;
         this.inventory.load(nbt.getCompoundOrEmpty("Инвентарь"));
         this.byHome = nbt.getBooleanOr("УДома", false);
         this.homeAlongButton = nbt.getBooleanOr("ДомойПоКнопке", false);
@@ -4147,6 +4174,9 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
         this.reminders.save(nbt);
         nbt.putLong("WaitsTo", this.waitsTo);
+        if (this.called != null) {
+            Mc.putUUID(nbt, "Called", this.called);
+        }
 
         nbt.put("Инвентарь", this.inventory.save());
         nbt.putBoolean("УДома", this.byHome);

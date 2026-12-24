@@ -23,6 +23,7 @@ import net.donila.friend.entity.WalkerEntity;
 import net.donila.friend.food.Food;
 import net.donila.friend.home.BoryaBed;
 import net.donila.friend.home.HomeMemory;
+import net.donila.friend.home.OwnChests;
 import net.donila.friend.meter.Meter;
 import net.donila.friend.meter.Tiredness;
 import net.donila.friend.mind.Settings;
@@ -1024,7 +1025,7 @@ public final class Eat implements Task {
                 if (world3.isLoaded(p) && world3.getBlockState(p).getBlock() instanceof ChestBlock && !Box.trapped(world3, p) && BoryaBed.inHome(home, p)) {
                     double d = who.distanceToSqr(Vec3.atCenterOf(p));
                     if (!(d > nearest)) {
-                        Container boxN = Box.at(world3, p);
+                        Container boxN = Box.inside(world3, p);
                         if (boxN != null && Box.has(boxN, Eat::maySelf)) {
                             best2 = p.immutable();
                             nearest = d;
@@ -1085,7 +1086,7 @@ public final class Eat implements Task {
     }
 
     private void takeRides(BoryaEntity who, ServerLevel world3) {
-        Container boxN = Box.at(world3, this.chest);
+        Container boxN = Box.inside(world3, this.chest);
         if (boxN != null) {
             double exists = stock(who);
             List<Integer> place2 = new ArrayList<>();
@@ -1119,9 +1120,17 @@ public final class Eat implements Task {
             }
 
             boxN.setChanged();
+            OwnChests own = OwnChests.of(world3);
+            if (own.at(this.chest) != null) {
+                // He has taken it himself: there is no thief to look for.
+                own.left(own.at(this.chest), Treasures.names(boxN));
+            }
             McFriend.LOGGER.info("Боря: голоден — взял из сундука {} шт. еды, в кармане на {} сытости", take, String.format(Locale.ROOT, "%.1f", stock(who)));
         }
     }
+
+    /** Ticks between two blows. */
+    static final int HIT_EACH = 12;
 
     static boolean fit(Animal a) {
         EntityType<?> tr = a.getType();
@@ -1399,7 +1408,11 @@ public final class Eat implements Task {
     }
 
     private void hit(BoryaEntity who, Animal z2, long now2) {
-        this.readyIn = now2 + 12L;
+        this.readyIn = now2 + HIT_EACH;
+        strikes(who, z2);
+    }
+
+    static void strikes(BoryaEntity who, Animal z2) {
         who.swing(InteractionHand.MAIN_HAND);
         ItemStack hand = who.getMainHandItem();
         boolean weapon = Gear.tierSword(hand) > 0 || Axes.tier(hand) > 0;

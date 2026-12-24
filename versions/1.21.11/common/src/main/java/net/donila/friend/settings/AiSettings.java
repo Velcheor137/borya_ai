@@ -67,6 +67,19 @@ public final class AiSettings {
         settings.save();
     }
 
+    /** Off, then more and more, then without a limit. */
+    public static void cycleFriends() {
+        Settings settings = Settings.get();
+        settings.friendLines = switch (settings.friendLines) {
+            case 0 -> 10;
+            case 10 -> 30;
+            case 30 -> 100;
+            case 100 -> -1;
+            default -> 0;
+        };
+        settings.save();
+    }
+
     public static boolean eyes() {
         return Settings.get().eyes;
     }

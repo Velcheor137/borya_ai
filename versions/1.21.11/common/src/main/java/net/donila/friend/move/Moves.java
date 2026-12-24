@@ -82,6 +82,7 @@ public final class Moves {
     private static final double UNDER_TRICKLE = 10.0;
     private static final double WILD_TAX = 2.0;
     private static final double MADE_TAX = 30.0;
+    private static final double BED_COST = 12.0;
 
     private Moves() {
     }
@@ -950,6 +951,11 @@ public final class Moves {
         }
     }
 
+    /** Around the beds rather than over them. */
+    private static double beds(BlockGetter level, BlockPos to) {
+        return level.getBlockState(Terrain.support(level, to)).is(Blocks.FARMLAND) ? BED_COST : 0.0;
+    }
+
     private static double perch(BlockGetter level, BlockPos to) {
         BlockPos under = Terrain.support(level, to);
         return !Terrain.narrow(level, under) && !Terrain.narrow(level, to) ? 0.0 : 8.0;
@@ -1574,7 +1580,7 @@ public final class Moves {
                 && headroom(level, at, corner, body)) {
                 out.add(
                     new Move(
-                        at, corner, body.diagonalCost() + wetExtra(level, at, corner, body) * 1.4142 + entryToll(level, at, corner, body), Move.Kind.DIAGONAL
+                        at, corner, body.diagonalCost() + beds(level, corner) + wetExtra(level, at, corner, body) * 1.4142 + entryToll(level, at, corner, body), Move.Kind.DIAGONAL
                     )
                 );
             }
@@ -1604,7 +1610,7 @@ public final class Moves {
             return null;
         }
 
-        double narrow = perch(level, to) + wetExtra(level, from, to, body) + entryToll(level, from, to, body);
+        double narrow = perch(level, to) + beds(level, to) + wetExtra(level, from, to, body) + entryToll(level, from, to, body);
         double rise = rise(level, from, to);
         double bank = bankToll(level, from, to);
         if (bank > 0.0) {

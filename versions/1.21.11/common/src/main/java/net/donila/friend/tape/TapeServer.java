@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.donila.friend.box.Box;
 import net.donila.friend.chat.BoryaChat;
+import net.donila.friend.chat.Rights;
 import net.donila.friend.craft.CraftOrder;
 import net.donila.friend.craft.Recipes;
 import net.donila.friend.craft.Stock;
@@ -232,11 +233,16 @@ public final class TapeServer {
         return true;
     }
 
+    /** The host of the world may stop the work of a guest too. */
+    private static boolean yours(ServerPlayer player, UUID whose) {
+        return whose.equals(player.getUUID()) || Rights.host(player);
+    }
+
     /** @return {@code false} when there is no such work of this player */
     public static boolean change(ServerPlayer player, BoryaEntity borya, String action) {
         Clearing work = borya.clearing();
         Blueprint plan = borya.life().plan;
-        if (work == null && plan != null && plan.whose.equals(player.getUUID())) {
+        if (work == null && plan != null && yours(player, plan.whose)) {
             plan.paused = action.equals(PAUSE);
             if (action.equals(CANCEL)) {
                 borya.life().finished(plan);
@@ -247,7 +253,7 @@ public final class TapeServer {
             }
             return action.equals(PAUSE) || action.equals(RESUME) || action.equals(CANCEL);
         }
-        if (work == null || !work.whose.equals(player.getUUID())) {
+        if (work == null || !yours(player, work.whose)) {
             return false;
         }
         switch (action) {
@@ -301,7 +307,7 @@ public final class TapeServer {
         Clearing work = borya == null ? null : borya.clearing();
         if (work != null) {
             t.putIntArray("parts", work.area.save());
-            t.putBoolean("yours", work.whose.equals(player.getUUID()));
+            t.putBoolean("yours", yours(player, work.whose));
             t.putInt("total", work.total);
             t.putInt("dug", work.dug);
             t.putInt("kept", work.kept);
@@ -320,7 +326,7 @@ public final class TapeServer {
         Blueprint plan = borya == null || work != null ? null : borya.life().plan;
         if (plan != null) {
             t.putIntArray("parts", new Area(List.of(plan.bounds())).save());
-            t.putBoolean("yours", plan.whose.equals(player.getUUID()));
+            t.putBoolean("yours", yours(player, plan.whose));
             t.putInt("total", plan.total);
             t.putInt("dug", plan.done);
             t.putInt("left", plan.left.size());

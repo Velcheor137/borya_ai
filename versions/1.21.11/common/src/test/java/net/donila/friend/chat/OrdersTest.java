@@ -67,6 +67,15 @@ class OrdersTest {
         assertNull(Confirm.now(new UUID(5L, 5L), 1100), "somebody else cannot agree");
         assertNull(Confirm.now(YOU, 1001 + Confirm.TICKS));
         assertNull(Confirm.now(YOU, 1100), "it is gone for good");
+
+        UUID friend = new UUID(6L, 6L);
+        Confirm.ask(new Confirm.Ask(YOU, "Точно?", () -> null, () -> null, 1000 + Confirm.TICKS));
+        Confirm.ask(new Confirm.Ask(friend, "Копать?", () -> null, () -> null, 1000 + Confirm.TICKS));
+        assertEquals("Точно?", Confirm.now(YOU, 1100).question(), "the question to a friend does not push out this one");
+        Confirm.clear(YOU);
+        assertNull(Confirm.now(YOU, 1100));
+        assertEquals("Копать?", Confirm.now(friend, 1100).question());
+        Confirm.clear();
     }
 
     @Test

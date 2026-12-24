@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.Rights;
 import net.donila.friend.diary.Diary;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.module.FriendModule;
@@ -433,7 +434,7 @@ public final class RecoveryModule {
     }
 
     static void buy(ServerPlayer player, String id) {
-        if (player.isAlive() && !player.isSpectator() && available(id)) BoryaProgress.take2(id);
+        if (player.isAlive() && !player.isSpectator() && !Rights.guest(player) && available(id)) BoryaProgress.take2(id);
         RecoveryNetwork.sendState(player, null);
     }
 }

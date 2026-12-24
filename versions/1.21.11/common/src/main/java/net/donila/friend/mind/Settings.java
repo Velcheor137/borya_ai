@@ -27,6 +27,8 @@ public class Settings {
     public Map<String, String> providerKeys = new LinkedHashMap<String, String>();
     public boolean chat = false;
     public boolean eyes = false;
+    /** How many lines of one friend are answered in an hour when the world is open: 0 is none, -1 is without a limit. */
+    public int friendLines = 30;
     /** Lines in the chat about finished works. */
     public boolean notices = true;
     /** Models that refused a function or a picture when they were checked. */

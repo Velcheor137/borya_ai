@@ -22,7 +22,7 @@ que là. Les versions pour les autres Minecraft sont en pause ; les dernières, 
 
 ## Activer le tchat
 
-Le tchat marche en solo et il est désactivé par défaut. Il faut ta propre clé DeepSeek, OpenAI, OpenRouter ou d'un service
+Le tchat marche en solo et dans un monde que tu as ouvert à tes amis ; il est désactivé par défaut. Il faut ta propre clé DeepSeek, OpenAI, OpenRouter ou d'un service
 compatible ; Ollama et LM Studio tournent sur ton ordinateur, sans clé. Dans les réglages du mod, remplis « IA », puis active
 « Tchat avec Borya » et vérifie la connexion.
 
@@ -34,8 +34,9 @@ l'autorises. La clé est stockée en clair dans `config/mcfriend.json` : ne part
 - fabriquer un objet à partir des matières premières, avec les coffres de la maison ;
 - creuser et bâtir une zone donnée en mots ou au mètre ruban, copier une maison, tout remettre comme avant ;
 - retenir des lieux, suivre un accord avant le combat, pêcher avec toi, faire des paris ;
+- rapporter des blocs des environs, chercher des animaux et chasser à ta demande ;
 - dire pourquoi il refuse et quelle compétence améliorer ;
-- de lui-même : récupérer tes affaires après ta mort, inspecter la maison, raconter la journée, offrir des cadeaux.
+- de lui-même : récupérer tes affaires après ta mort, inspecter la maison, raconter la journée, offrir des cadeaux, tenir sa propre ferme, aller pêcher.
 
 Il demande un « да » (oui) avant un gros travail et avant ce qu'on ne peut pas annuler.
 

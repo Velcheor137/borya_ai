@@ -21,7 +21,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -80,9 +79,7 @@ public final class Teleport {
 
             if (!Sleep.timeToSleep(who)) {
                 Task task2 = who.tasks().current();
-                Player you = world3.getNearestPlayer(
-                    who.getX(), who.getY(), who.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive()
-                );
+                Player you = who.yours(-1.0);
                 boolean notWillReach = task2 instanceof Follow track && track.notWillReach(who);
                 boolean run2 = you != null && youRun(who, world3, you);
                 boolean onPrepRun = run2
@@ -489,7 +486,7 @@ public final class Teleport {
     }
 
     private static Player nearest2(ServerLevel world3, BoryaEntity who) {
-        return world3.getNearestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, who2 -> EntitySelector.NO_SPECTATORS.test(who2) && who2.isAlive());
+        return who.yours(-1.0);
     }
 
     private static boolean againCarry(ServerLevel world3, BoryaEntity who, Player you, BlockPos near, String whySo) {

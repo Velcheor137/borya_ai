@@ -20,6 +20,8 @@ import net.donila.friend.skills.SkillTiers;
 import net.donila.friend.tape.Blueprint;
 import net.donila.friend.tape.Clearing;
 import net.donila.friend.tape.Teaching;
+import net.donila.friend.task.DigsForYou;
+import net.donila.friend.task.Farming;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.Treasures;
 import net.minecraft.core.BlockPos;
@@ -74,10 +76,17 @@ public final class Life {
     public final Friend friend = new Friend();
     public final Helps helps = new Helps();
     public final Arms arms = new Arms();
+    public final Farm farm = new Farm();
+    public final Angler angler = new Angler();
     private final List<Part> parts = List.of(this.places, this.rescue, this.tally, this.day, this.dreams, this.nature, this.pact, this.bet, this.gifts, this.room, this.friend,
-        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms);
+        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler);
     /** What he has been asked to hide in his own chest. */
     public String stash;
+    /** What he digs for the player, and the animals he looks for. */
+    public DigOrder dig;
+    public HuntOrder hunt;
+    /** The player has told him to look into his own chest. Not saved. */
+    public boolean looksIntoChest;
     /** The day he was at his own chest last. */
     public long treasureDay = -1L;
     /** When he has asked or offered something of the kind: he does not pester. */
@@ -111,7 +120,7 @@ public final class Life {
     /** He has nothing to do and nobody threatens: the time for his own habits. */
     static boolean calm(BoryaEntity who) {
         Life life = who.life();
-        return who.tasks().withoutDoes() && who.errand() == null && who.clearing() == null && life.plan == null && life.craft == null && !who.isSleeping() && !who.perished()
+        return who.tasks().withoutDoes() && who.errand() == null && who.clearing() == null && life.plan == null && life.craft == null && life.dig == null && life.hunt == null && !who.isSleeping() && !who.perished()
             && !who.inFaint() && !who.notToTalk() && !who.guidingHome() && !who.ownMine().inTrip() && !Foe.nearbyDangerous(who);
     }
 
@@ -128,6 +137,9 @@ public final class Life {
         List<String> lines = new ArrayList<>();
         line(lines, "Места, которые Боря помнит (сторона и расстояние от игрока): ", this.places.words(world.dimension().identifier().toString(), player.blockPosition()));
         line(lines, "Характер Бори: ", this.nature.words());
+        line(lines, "", this.farm.words(world));
+        line(lines, "", this.dig == null ? "" : "По просьбе игрока Боря копает: " + Recipes.name(this.dig.item) + ", есть " + DigsForYou.got(who, this.dig) + " из " + this.dig.number);
+        line(lines, "", this.hunt == null ? "" : this.hunt.number == 0 ? "По просьбе игрока Боря ищет зверей" : "По просьбе игрока Боря охотится, добыл " + this.hunt.killed + " из " + this.hunt.number);
         line(lines, "Уговор на бой до утра: ", this.pact.words());
         line(lines, "", this.bet.words(who, player));
         line(lines, "", this.friend.words(world));
@@ -242,7 +254,7 @@ public final class Life {
 
     /** Blocks for the work he has now: neither for bridges nor for throwing away. */
     public boolean keeps(ItemStack stack) {
-        return this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
+        return this.farm.exists() && Farming.seed(stack) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
             || this.plan != null && this.plan.cells.values().stream().anyMatch(state -> !state.isAir() && Blueprint.materials(state).contains(stack.getItem()));
     }
 
@@ -268,6 +280,9 @@ public final class Life {
         if (this.stash != null) {
             t.putString("stash", this.stash);
         }
+        if (this.dig != null) {
+            t.put("dig", this.dig.save());
+        }
         t.putLong("treasureDay", this.treasureDay);
         CompoundTag asked = new CompoundTag();
         this.offered.forEach(asked::putLong);
@@ -290,6 +305,7 @@ public final class Life {
         t.getListOrEmpty("queue").compoundStream().forEach(this.queue::add);
         this.counts();
         this.stash = t.contains("stash") ? t.getStringOr("stash", "") : null;
+        this.dig = t.contains("dig") ? DigOrder.load(t.getCompoundOrEmpty("dig")) : null;
         this.treasureDay = t.getLongOr("treasureDay", -1L);
         this.offered.clear();
         CompoundTag asked = t.getCompoundOrEmpty("offered");

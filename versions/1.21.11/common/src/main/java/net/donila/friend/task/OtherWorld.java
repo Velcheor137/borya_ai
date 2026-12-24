@@ -49,7 +49,7 @@ public final class OtherWorld {
         Platform.get().events().playerChangedWorld((you, fromWhere, whereTo) -> {
             for (ServerLevel world3 : you.level().getServer().getAllLevels()) {
                 if (top(world3)) {
-                    for (BoryaEntity borya : world3.getEntities(ModEntities.BORYA, b -> b.isAlive())) {
+                    for (BoryaEntity borya : world3.getEntities(ModEntities.BORYA, b -> b.isAlive() && concerns(b, you))) {
                         borya.otherWorld().youCrossed(borya, OtherWorld.World.which2(fromWhere), OtherWorld.World.which2(whereTo));
                     }
                 }
@@ -74,6 +74,11 @@ public final class OtherWorld {
                     }
                 }
             );
+    }
+
+    /** Somebody else has gone through the portal, and he stays with those who are here. */
+    private static boolean concerns(BoryaEntity who, ServerPlayer you) {
+        return who.level().players().stream().allMatch(other -> other == you) || who.switched("ходить за мной") && who.calledBy(you);
     }
 
     public void youCrossed(BoryaEntity who, OtherWorld.World fromWhere, OtherWorld.World whereTo) {
@@ -180,6 +185,7 @@ public final class OtherWorld {
                     this.homeOnFoot = false;
                     this.youReturn = false;
                     who.stop();
+                    who.called(you);
                     who.flip("ходить за мной", true);
                     boolean willSay = Remark.say2(who, Lines.MINE_RETURN, null);
                     McFriend.LOGGER.info("Боря: ты догнал меня по дороге домой — снова «иди за мной»{}", willSay ? ", рад" : "");

@@ -122,12 +122,29 @@ public final class Errands {
         }
     }
 
+    /** Several kinds at once, as after a hunt. @return {@code false} when none of it is in the bag any more */
+    public static boolean bring(ServerPlayer player, BoryaEntity borya, List<ItemStack> things) {
+        Errand e = new Errand(Errand.Kind.GIVE, player.getUUID());
+        e.what = Errand.words(things);
+        e.carrying = true;
+        for (ItemStack one : things) {
+            int has = Math.min(one.getCount(), Box.count(borya.bag(), s -> ItemStack.isSameItemSameComponents(s, one)));
+            if (has > 0) {
+                e.add(one.copyWithCount(has));
+            }
+        }
+        if (!e.got.isEmpty()) {
+            begin(borya, e);
+        }
+        return !e.got.isEmpty();
+    }
+
     /** One cell of the bag, clicked in the window: the whole stack or a single thing. */
     public static boolean giveSlot(ServerPlayer player, BoryaEntity borya, int slot, boolean one) {
         if (slot < 0 || slot >= borya.bag().getContainerSize() || borya.bag().getItem(slot).isEmpty()) {
             return false;
         }
-        Errand e = borya.errand() != null && borya.errand().kind == Errand.Kind.GIVE ? borya.errand() : new Errand(Errand.Kind.GIVE, player.getUUID());
+        Errand e = borya.errand() != null && borya.errand().kind == Errand.Kind.GIVE && borya.errand().whose.equals(player.getUUID()) ? borya.errand() : new Errand(Errand.Kind.GIVE, player.getUUID());
         ItemStack stack = borya.bag().getItem(slot);
         int held = e.got.stream().filter(s -> ItemStack.isSameItemSameComponents(s, stack)).mapToInt(ItemStack::getCount).sum();
         int free = Box.count(borya.bag(), s -> ItemStack.isSameItemSameComponents(s, stack)) - held;

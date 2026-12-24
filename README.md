@@ -25,7 +25,7 @@ and the new skills exist only there. Builds for other versions are paused until 
 
 ## Turn on the chat
 
-The chat works in single player and is off by default. You need your own key from DeepSeek, OpenAI, OpenRouter or another
+The chat works in single player and in a world you opened to friends. It is off by default. You need your own key from DeepSeek, OpenAI, OpenRouter or another
 compatible service. With Ollama and LM Studio the model runs on your computer and needs no key.
 
 1. Mod settings → **“AI”**: the provider, the key, “Requests” on.
@@ -37,6 +37,18 @@ Without the chat Borya still lives his life: he obeys the wheel `R` and the wind
 **What goes to the provider:** your messages to Borya and a description of what is around him. A picture from his eyes is sent
 only if you turn on “Borya may look”. The key is stored as plain text in `config/mcfriend.json`, so do not share that file.
 The key, the address and the model cannot be changed from the chat.
+
+## With friends
+
+Open the world to the network as usual. Everybody needs the same version of the mod, only the host needs a key.
+
+- With friends around Borya listens to those who call him by name: “Боря, иди за мной”. He answers one after another and remembers
+  who said what.
+- He follows the one who called him last and brings things to the one who asked.
+- A guest cannot break off another player's errand, the host can stop any.
+- Skills, the home, the bed, the settings and spending precious materials on crafting are up to the host. Borya's bag is shared.
+- Answers to friends are paid with your key. In the settings, “Chat with Borya” → “Friends in the chat”, you can limit them (30 an
+  hour each at first) or turn them off. What friends write to Borya goes to the provider too; he tells them so at the first talk.
 
 ## What you can ask
 
@@ -51,6 +63,7 @@ The key, the address and the model cannot be changed from the chat.
 | Repeat | “запомни этот домик” (remember this house), “построй такой же” (build one like it), “верни как было” (put it back) |
 | Places | “это склад” (this is the store), “отнеси камень на склад” (take the stone to the store) |
 | Fight | “ты с луком” (you take the bow), “крипера не трогай” (leave the creeper alone) |
+| Bring | “накопай стак булыжника” (dig a stack of cobblestone), “поищи овец” (look for sheep), “сходи на охоту” (go hunting) |
 | Together | “пойдём порыбачим” (let's fish), “спорим, я больше угля накопаю” (bet I dig more coal), “что сегодня было?” (what happened today?) |
 | Learn | “что тебе качнуть?” (which skill to raise?), “почему ты не сделал?” (why didn't you do it?) |
 
@@ -68,7 +81,11 @@ The key, the address and the model cannot be changed from the chat.
 - Tells about the day by the fire in the evening.
 - Remembers the villages, lakes and caves he has passed.
 - Leaves a note on a sign when he goes out alone.
-- Keeps his finds in his own chest: look at a chest and say “это твой сундук”.
+- Asks for a place for his own farm: water under a trapdoor in the middle, beds, a fence with a gate. Looks for seeds and makes
+  it bigger little by little.
+- Goes fishing when there is nothing to do. He makes the rod himself or asks for one.
+- Keeps his finds in his own chest: look at a chest and say “это твой сундук”. Food, blocks and tools you put there he takes for
+  himself.
 - Makes presents, befriends your cat or dog, decorates the corner by his bed.
 - His nature changes slowly with what you live through together.
 
@@ -114,7 +131,7 @@ is made for Russian.
 
 ## What is missing
 
-- Chat in network play: it works only for the owner of a single-player world.
+- Chat on a dedicated server: it works only in a world opened from your own computer.
 - Borya cannot enchant or build redstone machines, nor repair or upgrade enchanted things.
 - Part of what is new in 1.5.0 and 1.6.0 has been checked by tests and in a world without a player, but not by hand in the game. The
   fishing line, the windows and the look of buildings are worth a look of your own.

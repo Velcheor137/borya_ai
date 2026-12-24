@@ -109,7 +109,7 @@ public final class SeasonalWork implements FriendModule {
         }
     }
 
-    private static void requestWood(BoryaEntity who, int missingLogs) {
+    static void requestWood(BoryaEntity who, int missingLogs) {
         net.donila.friend.home.HomeMemory.Home home = who.home().home();
         Request request = new Request(who.getUUID(), home == null ? who.blockPosition() : BlockPos.containing(home.x(), home.lower(), home.z()));
         request.oneself = true;

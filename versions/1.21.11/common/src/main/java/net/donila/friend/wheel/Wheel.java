@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import net.donila.friend.chat.Rights;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
@@ -181,7 +182,7 @@ public final class Wheel {
             return answer;
         }
         String wait = wait(borya);
-        if (borya.switched("ходить за мной")) {
+        if (borya.switched("ходить за мной") && borya.calledBy(player)) {
             boolean locked = borya.mine().locked();
             boolean far = borya.behindMeFar();
             if (far) {
@@ -372,7 +373,7 @@ public final class Wheel {
 
         firewood(borya, answer, wait);
         RecoveryModule.answers(player, borya, answer);
-        return answer;
+        return Rights.buttons(player, borya, answer);
     }
 
     static String wait(BoryaEntity borya) {
@@ -892,6 +893,7 @@ public final class Wheel {
                         return true;
                     }
 
+                    borya.called(player);
                     if (borya.ownMine().inTrip()) {
                         OwnMine.Expedition trip = borya.ownMine().trip();
                         trip.behindMe = true;
@@ -1007,6 +1009,7 @@ public final class Wheel {
                     net.donila.friend.module.pingwheel.PingWheelModule.answerOre(borya, player, "pingwheel_ore_yes".equals(answer.id()));
                     break;
                 case "шахта_пошли":
+                    borya.called(player);
                     borya.mine().answer(borya, true);
                     break;
                 case "шахта_нет":

@@ -20,7 +20,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.Item;
@@ -31,10 +31,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.PitcherCropBlock;
+import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** Уход за грядками: сбор урожая, арбузов/тыкв и тростника, посев и вскапывание мотыгой. */
+/** Уход за грядками: сбор урожая, арбузов/тыкв и тростника, посев и починка вытоптанного. */
 public final class Farming implements Task {
     static final int RANK = 2;
     private static final double TOOK_OUT = 6.25;
@@ -51,8 +52,22 @@ public final class Farming implements Task {
         Items.PITCHER_POD, Blocks.PITCHER_CROP
     );
 
+    /** Anything that can be sown on a bed. */
+    public static boolean seed(ItemStack stack) {
+        return !stack.isEmpty() && SOWING.containsKey(stack.getItem());
+    }
+
+    static Block crop(Item seed) {
+        return SOWING.get(seed);
+    }
+
+    /** The seed of a crop, or {@code null}. */
+    static Item sown(Block crop) {
+        return SOWING.entrySet().stream().filter(e -> e.getValue() == crop).map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
     private static final Predicate<ItemStack> THIS_SEEDS = s -> !s.isEmpty() && SOWING.containsKey(s.getItem());
-    private static final Predicate<ItemStack> THIS_HOE = s -> !s.isEmpty() && s.getItem() instanceof HoeItem;
+    static final Predicate<ItemStack> THIS_HOE = s -> !s.isEmpty() && s.getItem() instanceof HoeItem;
 
     private enum Task {
         WITH_TAKE,
@@ -289,7 +304,7 @@ public final class Farming implements Task {
             center.getX() - r, center.getY() - 3, center.getZ() - r,
             center.getX() + r, center.getY() + 4, center.getZ() + r
         )) {
-            if (!world3.isLoaded(toward)) {
+            if (!world3.isLoaded(toward) || who.life().farm.has(world3, toward)) {
                 continue;
             }
             BlockState st = world3.getBlockState(toward);
@@ -329,8 +344,8 @@ public final class Farming implements Task {
                     dReeds = dv;
                     REEDS = top;
                 }
-            } else if (canDig2 && (st.is(Blocks.DIRT) || st.is(Blocks.GRASS_BLOCK)) && world3.getBlockState(toward.above()).isAir()) {
-                if (moistenedAndProper(world3, toward, ask) && d < dHOE && !this.later.containsKey(toward)) {
+            } else if (canDig2 && st.is(Blocks.DIRT) && world3.getBlockState(toward.above()).isAir()) {
+                if (d < dHOE && trampled(world3, toward) && !this.later.containsKey(toward)) {
                     dHOE = d;
                     underHoe = toward.immutable();
                 }
@@ -431,8 +446,32 @@ public final class Farming implements Task {
         return HouseholdChests.firstInSack(who, stack -> {
             if (stack.isEmpty()) return false;
             Block crop = SOWING.get(stack.getItem());
-            return crop != null && SeasonalWork.canPlant(level, pos, crop);
+            return crop != null && SeasonalWork.canPlant(level, pos, crop) && leavesRoom(level, pos, crop);
         });
+    }
+
+    /** A pumpkin or a melon needs a free place beside its stem: he neither sows the last one nor puts a stem where there is none. */
+    static boolean leavesRoom(ServerLevel world, BlockPos p, Block crop) {
+        if (crop instanceof StemBlock && free(world, p) == 0) {
+            return false;
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos beside = p.relative(side);
+            if (world.getBlockState(beside).getBlock() instanceof StemBlock && free(world, beside) <= 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int free(ServerLevel world, BlockPos stem) {
+        int free = 0;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos p = stem.relative(side);
+            BlockState ground = world.getBlockState(p.below());
+            free += world.getBlockState(p).isAir() && (ground.is(Blocks.FARMLAND) || ground.is(BlockTags.DIRT)) ? 1 : 0;
+        }
+        return free;
     }
 
     private boolean goalsCurrent(ServerLevel world3, BoryaEntity who, Goal ts) {
@@ -450,7 +489,7 @@ public final class Farming implements Task {
             case PLANTED -> world3.getBlockState(p.below()).is(Blocks.FARMLAND)
                 && st.isAir()
                 && !plantableSeed(who, world3, p).isEmpty();
-            case TILL -> (st.is(Blocks.DIRT) || st.is(Blocks.GRASS_BLOCK))
+            case TILL -> st.is(Blocks.DIRT)
                 && world3.getBlockState(p.above()).isAir()
                 && HouseholdChests.existsInSack(who, THIS_HOE);
             default -> false;
@@ -513,7 +552,7 @@ public final class Farming implements Task {
         }
     }
 
-    private static boolean ripeHarvest(BlockState st) {
+    static boolean ripeHarvest(BlockState st) {
         if (DelightModule.tomato(st)) return false;
         if (st.getBlock() instanceof CropBlock crop) {
             return crop.isMaxAge(st);
@@ -539,27 +578,13 @@ public final class Farming implements Task {
         return top.immutable();
     }
 
-    private static boolean moistenedAndProper(ServerLevel world3, BlockPos toward, boolean ask) {
-        boolean water = false;
-        boolean nearbyBED = ask;
-        for (BlockPos q : BlockPos.betweenClosed(toward.getX() - 4, toward.getY(), toward.getZ() - 4, toward.getX() + 4, toward.getY() + 1, toward.getZ() + 4)) {
-            if (world3.isLoaded(q) && world3.getFluidState(q).is(FluidTags.WATER)) {
-                water = true;
-                break;
-            }
+    /** A hole in a bed that is there already. New beds he makes only on his own farm: here a row is laid out by the player. */
+    private static boolean trampled(ServerLevel world3, BlockPos p) {
+        int around = 0;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            around += world3.getBlockState(p.relative(side)).is(Blocks.FARMLAND) ? 1 : 0;
         }
-        if (!water) {
-            return false;
-        }
-        if (!nearbyBED) {
-            for (BlockPos q : BlockPos.betweenClosed(toward.getX() - 2, toward.getY() - 1, toward.getZ() - 2, toward.getX() + 2, toward.getY() + 1, toward.getZ() + 2)) {
-                if (world3.isLoaded(q) && world3.getBlockState(q).is(Blocks.FARMLAND)) {
-                    nearbyBED = true;
-                    break;
-                }
-            }
-        }
-        return nearbyBED;
+        return around >= 3;
     }
 
     private int limitBehindTimeN() {

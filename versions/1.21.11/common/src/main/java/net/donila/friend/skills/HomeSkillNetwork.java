@@ -1,6 +1,7 @@
 package net.donila.friend.skills;
 
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.Rights;
 import net.donila.friend.platform.ClientOnly;
 import net.donila.friend.platform.Platform;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -23,7 +24,7 @@ public final class HomeSkillNetwork {
         network.s2c(State.TYPE, State.CODEC);
         network.onServer(Buy.TYPE, (buy, context) -> context.execute(() -> {
             String id = BoryaSkills.homeSkill(buy.index);
-            if (id != null && BoryaProgress.take2(id)) broadcast(context.server());
+            if (id != null && !Rights.guest(context.player()) && BoryaProgress.take2(id)) broadcast(context.server());
             else send(context.player(), snapshot());
         }));
         Platform.get().events().playerJoin((player, server) -> send(player, snapshot()));

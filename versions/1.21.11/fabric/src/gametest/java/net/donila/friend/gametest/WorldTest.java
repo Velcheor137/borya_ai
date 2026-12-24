@@ -1,6 +1,25 @@
 package net.donila.friend.gametest;
 
 import java.util.LinkedHashMap;
+import net.minecraft.network.chat.PlayerChatMessage;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.donila.friend.mind.Settings;
+import net.donila.friend.errand.Moment;
+import net.donila.friend.chat.Rights;
+import net.donila.friend.chat.Reply;
+import net.donila.friend.chat.BoryaChat;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Executors;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.nio.charset.StandardCharsets;
+import java.net.InetSocketAddress;
+import java.net.InetAddress;
+import java.io.UncheckedIOException;
+import java.io.IOException;
+import com.sun.net.httpserver.HttpServer;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonObject;
+import com.google.gson.Gson;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,6 +31,7 @@ import net.donila.friend.home.OwnChests;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.skills.SkillBook;
 import net.donila.friend.tape.Area;
+import net.donila.friend.task.DigSite;
 import net.donila.friend.tape.Blueprint;
 import net.donila.friend.tape.Clearing;
 import net.donila.friend.wheel.Wheel;
@@ -36,6 +56,9 @@ import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.HomeGuess;
 import java.util.ArrayList;
 import net.donila.friend.skills.Friendship;
+import net.donila.friend.life.Farm;
+import net.donila.friend.life.DigOrder;
+import net.donila.friend.life.HuntOrder;
 import net.donila.friend.life.Fence;
 import net.donila.friend.craft.Recipes;
 import java.util.function.BiConsumer;
@@ -53,6 +76,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.Item;
@@ -64,6 +88,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -884,6 +909,404 @@ public final class WorldTest {
                 check(h, borya.bag().countItem(Items.GOLDEN_CARROT) == 5, "не взял морковь, " + bag(borya));
                 succeed(spot);
             });
+        });
+    }
+
+    /** A model that thinks for half a second and answers what the test wants. */
+    private static HttpServer model(List<String> asked, AtomicInteger atOnce, AtomicInteger most) {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            server.setExecutor(Executors.newCachedThreadPool(run -> {
+                Thread thread = new Thread(run, "test model");
+                thread.setDaemon(true);
+                return thread;
+            }));
+            server.createContext("/", exchange -> {
+                most.accumulateAndGet(atOnce.incrementAndGet(), Math::max);
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                asked.add(body);
+                JsonObject json = JsonParser.parseString(body).getAsJsonObject();
+                String line = json.getAsJsonArray("messages").asList().getLast().getAsJsonObject().get("content").getAsString();
+                JsonObject words = new JsonObject();
+                words.addProperty("action", line.endsWith("за мной") ? "идти_за_игроком" : "просто_сказать");
+                words.addProperty("say", "Привет!");
+                JsonObject function = new JsonObject();
+                function.add("name", json.getAsJsonArray("tools").get(0).getAsJsonObject().getAsJsonObject("function").get("name"));
+                function.addProperty("arguments", words.toString());
+                try {
+                    Thread.sleep(500L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                atOnce.decrementAndGet();
+                byte[] answer = ("{\"choices\":[{\"message\":{\"tool_calls\":[{\"type\":\"function\",\"function\":" + function + "}]}}]}").getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, answer.length);
+                exchange.getResponseBody().write(answer);
+                exchange.close();
+            });
+            server.start();
+            return server;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void says(ServerPlayer who, String line) {
+        ServerMessageEvents.CHAT_MESSAGE.invoker().onChatMessage(PlayerChatMessage.unsigned(who.getUUID(), line), who, null);
+    }
+
+    @GameTest(maxTicks = 1200, environment = "mcfriend-gametest:friends")
+    public void hostAndFriendShareBorya(GameTestHelper h) {
+        batch(h, "friends");
+        Spot spot = new Spot(h, 26);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_HOE));
+        ServerPlayer host = player(spot, 1, HILL, 1);
+        ServerPlayer friend = player(spot, 11, HILL, 11);
+        List<String> asked = new CopyOnWriteArrayList<>();
+        AtomicInteger atOnce = new AtomicInteger();
+        AtomicInteger most = new AtomicInteger();
+        HttpServer model = model(asked, atOnce, most);
+        Settings settings = Settings.get();
+        Settings before = new Gson().fromJson(new Gson().toJson(settings), Settings.class);
+        settings.provider = "";
+        settings.enabled = true;
+        settings.chat = true;
+        settings.wordsOnlyModel = "";
+        settings.friendLines = 1;
+        settings.url = "http://127.0.0.1:" + model.getAddress().getPort() + "/v1/chat/completions";
+        Rights.testHost = host.getUUID();
+        Runnable end = () -> {
+            Rights.testHost = null;
+            settings.chat = before.chat;
+            settings.enabled = before.enabled;
+            settings.provider = before.provider;
+            settings.wordsOnlyModel = before.wordsOnlyModel;
+            settings.friendLines = before.friendLines;
+            settings.url = before.url;
+            model.stop(0);
+        };
+        h.runAfterDelay(80, () -> {
+            // The host stands beside him and the friend far away: he must go past the nearest player.
+            borya.stop();
+            borya.snapTo(spot.at(0, HILL, 0).getX() + 0.5, spot.at(0, HILL, 0).getY(), spot.at(0, HILL, 0).getZ() + 0.5);
+            says(host, "Боря, привет");
+            says(friend, "Боря, иди за мной");
+            says(friend, "ребята, пошли копать");
+        });
+        boolean[] came = new boolean[1];
+        h.onEachTick(() -> {
+            // Until his own question about armour is answered he goes with nobody.
+            if (borya.gear().wait2()) {
+                borya.gear().forNowSo(borya, host);
+            }
+            if (h.getTick() == 1190) {
+                end.run();
+                h.fail(Component.literal("запросов " + asked.size() + ", идёт следом " + borya.switched(Wheel.FOLLOWS) + ", за другом " + borya.calledBy(friend)
+                    + ", кнопка " + Wheel.answer(friend, borya, null).stream().filter(one -> one.id().equals("иди")).findFirst().orElse(null) + ", до друга " + borya.distanceTo(friend) + ", занят " + (borya.tasks().current() == null ? "ничем" : borya.tasks().current().name())));
+            }
+            if (came[0] || !borya.switched(Wheel.FOLLOWS) || borya.distanceTo(friend) > 5.0F) {
+                return;
+            }
+            came[0] = true;
+            try {
+                check(h, asked.size() == 2 && most.get() == 1, "запросов " + asked.size() + ", сразу " + most.get());
+                check(h, asked.get(0).contains("хозяин мира, в описании") && asked.get(1).contains("гость, в описании"), "модель не знает, кто говорит");
+                check(h, asked.get(1).contains(": Боря, привет"), "в разговоре нет реплики хозяина с именем");
+                check(h, asked.stream().noneMatch(one -> one.contains("ребята")), "чужой разговор ушёл модели");
+                check(h, borya.calledBy(friend) && !borya.calledBy(host), "не помнит, кто позвал");
+
+                Errands.walk(host, borya, Errand.Kind.COME, host.blockPosition(), "");
+                BoryaChat.pressed(friend, "стоп");
+                check(h, borya.errand() != null, "гость отменил поручение хозяина");
+                Errands.gift(host, borya);
+                BoryaChat.order(friend, new Reply.Call("ждать_здесь", 0, "", "", ""), Moment.of(friend));
+                check(h, borya.errand() != null && !borya.waits(), "гость забрал Борю посреди поручения");
+                check(h, Wheel.answer(friend, borya, null).stream().noneMatch(one -> one.may() && (one.id().equals("наш_дом") || one.id().equals("дерево"))), "гостю доступны чужие кнопки");
+                BoryaChat.pressed(host, "стоп");
+                check(h, borya.errand() == null, "хозяин не смог остановить");
+                BoryaChat.order(host, new Reply.Call("ждать_здесь", 0, "", "", ""), Moment.of(host));
+                check(h, borya.waits() && !borya.switched(Wheel.FOLLOWS), "хозяин не смог оставить ждать");
+                says(friend, "Боря, как дела");
+            } catch (RuntimeException e) {
+                end.run();
+                throw e;
+            }
+            h.runAfterDelay(30, () -> {
+                end.run();
+                check(h, asked.size() == 2, "ответил сверх предела");
+                succeed(spot);
+            });
+        });
+    }
+
+    private static final String WORK = "mcfriend-gametest:work";
+
+    /** A player left behind would draw to himself the Boryas of the tests that come after. */
+    private static void leaves(Spot spot) {
+        AABB all = new AABB(spot.at(0, 0, 0)).inflate(150.0);
+        spot.h().getLevel().getEntitiesOfClass(ServerPlayer.class, all).forEach(ServerPlayer::discard);
+        spot.h().getLevel().getEntitiesOfClass(BoryaEntity.class, all).forEach(BoryaEntity::discard);
+    }
+
+    @GameTest(maxTicks = 12000, environment = WORK)
+    public void buildsHisFarmWithWaterAndFence(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 40);
+        spot.hill();
+        day(h);
+        for (BlockPos p : BlockPos.betweenClosed(-3, HILL - 1, 8, -1, HILL - 1, 11)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), Blocks.WATER);
+        }
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.BUCKET), new ItemStack(Items.OAK_TRAPDOOR), new ItemStack(Items.OAK_FENCE, 45), new ItemStack(Items.OAK_FENCE_GATE),
+            new ItemStack(Items.STONE_HOE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.WHEAT_SEEDS, 48), new ItemStack(Items.MELON_SEEDS, 4), new ItemStack(Items.TORCH, 8));
+        player(spot, 0, HILL, -3);
+        Farm farm = borya.life().farm;
+        farm.begin(h.getLevel(), new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1));
+        h.succeedWhen(() -> {
+            ServerLevel world = h.getLevel();
+            Farm.Plot plot = farm.plot(world);
+            String now = "ступень " + plot.stage() + ", " + busy(borya) + ", не хватает «" + farm.lacks + "», " + bag(borya);
+            BlockState water = world.getBlockState(plot.water());
+            check(h, world.getFluidState(plot.water()).isSource() && water.is(Blocks.OAK_TRAPDOOR), "воды под люком нет: " + water + ", " + now);
+            int melons = 0;
+            for (BlockPos g : plot.cells()) {
+                int x = plot.x(g);
+                int z = plot.z(g);
+                BlockState up = world.getBlockState(g.above());
+                if (plot.fence(x, z)) {
+                    check(h, up.is(plot.gate(x, z) ? Blocks.OAK_FENCE_GATE : Blocks.OAK_FENCE), "забора нет в " + x + ", " + z + ": " + up + ", " + now);
+                } else if (plot.lane(x, z) && z != 0) {
+                    check(h, world.getBlockState(g).is(Blocks.DIRT_PATH), "дорожки нет в " + x + ", " + z + ", " + now);
+                } else if (plot.bed(x, z) && !up.is(Blocks.WHEAT)) {
+                    boolean room = up.isAir() && Farm.fruitPlace(x);
+                    check(h, up.is(Blocks.MELON_STEM) || room, "не посажено в " + x + ", " + z + ": " + up + ", " + now);
+                    melons += up.is(Blocks.MELON_STEM) ? 1 : 0;
+                }
+            }
+            check(h, melons == 4, "арбузов " + melons + ", " + now);
+            check(h, world.getEntitiesOfClass(ItemEntity.class, plot.frame().box().inflate(2.0)).isEmpty(), "на грядках что-то валяется");
+            check(h, world.getBlockState(spot.at(-2, HILL - 1, 9)).is(Blocks.WATER), "вычерпал пруд");
+            if (plot.stage() == 1) {
+                // As if a day had passed: now it may become bigger.
+                farm.grownDay = -1L;
+            }
+            check(h, plot.stage() == 2, "не расширил, " + now);
+            leaves(spot);
+        });
+    }
+
+    @GameTest(maxTicks = 600, environment = WORK)
+    public void doesNotTrampleTheBeds(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 41);
+        spot.hill();
+        BlockPos bed = spot.at(2, HILL - 1, 2);
+        // Wet: dry ground without a crop turns into dirt by itself.
+        BlockState wet = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
+        h.getLevel().setBlockAndUpdate(bed, wet);
+        BoryaEntity borya = borya(spot, spot.at(2, HILL + 2, 2));
+        player(spot, 6, HILL, 6);
+        int[] falls = new int[1];
+        h.onEachTick(() -> {
+            check(h, h.getLevel().getBlockState(bed).is(Blocks.FARMLAND), "грядку вытоптал на падении " + falls[0]);
+            if (h.getTick() % 40 == 39 && borya.onGround()) {
+                if (++falls[0] == 10) {
+                    succeed(spot);
+                    return;
+                }
+                h.getLevel().setBlockAndUpdate(bed, wet);
+                borya.snapTo(bed.getX() + 0.5, bed.getY() + 3.0, bed.getZ() + 0.5);
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 2400, environment = WORK)
+    public void takesWhatThePlayerPutIntoHisChest(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 42);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        // His own player beside him: otherwise he runs after the player of another test.
+        player(spot, 3, HILL, 3);
+        borya.bag().clearContent();
+        borya.stow(new ItemStack(Items.STONE_PICKAXE));
+        BlockPos where = spot.at(8, HILL, 8);
+        spot.put(8, HILL, 8, Blocks.CHEST);
+        OwnChests own = OwnChests.of(h.getLevel());
+        own.add(where);
+        ChestBlockEntity chest = (ChestBlockEntity)h.getLevel().getBlockEntity(where);
+        chest.setItem(0, new ItemStack(Items.COOKED_BEEF, 20));
+        chest.setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        chest.setItem(2, new ItemStack(Items.IRON_PICKAXE));
+        chest.setItem(3, new ItemStack(Items.WOODEN_PICKAXE));
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", " + bag(borya);
+            check(h, !own.at(where).content().isEmpty(), "в сундук не заглянул: " + now);
+            check(h, chest.countItem(Items.COOKED_BEEF) == 4, "еду не взял или взял всю, осталось " + chest.countItem(Items.COOKED_BEEF) + ": " + now);
+            check(h, chest.countItem(Items.COBBLESTONE) == 0, "блоки не взял: " + now);
+            check(h, chest.countItem(Items.IRON_PICKAXE) == 0, "кирку получше не взял: " + now);
+            check(h, chest.countItem(Items.WOODEN_PICKAXE) == 1, "взял кирку похуже: " + now);
+            check(h, own.at(where).content().getOrDefault("cobblestone", 0) == 0 && !own.at(where).content().isEmpty(), "не запомнил, что осталось: " + own.at(where).content());
+            leaves(spot);
+        });
+    }
+
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void bringsCobblestoneWhenAsked(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 43);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 5));
+        ServerPlayer you = player(spot, -4, HILL, -4);
+        borya.life().dig = new DigOrder(you.getUUID(), "cobblestone", 20, 5);
+        h.onEachTick(() -> {
+            int got = you.getInventory().countItem(Items.COBBLESTONE)
+                + h.getLevel().getEntitiesOfClass(ItemEntity.class, you.getBoundingBox().inflate(5.0), e -> e.getItem().is(Items.COBBLESTONE)).stream().mapToInt(e -> e.getItem().getCount()).sum();
+            if (borya.life().dig == null && got >= 20) {
+                check(h, borya.clearing() == null, "работа осталась висеть");
+                succeed(spot);
+            } else if (h.getTick() == 8990) {
+                leaves(spot);
+                h.fail(Component.literal("не принёс, у игрока " + got + ", просьба " + (borya.life().dig == null ? "снята" : borya.life().dig.step) + ", отказы: " + borya.refusals().words(h.getLevel().getGameTime())
+                    + ", " + (borya.clearing() == null ? busy(borya) : about(borya, borya.clearing())) + ", " + bag(borya)));
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 20, environment = WORK)
+    public void knowsWhatCanBeDug(GameTestHelper h) {
+        batch(h, "work");
+        for (Item item : List.of(Items.SAND, Items.GRAVEL, Items.ANDESITE, Items.CLAY_BALL, Items.DEEPSLATE, Items.TERRACOTTA)) {
+            check(h, !DigSite.sources(item).isEmpty(), "не знает, где копать " + item);
+        }
+        for (Item item : List.of(Items.OAK_PLANKS, Items.OAK_LEAVES, Items.CHEST, Items.WHITE_WOOL)) {
+            check(h, DigSite.sources(item).isEmpty(), "собрался копать " + item);
+        }
+        h.succeed();
+    }
+
+    private static Animal cow(Spot spot, int x, int z, String name) {
+        Animal cow = EntityType.COW.create(spot.h().getLevel(), EntitySpawnReason.COMMAND);
+        BlockPos at = spot.at(x, HILL, z);
+        cow.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        if (name != null) {
+            cow.setCustomName(Component.literal(name));
+        }
+        spot.h().getLevel().addFreshEntity(cow);
+        return cow;
+    }
+
+    @GameTest(maxTicks = 3000, environment = WORK)
+    public void huntsTheWildCowAndNotTheNamedOne(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 44);
+        spot.hill();
+        day(h);
+        // Wide enough that the cow is not knocked down from the hill together with the meat.
+        for (BlockPos p : BlockPos.betweenClosed(-20, HILL - 1, -20, 30, HILL - 1, 30)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), Blocks.DIRT);
+        }
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.STONE_SWORD));
+        ServerPlayer you = player(spot, -3, HILL, -3);
+        Animal pet = cow(spot, 2, 2, "Зорька");
+        Animal wild = cow(spot, 8, 8, null);
+        borya.life().hunt = new HuntOrder(you.getUUID(), "cow", 1);
+        h.onEachTick(() -> {
+            check(h, pet.isAlive() && pet.getHealth() == pet.getMaxHealth(), "тронул чужую корову");
+            int beef = you.getInventory().countItem(Items.BEEF)
+                + h.getLevel().getEntitiesOfClass(ItemEntity.class, you.getBoundingBox().inflate(5.0), e -> e.getItem().is(Items.BEEF)).size();
+            if (!wild.isAlive() && borya.life().hunt == null && beef > 0) {
+                succeed(spot);
+            } else if (h.getTick() == 2990) {
+                leaves(spot);
+                h.fail(Component.literal("охота не вышла: корова " + (wild.isAlive() ? "жива" : "убита") + ", мяса у игрока " + beef + ", просьба " + (borya.life().hunt == null ? "снята" : "ждёт") + ", "
+                    + busy(borya) + ", " + bag(borya)));
+            }
+        });
+    }
+
+    /** The blocks right under the lowest stairs have stayed behind, and now they are above him and in the way. */
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void digsWhatIsLeftUnderTheStairs(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 47);
+        spot.hill();
+        day(h);
+        BlockPos top = spot.at(0, HILL, 0);
+        Area pit = area(spot.at(2, HILL - 8, 2), spot.at(6, HILL - 1, 6));
+        Clearing dig = work(h, pit, null);
+        dig.plan(pit.plan(p -> p.getY() >= top.getY(), spot.at(-2, HILL, 4)));
+        Set<BlockPos> steps = dig.plan().steps();
+        for (int y = pit.bottom(); y <= pit.top(); y++) {
+            for (BlockPos c : pit.layer(y)) {
+                if (!steps.contains(c) && (y > pit.bottom() + 2 || !steps.contains(c.above()))) {
+                    h.getLevel().setBlockAndUpdate(c, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        BoryaEntity borya = borya(spot, spot.at(4, HILL - 8, 4), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SHOVEL));
+        player(spot, -4, HILL, -4);
+        borya.clearing(dig);
+        h.onEachTick(() -> {
+            if (borya.clearing() == null) {
+                check(h, solid(h, pit) == 0, "под ступеньками осталось " + solid(h, pit) + ": " + about(borya, dig));
+                check(h, borya.getY() >= top.getY() - 1.0, "не вылез из ямы: " + about(borya, dig));
+                succeed(spot);
+            } else if (h.getTick() == 8990) {
+                leaves(spot);
+                h.fail(Component.literal("не докопал: " + about(borya, dig) + ", " + bag(borya)));
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 4000, environment = WORK)
+    public void goesFarToTheWater(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 46);
+        spot.hill();
+        day(h);
+        for (BlockPos p : BlockPos.betweenClosed(-26, HILL - 2, -4, 41, HILL - 1, 10)) {
+            boolean pond = p.getY() == HILL - 1 && p.getX() >= 34 && p.getX() <= 39 && p.getZ() >= 0 && p.getZ() <= 5;
+            spot.put(p.getX(), p.getY(), p.getZ(), pond ? Blocks.WATER : Blocks.DIRT);
+        }
+        BoryaEntity borya = borya(spot, spot.at(-24, HILL, 2), new ItemStack(Items.FISHING_ROD));
+        player(spot, -24, HILL, 4);
+        borya.life().fishes = true;
+        h.onEachTick(() -> {
+            if (!h.getLevel().getEntitiesOfClass(BoryaBobber.class, borya.getBoundingBox().inflate(16.0)).isEmpty()) {
+                check(h, borya.getX() > spot.at(28, 0, 0).getX(), "забросил удочку не у того пруда: " + busy(borya));
+                succeed(spot);
+            } else if (h.getTick() == 3990) {
+                leaves(spot);
+                h.fail(Component.literal("до дальней воды не дошёл: " + busy(borya) + ", отказы: " + borya.refusals().words(h.getLevel().getGameTime())));
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 6000, environment = WORK)
+    public void goesFishingOfHisOwnAccord(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 45);
+        spot.hill();
+        day(h);
+        for (BlockPos p : BlockPos.betweenClosed(6, HILL - 2, 6, 11, HILL - 1, 11)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), Blocks.WATER);
+        }
+        BoryaEntity borya = borya(spot, spot.at(-3, HILL, -3), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.STICK, 3), new ItemStack(Items.STRING, 2));
+        player(spot, -4, HILL, -4);
+        borya.life().angler.soon(h.getLevel());
+        h.onEachTick(() -> {
+            boolean fishes = borya.tasks().current() != null && borya.tasks().current().name().equals("рыбачит для себя");
+            if (fishes && !h.getLevel().getEntitiesOfClass(BoryaBobber.class, borya.getBoundingBox().inflate(16.0)).isEmpty()) {
+                succeed(spot);
+            } else if (h.getTick() == 5990) {
+                leaves(spot);
+                h.fail(Component.literal("сам рыбачить не пошёл: " + busy(borya) + ", мастерит " + (borya.life().craft != null) + ", " + bag(borya)));
+            }
         });
     }
 }

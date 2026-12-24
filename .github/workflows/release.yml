@@ -278,6 +278,13 @@ jobs:
             fi
           fi
 
+          # Раздел этой версии из CHANGELOG.md важнее черновика.
+          changes="$(awk -v head="## $VER" '/^## / { on = ($0 == head); next } on' CHANGELOG.md)"
+          if [ -n "$changes" ]; then
+            echo "Берём текст из CHANGELOG.md"
+            printf '%s\n' "$changes" > "$notes"
+          fi
+
           body="$(mktemp)"
           {
             cat "$notes"

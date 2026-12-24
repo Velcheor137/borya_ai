@@ -2,6 +2,7 @@ package net.donila.friend.skills;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.donila.friend.chat.Rights;
 import net.donila.friend.platform.Platform;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -23,6 +24,11 @@ public final class SkillSync {
 
         Platform.get().network().onServer(SkillEdit.TYPE, (p, context) ->
                 context.server().execute(() -> {
+                    if (Rights.guest(context.player())) {
+                        // The points are the host's: the guest's window goes back to what is learned.
+                        send(context.player(), context.server());
+                        return;
+                    }
                     merge(p.data(), context.server().registryAccess());
                     broadcast(context.server(), true);
                 }));

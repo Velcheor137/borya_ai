@@ -3,6 +3,7 @@ package net.donila.friend.chat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** What Borya remembers for good. Kept in his own save data, so every world has its own list. */
 public final class Memories {
@@ -89,6 +90,11 @@ public final class Memories {
 
     /** Forgets by number, or by words when exactly one entry matches. */
     public Memory forget(int id, String words) {
+        return this.forget(id, words, m -> true);
+    }
+
+    /** @param mayForget what another player has told him is not for this one to erase */
+    public Memory forget(int id, String words, Predicate<Memory> mayForget) {
         List<Memory> fits = new ArrayList<>();
         if (id > 0) {
             this.list.stream().filter(m -> m.id() == id).forEach(fits::add);
@@ -101,6 +107,7 @@ public final class Memories {
                 }
             }
         }
+        fits.removeIf(mayForget.negate());
         if (fits.size() != 1) {
             return null;
         }

@@ -49,6 +49,12 @@ final class CraftDeeds {
         return item != null ? Recipes.id(item) : Recipes.potion(world, words);
     }
 
+    /** An order that waits for materials is dropped only by the one who made it or by the host. */
+    static boolean mayReplace(ServerPlayer player, BoryaEntity borya) {
+        CraftOrder now = borya.life().craft;
+        return now == null || !Rights.guest(player) || now.whose.equals(player.getUUID());
+    }
+
     private static Deeds.Outcome make(ServerPlayer player, BoryaEntity borya, Reply.Call call) {
         ServerLevel world = (ServerLevel)borya.level();
         String id = thing(world, call.choice());
@@ -62,6 +68,9 @@ final class CraftDeeds {
         CraftOrder now = borya.life().craft;
         if (now != null && !now.waits() && !now.cancelled) {
             return Deeds.refuse(player, borya, "Я ещё прошлое не доделал: " + Recipes.name(now.what) + ".", "Не сделано: он уже мастерит " + Recipes.name(now.what));
+        }
+        if (!mayReplace(player, borya)) {
+            return Deeds.refuse(player, borya, "Я уже обещал сделать " + Recipes.name(now.what) + ", жду материалы.", "Не сделано: Боря ждёт материалы для другого игрока");
         }
         String how = call.text().toLowerCase(Locale.ROOT);
         CraftOrder order = new CraftOrder(player.getUUID(), id, Math.max(1, call.number()),
@@ -79,6 +88,9 @@ final class CraftDeeds {
             spent.keySet().retainAll(CraftOrder.PRECIOUS);
             // Whoever brings diamonds for a pickaxe after «не хватает» has agreed to spend them.
             order.precious = !spent.isEmpty() || dear.missing().keySet().stream().anyMatch(CraftOrder.PRECIOUS::contains);
+            if (!spent.isEmpty() && Rights.guest(player)) {
+                return Deeds.refuse(player, borya, "На это уйдёт " + CraftOrder.words(spent) + ". Это пусть хозяин мира решает.", "Не сделано: ценное тратит только хозяин мира");
+            }
             if (!spent.isEmpty()) {
                 return MoreDeeds.ask(player, borya, "На это уйдёт " + CraftOrder.words(spent) + ". Делать?", () -> begin(player, borya, order, name, dear));
             }
@@ -156,8 +168,8 @@ final class CraftDeeds {
         if (!own.add(look)) {
             return Deeds.refuse(player, borya, "Куда мне столько сундуков!", "Не сделано: личных сундуков уже " + OwnChests.MOST);
         }
-        own.left(own.at(look), Treasures.names(Box.inside(world, look)));
-        return Deeds.say(player, borya, "Мой? Правда мой? Ура!", "У Бори появился личный сундук, работать из него он не будет");
+        // What lies there already is a present too: he goes and looks.
+        return Deeds.say(player, borya, "Мой? Правда мой? Ура!", "У Бори появился личный сундук: туда он носит находки, а что туда положит игрок, возьмёт себе");
     }
 
     private static Deeds.Outcome stash(ServerPlayer player, BoryaEntity borya, Reply reply) {

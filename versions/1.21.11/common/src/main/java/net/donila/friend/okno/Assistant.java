@@ -3,6 +3,7 @@ package net.donila.friend.okno;
 import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.chat.ChatText;
 import net.donila.friend.chat.Reply;
+import net.donila.friend.chat.Rights;
 import net.donila.friend.diagnostics.Report;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errand;
@@ -60,7 +61,7 @@ public final class Assistant {
                 }
             }
             case GIVE_SLOT -> {
-                if (borya != null) {
+                if (borya != null && !busy(player, borya)) {
                     Errands.giveSlot(player, borya, t.getIntOr("slot", -1), t.getIntOr("number", 0) == 1);
                 }
             }
@@ -92,16 +93,25 @@ public final class Assistant {
     /** A click on him with Shift: what is in the hand is for him, an empty hand sends him after the player or leaves him here. */
     public static void touched(ServerPlayer player, BoryaEntity borya) {
         if (player.getMainHandItem().isEmpty()) {
-            BoryaChat.order(player, new Reply.Call(borya.switched(Wheel.FOLLOWS) ? "ждать_здесь" : "идти_за_игроком", 0, "", "", ""), Moment.of(player));
+            BoryaChat.order(player, new Reply.Call(borya.switched(Wheel.FOLLOWS) && borya.calledBy(player) ? "ждать_здесь" : "идти_за_игроком", 0, "", "", ""), Moment.of(player));
         } else {
             hands(player, borya, player.getInventory().getSelectedSlot(), false);
         }
     }
 
+    /** A guest does not call him away from the work for somebody else. */
+    private static boolean busy(ServerPlayer player, BoryaEntity borya) {
+        ServerPlayer other = Rights.disturbs(player, borya);
+        if (other != null) {
+            BoryaChat.busy(player, borya, other);
+        }
+        return other != null;
+    }
+
     /** The player throws the thing, and he comes for it: thanks, tries on and refuses exactly as with any gift. */
     private static void hands(ServerPlayer player, BoryaEntity borya, int slot, boolean one) {
         ItemStack stack = slot < 0 || slot >= player.getInventory().getContainerSize() ? ItemStack.EMPTY : player.getInventory().getItem(slot);
-        if (!stack.isEmpty() && player.distanceTo(borya) <= THROWS * 4.0) {
+        if (!stack.isEmpty() && player.distanceTo(borya) <= THROWS * 4.0 && !busy(player, borya)) {
             player.drop(stack.split(one ? 1 : stack.getCount()), false, true);
             player.getInventory().setChanged();
             if (borya.errand() == null || borya.errand().kind != Errand.Kind.GIFT) {
@@ -133,7 +143,7 @@ public final class Assistant {
         t.putInt("slots", BoryaSkills.bagSlots());
         Task task = borya.tasks().current();
         t.putString("why", task == null ? "" : task.why(borya));
-        t.putBoolean("follows", borya.switched(Wheel.FOLLOWS));
+        t.putBoolean("follows", borya.switched(Wheel.FOLLOWS) && borya.calledBy(player));
         HomeMemory.Home home = borya.home().home();
         if (home != null && borya.level() instanceof ServerLevel world && OtherWorld.top(world)) {
             t.putString("home", HomeMemory.floor(world, home, borya.getBbHeight()).toShortString());

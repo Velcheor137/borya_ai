@@ -1,13 +1,15 @@
 package net.donila.friend.chat;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** One question of his that waits for «да» or «нет». Until then nothing is spent, broken or forgotten. In memory only. */
+/** One question of his to each player that waits for «да» or «нет». Until then nothing is spent, broken or forgotten. In memory only. */
 final class Confirm {
     static final String YES = "да";
     static final String NO = "нет";
@@ -15,7 +17,7 @@ final class Confirm {
     private static final Set<String> AGREES = Set.of("да", "ага", "угу", "давай", "конечно", "можно", "делай", "хорошо", "ок", "окей", "согласен", "согласна", "разрешаю", "yes");
     private static final Set<String> REFUSES = Set.of("нет", "не", "неа", "нельзя", "отмена", "передумал", "передумала", "no");
     private static final Set<String> FILLER = Set.of("ну", "надо", "да", "а", "пожалуйста", "ладно", "боря", "борь", "спасибо");
-    private static Ask asked;
+    private static final Map<UUID, Ask> asked = new HashMap<>();
 
     record Ask(UUID player, String question, Supplier<Deeds.Outcome> yes, Supplier<Deeds.Outcome> no, int until) {
     }
@@ -24,18 +26,24 @@ final class Confirm {
     }
 
     static void ask(Ask one) {
-        asked = one;
+        asked.put(one.player(), one);
     }
 
     static void clear() {
-        asked = null;
+        asked.clear();
+    }
+
+    static void clear(UUID player) {
+        asked.remove(player);
     }
 
     static Ask now(UUID player, int tick) {
-        if (asked != null && (tick > asked.until() || tick < asked.until() - TICKS)) {
-            asked = null;
+        Ask one = asked.get(player);
+        if (one != null && (tick > one.until() || tick < one.until() - TICKS)) {
+            asked.remove(player);
+            return null;
         }
-        return asked != null && asked.player().equals(player) ? asked : null;
+        return one;
     }
 
     /** A plain «да» or «нет» needs no model; {@code null} when the line says something else as well. */

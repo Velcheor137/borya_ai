@@ -22,7 +22,7 @@ versões para outros Minecraft estão em pausa; as últimas, sem essas funções
 
 ## Ligar o chat
 
-O chat funciona no modo de um jogador e vem desligado. É preciso ter sua própria chave da DeepSeek, OpenAI, OpenRouter ou de um
+O chat funciona no modo de um jogador e em um mundo que você abriu para amigos; vem desligado. É preciso ter sua própria chave da DeepSeek, OpenAI, OpenRouter ou de um
 serviço compatível; Ollama e LM Studio rodam no seu computador, sem chave. Nas configurações do mod, preencha "IA", depois
 ligue o chat com o Borya e verifique a conexão.
 
@@ -34,8 +34,9 @@ permitir. A chave fica em texto simples em `config/mcfriend.json`: não comparti
 - fabricar um item desde a matéria-prima, usando os baús de casa;
 - cavar e construir uma área dita em palavras ou marcada com a trena, copiar uma casa, deixar tudo como era;
 - lembrar lugares, seguir um acordo antes da luta, pescar com você, apostar;
+- trazer blocos dos arredores, procurar animais e caçar a seu pedido;
 - dizer por que recusou e qual habilidade melhorar;
-- por conta própria: recolher suas coisas depois da sua morte, inspecionar a casa, contar o dia, dar presentes.
+- por conta própria: recolher suas coisas depois da sua morte, inspecionar a casa, contar o dia, dar presentes, cuidar da própria fazenda, ir pescar.
 
 Ele espera um "да" (sim) antes de um trabalho grande e antes do que não dá para desfazer.
 

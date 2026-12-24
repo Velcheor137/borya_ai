@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import net.donila.friend.chat.ChatCheck;
 import net.donila.friend.client.glow.GlowConfigScreen;
+import net.donila.friend.mind.Settings;
 import net.donila.friend.platform.ClientOnly;
 import net.donila.friend.settings.AiProvider;
 import net.donila.friend.settings.AiSettings;
@@ -316,12 +317,17 @@ public final class ModSettingsScreen extends Screen {
     }
 
     private void initChat() {
-        place(5 * row + 68, true);
+        place(6 * row + 68, true);
         int x = innerX();
         int w = innerW();
         int y = contentY;
         y = toggle(x, y, w, "mcfriend.settings.chat.enabled", "mcfriend.settings.chat.enabled.hint",
             AiSettings::chat, AiSettings::toggleChat);
+        addHint(friendsLine(), button -> {
+            AiSettings.cycleFriends();
+            button.setMessage(friendsLine());
+        }, x, y, w, "mcfriend.settings.chat.friends.hint");
+        y += row;
         y = toggle(x, y, w, "mcfriend.settings.chat.eyes", "mcfriend.settings.chat.eyes.hint",
             AiSettings::eyes, AiSettings::toggleEyes);
         y = toggle(x, y, w, "mcfriend.settings.work", "mcfriend.settings.work.hint", AiSettings::notices, AiSettings::toggleNotices);
@@ -600,6 +606,12 @@ public final class ModSettingsScreen extends Screen {
             case FINISH -> remote ? REMOTE_STEPS : STEPS;
             case HUB, CHAT -> 1;
         };
+    }
+
+    private static Component friendsLine() {
+        int lines = Settings.get().friendLines;
+        return Component.translatable("mcfriend.settings.chat.friends", lines == 0 ? Component.translatable("mcfriend.settings.chat.friends.off")
+            : lines < 0 ? Component.translatable("mcfriend.settings.chat.friends.any") : Component.translatable("mcfriend.settings.chat.friends.hour", lines));
     }
 
     private static Component hearingLine() {

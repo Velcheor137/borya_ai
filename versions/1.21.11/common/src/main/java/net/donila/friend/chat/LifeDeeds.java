@@ -64,8 +64,12 @@ final class LifeDeeds {
             }
             case BET -> bet(player, borya, reply);
             case FISH -> {
+                if (!Fishing.makesRod(borya, player)) {
+                    yield Deeds.refuse(player, borya, "А удочка? Дай мне удочку. Или три палки и две нитки.", "Не сделано: удочки у Бори нет, и сделать её не из чего: нужны три палки и две нити");
+                }
                 if (!Fishing.hasRod(borya)) {
-                    yield Deeds.refuse(player, borya, "А удочка? Дай мне удочку.", "Не сделано: у Бори нет удочки");
+                    life.fishes = true;
+                    yield Deeds.say(player, borya, "Сейчас удочку смастерю — и пойду.", "Боря мастерит удочку, а потом пойдёт рыбачить");
                 }
                 life.fishes = true;
                 yield Deeds.say(player, borya, Deeds.spoken(reply, "На рыбалку? Бегу!"), deed.event);

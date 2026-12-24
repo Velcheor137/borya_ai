@@ -100,7 +100,8 @@ public final class ClearsArea implements Task {
     private long shiftTo;
     /** Everything above this layer is clear already. */
     private int from;
-    private boolean again;
+    /** How much was done when he last tried once more what he could not reach. */
+    private int dugBefore = -1;
     private long restTo;
     private long lookIn = -1L;
     private boolean may;
@@ -155,7 +156,7 @@ public final class ClearsArea implements Task {
                 this.later.clear();
                 this.tries.clear();
                 this.lacks = null;
-                this.again = false;
+                this.dugBefore = -1;
                 this.noBlocks = false;
                 this.loot.clear();
                 this.askedIn = -ASK_AGAIN;
@@ -396,7 +397,7 @@ public final class ClearsArea implements Task {
     }
 
     private BlockPos lootChest(BoryaEntity who, ServerLevel world) {
-        return Box.has(who.bag(), s -> this.loot.contains(s.getItem())) ? chestNear(who, world, this.job.area, ClearsArea::roomIn) : null;
+        return !this.job.quiet && Box.has(who.bag(), s -> this.loot.contains(s.getItem())) ? chestNear(who, world, this.job.area, ClearsArea::roomIn) : null;
     }
 
     private void chooseFilling(BoryaEntity who, ServerLevel world, long time) {
@@ -477,6 +478,10 @@ public final class ClearsArea implements Task {
             return;
         }
 
+        if (this.retries()) {
+            // Now, while the stairs are still there.
+            return;
+        }
         BlockPos last = steps.stream().filter(c -> !this.job.left.contains(c) && digs(world, c))
             .min(Comparator.comparingInt(BlockPos::getY)).orElse(null);
         if (last == null) {
@@ -640,6 +645,8 @@ public final class ClearsArea implements Task {
                 drops.forEach(s -> this.loot.add(s.getItem()));
                 this.job.was(at, state);
                 this.job.dug++;
+                // It may have been in the way to those above it.
+                this.later.keySet().removeIf(p -> p.closerThan(at, HAND));
                 if (wears && hand == who.getMainHandItem() && hand.isDamageableItem()) {
                     hand.hurtAndBreak(1, who, EquipmentSlot.MAINHAND);
                 }
@@ -713,8 +720,12 @@ public final class ClearsArea implements Task {
             // The stairs go away from the top: he must be on what is left of them.
             return !this.removes || in.getY() <= at.getY();
         }
-        int lowest = this.job.plan().steps().contains(at) && !this.lays ? at.getY() + 1 : this.job.plan().floors().getOrDefault(at, at.getY());
-        return in.getY() >= lowest && (this.lays || Dismantle.saw22(world, eye, at));
+        Map<BlockPos, Integer> floors = this.job.plan().floors();
+        boolean step = this.job.plan().steps().contains(at) && !this.lays;
+        int lowest = step ? at.getY() + 1 : floors.getOrDefault(at, at.getY());
+        // What has stayed behind under the stairs is taken from below, as long as the stairs lead out from there.
+        boolean below = !step && !this.lays && floors.getOrDefault(in, Integer.MAX_VALUE) <= in.getY();
+        return (in.getY() >= lowest || below) && (this.lays || Dismantle.saw22(world, eye, at));
     }
 
     private BlockPos standFor(BoryaEntity who, ServerLevel world, BlockPos at) {
@@ -822,15 +833,22 @@ public final class ClearsArea implements Task {
         return free;
     }
 
+    /** What could not be reached in the middle of the work is often easy at its end: again, as long as that brings something. */
+    private boolean retries() {
+        if (this.job.dug <= this.dugBefore || this.job.left.isEmpty()) {
+            return false;
+        }
+        this.dugBefore = this.job.dug;
+        this.job.left.clear();
+        this.tries.clear();
+        this.later.clear();
+        this.from = this.job.area.top();
+        return true;
+    }
+
     private void finish(BoryaEntity who, ServerLevel world) {
         Clearing now = this.job;
-        if (!this.again && !now.left.isEmpty()) {
-            // What could not be reached in the middle of the work is often easy at its end.
-            this.again = true;
-            now.left.clear();
-            this.tries.clear();
-            this.later.clear();
-            this.from = now.area.top();
+        if (this.retries()) {
             return;
         }
         who.notWanted(WANTS);
@@ -839,7 +857,7 @@ public final class ClearsArea implements Task {
         this.ended = true;
         McFriend.LOGGER.info("Боря: участок — готово: убрал {} из {}, не достал {}", now.dug, now.total, now.left.size());
         ServerPlayer you = player(who, now);
-        if (you == null || now.tidy) {
+        if (you == null || now.tidy || now.quiet) {
             return;
         }
         List<Component> parts = new ArrayList<>();

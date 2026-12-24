@@ -75,7 +75,7 @@ final class MoreDeeds {
     }
 
     static Deeds.Outcome answer(ServerPlayer player, Confirm.Ask asked, boolean yes) {
-        Confirm.clear();
+        Confirm.clear(player.getUUID());
         Marks.hide(player);
         return (yes ? asked.yes() : asked.no()).get();
     }

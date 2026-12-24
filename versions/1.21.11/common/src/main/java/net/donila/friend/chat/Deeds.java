@@ -19,6 +19,7 @@ import net.donila.friend.errand.Reminders;
 import net.donila.friend.errand.Things;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.OwnChests;
+import net.donila.friend.life.Farm;
 import net.donila.friend.module.emotecraft.BoryaGesture;
 import net.donila.friend.settings.AiSettings;
 import net.donila.friend.tape.TapeServer;
@@ -117,10 +118,10 @@ final class Deeds {
             case BUILD_SAMPLE -> borya.life().sample == null ? "образца нет, пусть игрок посмотрит на домик и попросит его запомнить" : "";
             case LEAD_TO, FORGET_PLACE -> borya.life().places.all().isEmpty() ? "ни одного места он ещё не запомнил" : "";
             case DREAM_DONE -> borya.life().dreams.words().isEmpty() ? "мечты ты ему ещё не рассказывал" : "";
-            case FISH -> Fishing.hasRod(borya) ? "" : "у него нет удочки";
-            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes ? "поручения сейчас нет" : "";
+            case FARM -> Farm.able() ? "" : "для своей фермы нужны навыки огорода и каменная мотыга, клавиша K";
+            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null ? "поручения сейчас нет" : "";
             case EMPTY_HAND -> borya.getMainHandItem().isEmpty() ? "в лапе ничего нет" : "";
-            case STASH -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет" : "";
+            case STASH, CHECK_CHEST -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет" : "";
             case LOOK -> AiSettings.canSee() ? "" : "Отсюда не разглядеть";
             default -> "";
         };
@@ -184,7 +185,7 @@ final class Deeds {
             lines.add("Недавно не вышло: " + refused + ".");
         }
         if (borya.switched(Wheel.FOLLOWS)) {
-            lines.add("Боря уже ходит за игроком следом.");
+            lines.add(borya.calledBy(player) ? "Боря уже ходит за игроком следом." : "Боря сейчас ходит следом за другим игроком.");
         }
         String craft = CraftDeeds.order(borya);
         if (!craft.isEmpty()) {
@@ -192,7 +193,8 @@ final class Deeds {
         }
         Errand errand = borya.errand();
         if (errand != null) {
-            lines.add("Поручение игрока сейчас: Боря " + errand.kind.word + (errand.what.isEmpty() ? "" : " (" + errand.what + ")") + ", взято " + errand.taken + ".");
+            ServerPlayer other = errand.whose.equals(player.getUUID()) ? null : player.level().getServer().getPlayerList().getPlayer(errand.whose);
+            lines.add("Поручение игрока" + (other == null ? "" : " " + other.getName().getString()) + " сейчас: Боря " + errand.kind.word + (errand.what.isEmpty() ? "" : " (" + errand.what + ")") + ", взято " + errand.taken + ".");
         } else if (borya.waits()) {
             lines.add("Боря стоит и ждёт на месте, как просил игрок.");
         }
@@ -229,6 +231,12 @@ final class Deeds {
     private static Outcome performs(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply, Moment moment) {
         Reply.Call call = reply.call();
         doing = deed;
+        String denied = Rights.denied(player, borya, deed);
+        if (!denied.isEmpty()) {
+            ServerPlayer other = Rights.disturbs(player, borya);
+            return denied.equals(Rights.FOR_ANOTHER) && other != null ? BoryaChat.busy(player, borya, other)
+                : refuse(player, borya, denied.equals(Rights.HOST_DECIDES) ? "Это пусть хозяин мира решает." : "Не могу, я сейчас с другим иду.", "Не сделано: " + denied);
+        }
         switch (deed) {
             case AREA, WEAR, TAKE_OFF, HOLD, EMPTY_HAND, LOOKS, SETTING, SKILL, BED, CONFIRM:
                 return MoreDeeds.perform(player, borya, deed, reply, moment);
@@ -238,6 +246,8 @@ final class Deeds {
                 return PlanDeeds.perform(player, borya, deed, reply, moment);
             case MAKE, YOUR_CHEST, NOT_YOUR_CHEST, STASH:
                 return CraftDeeds.perform(player, borya, deed, reply, moment);
+            case CHECK_CHEST, FARM, DIG, FIND_ANIMALS, HUNT:
+                return WorkDeeds.perform(player, borya, deed, reply, moment);
             case REST:
                 borya.rest();
                 return say(player, borya, reply.text().isEmpty() ? "Ладно, бросил." : reply.text(), deed.event);
@@ -270,7 +280,7 @@ final class Deeds {
             case COME:
                 return walk(player, borya, Errand.Kind.COME, player.blockPosition(), spoken(reply, "Иду."), deed.event);
             case FOLLOW:
-                if (borya.switched(Wheel.FOLLOWS)) {
+                if (borya.switched(Wheel.FOLLOWS) && borya.calledBy(player)) {
                     return say(player, borya, spoken(reply, "Да я и так за тобой."), "Боря и так ходит за игроком");
                 }
                 return pressButton(player, borya, deed, reply);
@@ -632,12 +642,16 @@ final class Deeds {
     /** Some deed for the player is still going on, so the next one has to wait. */
     static boolean busy(BoryaEntity borya) {
         Request wood = borya.firewood();
-        return borya.errand() != null || borya.life().craft != null && !borya.life().craft.waits() || borya.life().stash != null || wood != null && wood.go2() && !wood.oneself || borya.ownMine().inTrip() || borya.ownMine().preparing()
+        return borya.errand() != null || borya.life().dig != null || borya.life().hunt != null || borya.life().craft != null && !borya.life().craft.waits() || borya.life().stash != null || wood != null && wood.go2() && !wood.oneself || borya.ownMine().inTrip() || borya.ownMine().preparing()
             || borya.clearing() != null && !borya.clearing().paused || borya.life().plan != null && !borya.life().plan.paused || borya.foundFood() != null || borya.tasks().current() instanceof LeadHome;
     }
 
     /** «Стоп» works without the model and the network. */
     static String stop(ServerPlayer player, BoryaEntity borya, boolean waited) {
+        ServerPlayer other = Rights.disturbs(player, borya);
+        if (other != null) {
+            return BoryaChat.busy(player, borya, other).event();
+        }
         borya.hitch().gone();
         if (borya.errand() != null) {
             Errand left = borya.errand();
@@ -647,13 +661,17 @@ final class Deeds {
             return Deed.STOP_ERRAND.event;
         }
         borya.life().chores.clear();
+        if (WorkDeeds.stops(borya)) {
+            BoryaChat.speak(player, borya, "Ладно, бросил. Что добыл — у меня.");
+            return Deed.STOP_ERRAND.event;
+        }
         if (borya.life().fishes || borya.tasks().current() instanceof Fishing) {
             borya.life().fishes = false;
             borya.tasks().interrupted(borya, "игрок попросил");
             BoryaChat.speak(player, borya, "Ладно, сматываю удочку.");
             return "Боря закончил рыбачить";
         }
-        if (CraftDeeds.cancel(borya)) {
+        if (CraftDeeds.mayReplace(player, borya) && CraftDeeds.cancel(borya)) {
             BoryaChat.speak(player, borya, "Ладно, не делаю. Материалы у меня.");
             return "Боря бросил мастерить, материалы у него";
         }
@@ -712,7 +730,8 @@ final class Deeds {
     }
 
     private static Outcome forget(ServerPlayer player, BoryaEntity borya, Reply.Call call) {
-        Memories.Memory gone = borya.memories().forget(call.number(), call.text().isEmpty() ? call.choice() : call.text());
+        Memories.Memory gone = borya.memories().forget(call.number(), call.text().isEmpty() ? call.choice() : call.text(),
+            m -> !Rights.guest(player) || m.player() == null || m.player().equals(player.getUUID()));
         return gone == null
             ? say(player, borya, "Не пойму, что забыть. Спроси, что я помню.", "Ничего не забыто")
             : say(player, borya, "Забыл: " + gone.text(), "Запись удалена");

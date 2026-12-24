@@ -32,6 +32,8 @@ public final class Clearing {
     /** The time he has spent on it, in ticks. */
     public int spent;
     public boolean paused;
+    /** A part of another request: nothing is said about it, and what has been dug out stays in the bag. */
+    public boolean quiet;
     /** The block the area is filled with; without it he digs. */
     public Item fill;
     /** The filling is given up, only the temporary stairs are left to take away. */
@@ -95,6 +97,7 @@ public final class Clearing {
         t.putInt("kept", this.kept);
         t.putInt("spent", this.spent);
         t.putBoolean("paused", this.paused);
+        t.putBoolean("quiet", this.quiet);
         t.putLongArray("left", pack(this.left));
         t.put("was", Blueprint.pack(this.was));
         if (this.fill != null) {
@@ -125,6 +128,7 @@ public final class Clearing {
         c.kept = t.getIntOr("kept", 0);
         c.spent = t.getIntOr("spent", 0);
         c.paused = t.getBooleanOr("paused", false);
+        c.quiet = t.getBooleanOr("quiet", false);
         c.left.addAll(unpack(t, "left"));
         c.was.putAll(Blueprint.unpack(t.getListOrEmpty("was")));
         if (t.contains("fill")) {

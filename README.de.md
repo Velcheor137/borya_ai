@@ -22,7 +22,7 @@ es nur dort. Dateien für andere Minecraft-Versionen erscheinen vorerst nicht; d
 
 ## Chat einschalten
 
-Der Chat läuft im Einzelspieler und ist anfangs aus. Du brauchst einen eigenen Schlüssel von DeepSeek, OpenAI, OpenRouter oder
+Der Chat läuft im Einzelspieler und in einer Welt, die du für Freunde geöffnet hast; anfangs ist er aus. Du brauchst einen eigenen Schlüssel von DeepSeek, OpenAI, OpenRouter oder
 einem kompatiblen Dienst; Ollama und LM Studio laufen ohne Schlüssel auf deinem Rechner. Fülle in den Mod-Einstellungen „KI“ aus,
 schalte dann den Chat mit Borja ein und prüfe die Verbindung.
 
@@ -34,8 +34,9 @@ erlaubst. Der Schlüssel steht im Klartext in `config/mcfriend.json`: Gib diese 
 - einen Gegenstand vom Rohstoff an herstellen, mit dem Material aus den Truhen zu Hause;
 - einen Bereich ausheben oder bebauen, den du nennst oder mit dem Maßband markierst, ein Haus nachbauen, alles zurücksetzen;
 - sich Orte merken, Absprachen vor dem Kampf einhalten, mit dir angeln, wetten;
+- Blöcke in der Umgebung holen, Tiere suchen und auf deine Bitte jagen;
 - sagen, warum er etwas ablehnt und welche Fähigkeit hilft;
-- von sich aus: nach deinem Tod deine Sachen holen, nach dem Haus sehen, vom Tag erzählen, Geschenke machen.
+- von sich aus: nach deinem Tod deine Sachen holen, nach dem Haus sehen, vom Tag erzählen, Geschenke machen, eine eigene Farm anlegen, angeln gehen.
 
 Vor großen Arbeiten und vor allem, was sich nicht rückgängig machen lässt, wartet er auf dein „да“ (ja).
 
