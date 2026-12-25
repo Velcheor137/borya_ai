@@ -11,6 +11,25 @@ base {
 
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.maxhenkel.de/releases' } }
+        filter { includeGroup 'de.maxhenkel.voicechat' }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://repo.plasmoverse.com/releases' } }
+        filter { includeGroupByRegex 'su\\.plo.*' }
+    }
+    // Движок голоса выкладывают только файлами в релизах GitHub.
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = 'https://github.com/k2-fsa/sherpa-onnx/releases/download'
+                patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup 'com.k2fsa.sherpa' }
+    }
 }
 
 // Проверка в настоящем мире без игрока: ./gradlew runGameTest
@@ -30,6 +49,16 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+
+    // Голосовые чаты ставит игрок, мод сам смотрит, какой из них есть.
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.simple_voice_version}"
+    compileOnly("su.plo.voice.api:server:${project.plasmo_voice_version}") {
+        exclude group: 'su.plo.config'
+    }
+    // Голос: Java-часть и библиотеки для Windows и Linux лежат внутри мода.
+    ['jvm', 'native-lib-win-x64', 'native-lib-linux-x64'].each {
+        implementation include("com.k2fsa.sherpa:sherpa-onnx-${it}:${project.sherpa_version}")
+    }
 }
 
 // Общий код версии лежит в ../common, ресурсы — в корневом common.
@@ -37,7 +66,7 @@ sourceSets {
     main {
         java {
             srcDirs = ['src/main/java', '../common/src/main/java', '../modules/api/src/main/java'] +
-                    ['recovery', 'pingwheel', 'exposure', 'delight', 'create', 'boats', 'carryon', 'dynamictrees', 'patpat', 'handlight', 'adastra', 'emotecraft', 'combat'].collect { "../modules/${it}/java" }
+                    ['recovery', 'pingwheel', 'exposure', 'delight', 'create', 'boats', 'carryon', 'dynamictrees', 'patpat', 'handlight', 'adastra', 'emotecraft', 'combat', 'voice'].collect { "../modules/${it}/java" }
         }
         resources {
             srcDirs = ['src/main/resources', '../common/src/main/resources']

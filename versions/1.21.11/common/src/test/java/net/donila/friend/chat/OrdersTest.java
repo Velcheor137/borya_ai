@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -56,6 +57,16 @@ class OrdersTest {
             assertEquals(Boolean.FALSE, Confirm.answer(no), no);
         }
         for (String other : new String[] {"", "надо подумать", "да, но поглубже", "не знаю", "давай лучше стену 5 на 5", "сколько уже?"}) {
+            assertNull(Confirm.answer(other), other);
+        }
+    }
+
+    @Test
+    void agreesInOtherWordsToo() {
+        for (String yes : List.of("Спорим!", "ну давай, спорим", "по рукам", "Пошли, Боря", "идёт", "погнали")) {
+            assertEquals(Boolean.TRUE, Confirm.answer(yes), yes);
+        }
+        for (String other : List.of("не пошли", "пошли домой", "по дереву", "спорим на алмаз")) {
             assertNull(Confirm.answer(other), other);
         }
     }

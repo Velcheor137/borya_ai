@@ -33,6 +33,8 @@ public class Settings {
     public boolean notices = true;
     /** He speaks of the next goal in the game himself. */
     public boolean goals = true;
+    /** He says his lines aloud through a voice chat mod. */
+    public boolean voice = false;
     /** Models that refused a function or a picture when they were checked. */
     public String wordsOnlyModel = "";
     public String blindModel = "";

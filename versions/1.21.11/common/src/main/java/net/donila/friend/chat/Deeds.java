@@ -523,6 +523,11 @@ final class Deeds {
         return say(player, borya, played, "Выпало: " + played);
     }
 
+    static boolean may(ServerPlayer player, BoryaEntity borya, Deed deed) {
+        WheelShow.Answer button = button(Wheel.answer(player, borya, null), deed);
+        return button != null && button.may();
+    }
+
     /** The first usable button of the deed, or a grey one that explains the refusal. */
     private static WheelShow.Answer button(List<WheelShow.Answer> buttons, Deed deed) {
         WheelShow.Answer grey = null;
@@ -701,6 +706,7 @@ final class Deeds {
             return BoryaChat.busy(player, borya, other).event();
         }
         borya.hitch().gone();
+        borya.life().bet.rests();
         if (borya.errand() != null) {
             Errand left = borya.errand();
             borya.errand(null);

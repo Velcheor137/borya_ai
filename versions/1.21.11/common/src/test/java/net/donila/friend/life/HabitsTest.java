@@ -96,6 +96,23 @@ class HabitsTest {
     }
 
     @Test
+    void thePactMaySendHimToAttack() {
+        Pact pact = new Pact();
+        assertFalse(pact.attack());
+        assertTrue(pact.agree("не_лезть", "", 1) && pact.agree("нападать", "", 1));
+        assertTrue(pact.attack() && pact.allows("Зомби zombie", false, () -> false), "the last word counts");
+        CompoundTag t = new CompoundTag();
+        pact.save(t, null);
+        Pact again = new Pact();
+        again.load(t, null);
+        assertTrue(again.attack());
+        assertTrue(pact.agree("не_лезть", "", 1));
+        assertFalse(pact.attack());
+        assertTrue(again.agree("как_обычно", "", 1));
+        assertFalse(again.attack());
+    }
+
+    @Test
     void theBetIsCountedByTheMod() {
         assertNull(Bet.winner(5, 3, 0, false));
         assertNull(Bet.winner(5, 3, 10, false));

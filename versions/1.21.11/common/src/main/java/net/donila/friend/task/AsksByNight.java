@@ -1,11 +1,16 @@
 package net.donila.friend.task;
 
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.life.Life;
+import net.donila.friend.life.Pact;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
+import net.donila.friend.wheel.Wheel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.player.Player;
 
@@ -102,6 +107,7 @@ public final class AsksByNight implements Task {
                     if (willSay || who.tickCount >= this.sayTo) {
                         self.askedNights(who);
                         self.notify(who, this.you, "fight");
+                        this.invites(who);
                         McFriend.LOGGER
                             .info(
                                 "Боря: {} — прошусь тренироваться драться{}; ответа не жду, этой ночью сам не ложусь и держусь рядом",
@@ -111,6 +117,21 @@ public final class AsksByNight implements Task {
                     }
                 }
             }
+        }
+    }
+
+    /** Without an answer he stays near this night; «да» takes him along to look for monsters. */
+    private void invites(BoryaEntity who) {
+        if (this.you instanceof ServerPlayer player) {
+            BoryaChat.waits(player, who, "Пойдём вместе бить монстров?", () -> {
+                who.life().pact.agree(Pact.ATTACK, "", Life.day(who.level()));
+                who.called(player);
+                who.flip(Wheel.FOLLOWS, true);
+                return "Пошли! Я рядом.";
+            }, () -> {
+                who.mine().self().refusedNights();
+                return "Ладно, в другой раз.";
+            });
         }
     }
 

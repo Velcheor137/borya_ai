@@ -38,6 +38,17 @@ Without the chat Borya still lives his life: he obeys the wheel `R` and the wind
 and the next goal in the game. A picture from his eyes is sent only if you turn on “Borya may look”. The key is stored as plain text in `config/mcfriend.json`, so do not share that file.
 The key, the address and the model cannot be changed from the chat.
 
+## Borya's voice
+
+Borya can speak aloud. Install [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) or [Plasmo Voice](https://modrinth.com/mod/plasmo-voice),
+whichever you like: the mod finds out by itself which one is there. Then open the mod settings → **“Behavior”** → **“Speaks aloud”**.
+
+- The sound comes from Borya himself and is heard up to 32 blocks away, quieter with distance. His voice has its own volume slider in the voice mod.
+- The voice is downloaded the first time you turn it on, about 145 MB. After that it runs on your computer, offline.
+  The text of his lines is not sent anywhere to be voiced.
+- Friends hear him too if they have the same voice mod.
+- He speaks Russian, English, German, French, Portuguese and Japanese. Works on Windows and Linux.
+
 ## With friends
 
 Open the world to the network as usual. Everybody needs the same version of the mod, only the host needs a key.
@@ -153,6 +164,7 @@ is made for Russian.
 
 - He has no special tactics against blazes, ghasts and the dragon. In the Nether and the End he goes with you, fights as usual and does what you ask.
 - Chat on a dedicated server: it works only in a world opened from your own computer.
+- Borya speaks aloud but does not hear your voice yet: write to him in the chat.
 - Borya cannot enchant or build redstone machines, nor repair or upgrade enchanted things.
 - Part of what is new in 1.5.0 and 1.6.0 has been checked by tests and in a world without a player, but not by hand in the game. The
   fishing line, the windows and the look of buildings are worth a look of your own.
@@ -188,6 +200,7 @@ described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (both in Russian). G
 ## Authors and license
 
 Borya was created by **DoNila** ([the mod's channel](https://t.me/mcfriend_borya)), who holds the rights, see [LICENSE](LICENSE).
+The voice: the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) engine (Apache-2.0) and the [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) model (OpenRAIL-M).
 The author allowed the community to extend and port the mod on one condition: **do not make money from it**. The basis is in
 [`docs/AUTHOR_PERMISSION.md`](docs/AUTHOR_PERMISSION.md). So the mod is free, with no ads and no paid access.
 

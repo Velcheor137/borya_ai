@@ -44,6 +44,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * something is gone, and thinks of a chest when he has none.
  */
 public final class Treasures implements Task {
+    /** As much as he keeps of the harvest: less would send him to the chest after every few beds. */
+    private static final int SEEDS = 32;
     private static final Set<Item> LOVED = Set.of(
         Items.EMERALD, Items.AMETHYST_SHARD, Items.NAUTILUS_SHELL, Items.HEART_OF_THE_SEA, Items.ECHO_SHARD, Items.GOAT_HORN, Items.NAME_TAG, Items.ENCHANTED_BOOK,
         Items.TOTEM_OF_UNDYING, Items.ELYTRA, Items.RABBIT_FOOT, Items.PRISMARINE_CRYSTALS, Items.GLOW_BERRIES, Items.PHANTOM_MEMBRANE, Items.TURTLE_SCUTE, Items.ARMADILLO_SCUTE
@@ -199,7 +201,7 @@ public final class Treasures implements Task {
             for (int slot = 0; slot < box.getContainerSize(); slot++) {
                 Item seed = box.getItem(slot).getItem();
                 if (Farming.seed(box.getItem(slot))) {
-                    all.add(new Want(s -> s.is(seed), 1, 8));
+                    all.add(new Want(s -> s.is(seed), 1, SEEDS));
                 }
             }
         }
@@ -338,9 +340,15 @@ public final class Treasures implements Task {
             }
         });
         Map<String, Integer> took = new LinkedHashMap<>();
+        Set<String> sown = new HashSet<>();
         if (who.life().stash == null) {
             putsSpare(who, box);
             took.putAll(this.takes(who, box));
+            for (int slot = 0; slot < who.bag().getContainerSize(); slot++) {
+                if (Farming.seed(who.bag().getItem(slot))) {
+                    sown.add(who.bag().getItem(slot).getHoverName().getString());
+                }
+            }
         }
         long day = world.getDayTime() / 24000L;
         put.keySet().forEach(what -> own.remember(this.aim, what, day, who.life().foundAt(what, Where.word(world, who.blockPosition()))));
@@ -357,7 +365,9 @@ public final class Treasures implements Task {
             return;
         }
         if (you != null && !took.isEmpty()) {
-            BoryaChat.report(you, who, "Взял из своего сундука: " + words(took) + ".", "Боря взял из своего сундука: " + words(took));
+            // Seeds for the beds are his daily work, he does not talk about them each time.
+            boolean seeds = took.keySet().stream().allMatch(what -> sown.contains(what));
+            BoryaChat.report(you, who, seeds ? "" : "Взял из своего сундука: " + words(took) + ".", "Боря взял из своего сундука: " + words(took));
         }
         if (you != null && !put.isEmpty()) {
             BoryaChat.report(you, who, who.life().stash == null ? "" : "Спрятал: " + words(put) + ".", "Боря положил в свой сундук: " + words(put));

@@ -193,6 +193,10 @@ public final class Tasks {
         return this.current;
     }
 
+    Fight fight() {
+        return (Fight)this.all.stream().filter(Fight.class::isInstance).findFirst().orElseThrow();
+    }
+
     public Task pushesOut() {
         return this.pushesOut;
     }

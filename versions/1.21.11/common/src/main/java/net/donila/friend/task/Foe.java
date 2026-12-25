@@ -925,7 +925,7 @@ public final class Foe implements Task {
             return true;
         } else {
             return !(who.tasks().current() instanceof Foe task2)
-                ? who.enemy().noticed2(m)
+                ? who.enemy().noticed2(m) || Follow.onPrepMove(who) && who.enemy().saw2(m)
                 : task2.step2 != Foe.Step.LOOK && task2.step2 != Foe.Step.LOOKED_AROUND || task2.watchedUntil(who, 1);
         }
     }

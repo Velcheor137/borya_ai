@@ -148,7 +148,17 @@ public final class AsksHimself {
     }
 
     public boolean trainingNights(BoryaEntity who) {
-        return this.nightsRequestWord >= 0L && who.level() instanceof ServerLevel world3 && this.nightsRequestWord == day(world3) && Sleep.nights(world3);
+        return who.level() instanceof ServerLevel world3 && Sleep.nights(world3)
+            && (this.nightsRequestWord >= 0L && this.nightsRequestWord == day(world3) || who.life().pact.attack());
+    }
+
+    /** He looks for a fight himself: a night of training, or it was agreed so. */
+    boolean seeks(BoryaEntity who) {
+        return (who.life().pact.attack() || this.trainingNights(who)) && youNearby(who) != null;
+    }
+
+    void refusedNights() {
+        this.nightsRequestWord = -1L;
     }
 
     public boolean wantedBrawl(BoryaEntity who) {

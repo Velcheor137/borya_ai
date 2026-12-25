@@ -9,6 +9,7 @@ import java.util.UUID;
 import net.donila.friend.chat.Rights;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.McFriend;
+import net.donila.friend.life.Bet;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errands;
 import net.donila.friend.module.recovery.RecoveryModule;
@@ -860,6 +861,9 @@ public final class Wheel {
         WheelShow.Answer answer = answer(player, borya, bed).stream().filter(o -> o.id().equals(id)).findFirst().orElse(null);
         if (answer != null && answer.may()) {
             borya.waitsTo(0L);
+            if (!Bet.works(answer.id())) {
+                borya.life().bet.rests();
+            }
             if (RecoveryModule.isChoice(answer.id())) return RecoveryModule.choice(player, borya, answer.id());
             switch (answer.id()) {
                 case "иди":

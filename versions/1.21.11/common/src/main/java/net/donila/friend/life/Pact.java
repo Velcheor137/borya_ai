@@ -26,6 +26,7 @@ public final class Pact implements Part {
     public static final String AWAY = "не_лезть";
     public static final String SPARE = "не_трогать";
     public static final String USUAL = "как_обычно";
+    public static final String ATTACK = "нападать";
     private static final double BESIDE = 8.0;
     private static final int OVER = 5;
     private static final int HARD = 4;
@@ -33,6 +34,7 @@ public final class Pact implements Part {
     private String weapon = "";
     private boolean near;
     private boolean away;
+    private boolean attack;
     private final List<String> spared = new ArrayList<>();
     private long day = -1L;
     private int quiet = -1;
@@ -46,7 +48,14 @@ public final class Pact implements Part {
         switch (word) {
             case BOW, SWORD -> this.weapon = word;
             case NEAR -> this.near = true;
-            case AWAY -> this.away = true;
+            case AWAY -> {
+                this.away = true;
+                this.attack = false;
+            }
+            case ATTACK -> {
+                this.attack = true;
+                this.away = false;
+            }
             case SPARE -> {
                 if (whom.isBlank()) {
                     return false;
@@ -66,7 +75,13 @@ public final class Pact implements Part {
         this.weapon = "";
         this.near = false;
         this.away = false;
+        this.attack = false;
         this.spared.clear();
+    }
+
+    /** He goes for the monsters himself and does not wait to be attacked. */
+    public boolean attack() {
+        return this.attack;
     }
 
     public boolean sword() {
@@ -100,6 +115,9 @@ public final class Pact implements Part {
         }
         if (this.away) {
             all.add("сам в драку не лезет");
+        }
+        if (this.attack) {
+            all.add("рядом с игроком сам нападает на монстров");
         }
         if (!this.spared.isEmpty()) {
             all.add("не трогает: " + String.join(", ", this.spared));
@@ -157,6 +175,7 @@ public final class Pact implements Part {
         p.putString("weapon", this.weapon);
         p.putBoolean("near", this.near);
         p.putBoolean("away", this.away);
+        p.putBoolean("attack", this.attack);
         p.putString("spared", String.join(";", this.spared));
         p.putLong("day", this.day);
         t.put("pact", p);
@@ -169,6 +188,7 @@ public final class Pact implements Part {
         this.weapon = p.getStringOr("weapon", "");
         this.near = p.getBooleanOr("near", false);
         this.away = p.getBooleanOr("away", false);
+        this.attack = p.getBooleanOr("attack", false);
         String spared = p.getStringOr("spared", "");
         if (!spared.isEmpty()) {
             this.spared.addAll(List.of(spared.split(";")));

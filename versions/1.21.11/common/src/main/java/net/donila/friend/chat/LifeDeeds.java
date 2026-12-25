@@ -105,8 +105,11 @@ final class LifeDeeds {
         if (kind == null) {
             return Deeds.refuse(player, borya, "На такое не спорю. Давай на руду, дрова или монстров.", "Не сделано: спорить можно только на руду, дрова и монстров");
         }
-        Deeds.Outcome said = Deeds.say(player, borya, Deeds.spoken(reply, "По рукам!"), "Боря спорит с игроком: " + kind.word + (call.number() > 0 ? ", до " + call.number() : ", двадцать минут"));
-        bet.begin(borya, player, kind, Math.min(call.number(), MOST), ChatText.shorten(call.text(), LONGEST));
-        return said;
+        // His own offer is answered by this.
+        Confirm.clear(player.getUUID());
+        if (!bet.begin(borya, player, kind, Math.min(call.number(), MOST), ChatText.shorten(call.text(), LONGEST))) {
+            return new Deeds.Outcome("", "Не сделано: спор не начат, такая работа у Бори сейчас не выходит", false);
+        }
+        return Deeds.say(player, borya, Deeds.spoken(reply, "По рукам!"), "Боря спорит с игроком: " + kind.word + (call.number() > 0 ? ", до " + call.number() : ", двадцать минут"));
     }
 }

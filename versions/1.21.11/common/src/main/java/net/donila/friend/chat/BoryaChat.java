@@ -27,6 +27,7 @@ import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.task.Foe;
 import net.donila.friend.wheel.Wheel;
+import net.donila.friend.voice.Voice;
 import net.donila.friend.wheel.WheelShow;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
@@ -242,7 +243,7 @@ public final class BoryaChat {
         }
         MinecraftServer server = player.level().getServer();
         if (Rights.alone(server)) {
-            return active(player) || Wheel.waitAnswer(borya);
+            return active(player) || Wheel.waitAnswer(borya) || Confirm.now(player.getUUID(), server.getTickCount()) != null;
         }
         return Confirm.answer(line) != null && (Confirm.now(player.getUUID(), server.getTickCount()) != null || Wheel.waitAnswer(borya) && hears(player, borya));
     }
@@ -295,7 +296,7 @@ public final class BoryaChat {
     }
 
     /** An order from the window: the same deed as from the chat, only without the model. */
-    public static void order(ServerPlayer player, Reply.Call call, Moment where) {
+    public static boolean order(ServerPlayer player, Reply.Call call, Moment where) {
         BoryaEntity borya = Wheel.nearest2(player);
         String silent = borya == null ? "Боря далеко и не слышит" : silent(borya);
         Deed deed = Deed.of(call.action());
@@ -309,7 +310,9 @@ public final class BoryaChat {
             if (talked.contains(player.getUUID())) {
                 remember(player, "", outcome.said(), outcome.event());
             }
+            return outcome.done();
         }
+        return false;
     }
 
     public static ListTag orders(ServerPlayer player, BoryaEntity borya) {
@@ -428,18 +431,41 @@ public final class BoryaChat {
     /**
      * A question of his own with «да» and «нет». Not while he is talking or waiting for another answer.
      *
-     * @param yes does it and returns what he says then
+     * @param yes does it and returns what he says then, or an empty string when he could not and has said why
      */
     public static boolean offer(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes) {
         if (thinks() || steps != null || !silent(borya).isEmpty() || Wheel.waitAnswer(borya) || Confirm.now(player.getUUID(), player.level().getServer().getTickCount()) != null) {
             return false;
         }
-        Deeds.Outcome asked = MoreDeeds.ask(player, borya, question, () -> Deeds.say(player, borya, yes.get(), "Игрок согласился, Боря делает: " + question));
+        Deeds.Outcome asked = MoreDeeds.ask(player, borya, question, () -> {
+            String said = yes.get();
+            return said.isEmpty() ? new Deeds.Outcome("", "Игрок согласился, но Боря сейчас не может и не делает: " + question, false)
+                : Deeds.say(player, borya, said, "Игрок согласился, Боря делает: " + question);
+        });
         if (talked.contains(player.getUUID())) {
             remember(player, "", asked.said(), asked.event());
             begin(player);
         }
         return true;
+    }
+
+    /** He has asked with a ready line of his own: the player may answer «да» or «нет», and the model knows what he waits for. */
+    public static void waits(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes, Supplier<String> no) {
+        int now = player.level().getServer().getTickCount();
+        if (!Settings.get().chat || Confirm.now(player.getUUID(), now) != null) {
+            return;
+        }
+        Confirm.ask(new Confirm.Ask(player.getUUID(), question, () -> Deeds.say(player, borya, yes.get(), "Игрок согласился: " + question),
+            () -> Deeds.say(player, borya, no.get(), "Игрок отказался: " + question), now + Confirm.TICKS));
+        buttons(player, Confirm.YES, Confirm.NO);
+        if (talked.contains(player.getUUID())) {
+            remember(player, "", "", "Боря спросил и ждёт ответа: " + question);
+        }
+    }
+
+    /** Whether he could do it now if he were asked to. */
+    public static boolean may(ServerPlayer player, BoryaEntity borya, String action) {
+        return Deeds.may(player, borya, Deed.of(action));
     }
 
     /**
@@ -788,6 +814,7 @@ public final class BoryaChat {
                     write(near, borya, text);
                 }
             }
+            Voice.say(borya, text, PlayerLanguage.code(player));
             borya.bubble().talk(text);
         }
     }
@@ -795,13 +822,21 @@ public final class BoryaChat {
     /** His own ready lines: everyone near reads them in their own language, with the talk turned off too. */
     public static void echo(BoryaEntity borya, Lines.Phrase phrase) {
         if (borya.level() instanceof ServerLevel world) {
+            ServerPlayer closest = null;
             for (ServerPlayer player : world.players()) {
                 if (hears(player, borya) || active(player) && Wheel.nearest2(player) == borya) {
                     String text = phrase.textFor(PlayerLanguage.code(player));
                     if (!text.isEmpty()) {
                         write(player, borya, text);
+                        if (closest == null || player.distanceTo(borya) < closest.distanceTo(borya)) {
+                            closest = player;
+                        }
                     }
                 }
+            }
+            if (closest != null) {
+                String language = PlayerLanguage.code(closest);
+                Voice.say(borya, phrase.textFor(language), language);
             }
         }
     }

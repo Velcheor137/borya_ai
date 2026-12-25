@@ -258,7 +258,8 @@ public final class FarmSite {
             if (!ground.is(BlockTags.DIRT) && !(let && soil(ground)) && !puddle) {
                 return no("тут не земля, а " + name(ground), g.atY(top));
             }
-            if (home != null && BoryaBed.inHome(home, g.above())) {
+            // The yard belongs to the home too, and a place the player has given is his to give: the house itself stands in the way as blocks.
+            if (!let && home != null && BoryaBed.inHome(home, g.above())) {
                 return no("это уже дом", g);
             }
             if ((top != y || puddle) && ++uneven > most) {

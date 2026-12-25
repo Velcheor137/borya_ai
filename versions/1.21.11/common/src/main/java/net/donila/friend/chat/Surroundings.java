@@ -21,6 +21,7 @@ import net.donila.friend.perception.Ears;
 import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.tape.Blueprint;
+import net.donila.friend.task.Fight;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.OtherWorld;
 import net.donila.friend.task.Sights;
@@ -145,6 +146,10 @@ final class Surroundings {
         lines.add(skills());
         if (Foe.nearbyDangerous(who)) {
             lines.add("Рядом опасность!");
+        }
+        String fight = Fight.words(who);
+        if (!fight.isEmpty()) {
+            lines.add(fight + ".");
         }
         lines.add("Игрок: " + place(who, player.position()) + ". Если смотреть от игрока, Боря "
             + side(player.position(), player.getYHeadRot(), who.position()) + ", блоков до него: " + Math.round(player.distanceTo(who)) + ".");

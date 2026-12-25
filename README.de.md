@@ -36,6 +36,7 @@ erlaubst. Der Schlüssel steht im Klartext in `config/mcfriend.json`: Gib diese 
 - sich Orte merken, Absprachen vor dem Kampf einhalten, mit dir angeln, wetten;
 - Blöcke in der Umgebung holen, Tiere suchen und auf deine Bitte jagen;
 - sagen, warum er etwas ablehnt und welche Fähigkeit hilft;
+- laut sprechen, wenn Simple Voice Chat oder Plasmo Voice installiert ist (Einstellungen der Mod, Verhalten);
 - von sich aus: nach deinem Tod deine Sachen holen, nach dem Haus sehen, vom Tag erzählen, Geschenke machen, eine eigene Farm anlegen, angeln gehen.
 
 Vor großen Arbeiten und vor allem, was sich nicht rückgängig machen lässt, wartet er auf dein „да“ (ja).

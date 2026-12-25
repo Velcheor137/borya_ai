@@ -5,6 +5,7 @@ import net.donila.friend.platform.Mc;
 import net.donila.friend.platform.Platform;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -114,6 +115,10 @@ public final class Fight implements Task {
     public static final int RARELY = 3;
     private Mob goals2;
     private boolean beat;
+    private static final int THROWN_TOLD = 2400;
+    /** Why he has broken off the last fight, in Russian. */
+    private String thrown = "";
+    private long thrownIn;
     private boolean ended;
     private long withBeatIn = -1L;
     private long drawstringWith;
@@ -330,9 +335,53 @@ public final class Fight implements Task {
     }
 
     private Mob whomGen(BoryaEntity who) {
-        Mob target = fightTarget(who);
+        Mob found = fightTarget(who);
+        Mob target = found == null ? prey(who) : found;
         return IntegrationWorld.dangerous(target)
             || target != null && net.donila.friend.module.ZombieAwarenessModule.retreat(who, target) ? null : target;
+    }
+
+    /** When he looks for a fight himself: the nearest monster he can manage, not far from the player. */
+    private static Mob prey(BoryaEntity who) {
+        if (!who.mine().self().seeks(who)) {
+            return null;
+        }
+        Player you = who.level().getNearestPlayer(who, ON_PREP_BORYA);
+        return who.enemy().angry2().stream()
+            .filter(m -> m instanceof Enemy && !(m instanceof NeutralMob) && m.isAlive() && m.distanceTo(who) <= ON_PREP_BORYA && you != null && m.distanceTo(you) <= ON_PREP_BORYA
+                && who.enemy().saw2(m) && Confidence.canManage(who, m))
+            .min(Comparator.comparingDouble(m -> m.distanceToSqr(who))).orElse(null);
+    }
+
+    /** What the model has to know about the enemies beside him: whom he fights, or why he does not. */
+    public static String words(BoryaEntity who) {
+        List<String> all = new ArrayList<>();
+        if (who.mine().self().trainingNights(who)) {
+            all.add("Этой ночью Боря хочет драться с монстрами вместе с игроком");
+        }
+        Mob near = who.enemy().aim(who) != null ? who.enemy().aim(who) : who.enemy().nearest2(who, ON_PREP_BORYA);
+        if (who.tasks().current() instanceof Fight fight && fight.goals2 != null) {
+            all.add("Боря сейчас дерётся, враг: " + fight.goals2.getName().getString());
+        } else if (near != null) {
+            String why = refuses(who, near);
+            all.add("Рядом враг: " + near.getName().getString() + ". Боря с ним сейчас не дерётся" + (why.isEmpty() ? "" : ", потому что " + why));
+        }
+        Fight last = who.tasks().fight();
+        if (!last.thrown.isEmpty() && who.level().getGameTime() - last.thrownIn < THROWN_TOLD) {
+            all.add("Недавно Боря сам бросил драку и отбежал, потому что " + last.thrown);
+        }
+        return String.join(". ", all);
+    }
+
+    private static String refuses(BoryaEntity who, Mob m) {
+        Mob hard = Confidence.tooHard(who, m);
+        return !(always || OpenSkills.fight()) ? "навык боя не открыт, он открывается в окне навыков (клавиша K)"
+            : who.getTags().contains(WITHOUT_BRAWL) ? "драться ему запретили"
+            : Tiredness.tired(who) ? "слишком устал"
+            : who.wounded() ? "ранен"
+            : hard != null ? hard.getName().getString() + " ему пока не по силам" + (hard instanceof Creeper || Enemies.group(hard).equals("скелет") ? ", для таких нужен навык в ветке боя" : "")
+            : !who.life().pact.allows(who, m) ? "такой уговор с игроком"
+            : !Confidence.canManage(who, m) ? "врагов слишком много для его меча, щита и брони" : "";
     }
 
     private Mob fightTarget(BoryaEntity who) {
@@ -1553,6 +1602,9 @@ public final class Fight implements Task {
 
     private void throwName(BoryaEntity who, Mob m, boolean offFromHit) {
         this.ended = true;
+        String why = refuses(who, m);
+        this.thrown = why.isEmpty() ? "ему сильно досталось" : why;
+        this.thrownIn = who.level().getGameTime();
         long now2 = who.level().getGameTime();
         this.notTakeTo = now2 + 100L;
         this.runBehindBackNWith = now2;

@@ -121,8 +121,10 @@ final class Confidence {
         double most = goals2 == null ? 0.0 : howMany(who, goals2);
         Enemies enemy = who.enemy();
 
+        boolean seeks = who.mine().self().seeks(who);
+
         for (Mob m : enemy.angry2()) {
-            if (m.isAlive() && m != goals2 && !(m.distanceTo(who) > 16.0) && enemy.know(m)) {
+            if (m.isAlive() && m != goals2 && !(m.distanceTo(who) > 16.0) && enemy.know(m) && counts(who, m, seeks)) {
                 sum += howMany(who, m);
                 most = Math.max(most, howMany(who, m));
             }
@@ -130,6 +132,19 @@ final class Confidence {
 
         sum = goals2 == null ? sum : sum + howMany(who, goals2);
         return Gear.canSpan(who) ? most + (sum - most) * 0.6666666666666666 : sum;
+    }
+
+    /** When he has gone out to fight beside the player, those who are busy with somebody else are no reason to run. */
+    private static boolean counts(BoryaEntity who, Mob m, boolean seeks) {
+        return !seeks || Threat.onPrepWhomGen(m) == who || Enemies.hisses(m);
+    }
+
+    /** The one near him that he cannot fight yet at all, or {@code null}. */
+    static Mob tooHard(BoryaEntity who, Mob goals2) {
+        boolean all = Gear.netheriteAll(who);
+        boolean seeks = who.mine().self().seeks(who);
+        return weight(goals2, all) >= NEVER ? goals2 : who.enemy().angry2().stream()
+            .filter(m -> m.isAlive() && m.distanceTo(who) <= COUNTS && who.enemy().know(m) && counts(who, m, seeks) && weight(m, all) >= NEVER).findFirst().orElse(null);
     }
 
     private static double howMany(BoryaEntity who, Mob m) {

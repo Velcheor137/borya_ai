@@ -45,6 +45,7 @@ import net.donila.friend.task.DigSite;
 import net.donila.friend.tape.Blueprint;
 import net.donila.friend.tape.Clearing;
 import net.donila.friend.tape.FarmOrders;
+import net.donila.friend.task.Fight;
 import net.donila.friend.task.FarmSite;
 import net.donila.friend.task.OwnFarm;
 import net.donila.friend.box.Box;
@@ -115,6 +116,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -2193,6 +2195,129 @@ public final class WorldTest {
             } else if (h.getTick() == 5990) {
                 leaves(spot);
                 h.fail(Component.literal("сам рыбачить не пошёл: " + busy(borya) + ", мастерит " + (borya.life().craft != null) + ", " + bag(borya)));
+            }
+        });
+    }
+
+    /** He has been asked along to fight: he goes for a monster that does nothing to him, though one he cannot manage stands near, and the player walks on. */
+    @GameTest(maxTicks = 900, environment = "mcfriend-gametest:fight")
+    public void attacksHimselfWhenHeWasAskedToFight(GameTestHelper h) {
+        batch(h, "fight");
+        Spot spot = new Spot(h, 68);
+        spot.hill();
+        ServerLevel world = h.getLevel();
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.IRON_SWORD));
+        ServerPlayer you = player(spot, 1, HILL, 1);
+        OpenSkills.closesBranch("fight");
+        world.getServer().setDifficulty(Difficulty.NORMAL, true);
+        world.setDayTime(14000L);
+        Mob zombie = EntityType.ZOMBIE.create(world, EntitySpawnReason.COMMAND);
+        Mob skeleton = EntityType.SKELETON.create(world, EntitySpawnReason.COMMAND);
+        BlockPos[] at = {spot.at(9, HILL, 3), spot.at(4, HILL, 12)};
+        for (Mob m : List.of(zombie, skeleton)) {
+            BlockPos p = at[m == zombie ? 0 : 1];
+            m.setNoAi(true);
+            m.setPersistenceRequired();
+            m.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 90.0F, 0.0F);
+            world.addFreshEntity(m);
+        }
+        Runnable end = () -> {
+            world.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+            SkillBook.ALL.forEach(node -> OpenSkills.opens2(node.branch(), node.id()));
+        };
+        h.onEachTick(() -> {
+            if (h.getTick() == 200) {
+                boolean left = zombie.getHealth() == zombie.getMaxHealth();
+                BoryaChat.order(you, new Reply.Call("уговор_боя", 0, "нападать", "", ""), Moment.of(you));
+                check(h, left && borya.life().pact.attack(), "полез в драку без уговора или уговор не принят");
+                BlockPos on = spot.at(5, HILL, 3);
+                you.snapTo(on.getX() + 0.5, on.getY(), on.getZ() + 0.5);
+            } else if (h.getTick() > 200 && !zombie.isAlive()) {
+                check(h, skeleton.isAlive(), "полез на скелета без навыка");
+                end.run();
+                succeed(spot);
+            } else if (h.getTick() == 890) {
+                end.run();
+                h.fail(Component.literal("сам не напал: " + busy(borya) + ", у зомби " + zombie.getHealth() + ", " + Fight.words(borya)));
+            }
+        });
+    }
+
+    /** The yard of the home reaches over the place by the farm: that is no wall, the player gives it. */
+    @GameTest(maxTicks = 6000, environment = WORK)
+    public void makesHisFarmWiderInTheYard(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 69);
+        spot.hill();
+        day(h);
+        for (BlockPos p : BlockPos.betweenClosed(-16, HILL - 3, -16, 24, HILL - 1, 24)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), p.getY() == HILL - 1 ? Blocks.DIRT : Blocks.STONE);
+        }
+        ServerLevel world = h.getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(-3, HILL - 1, -8, -1, HILL - 1, -6)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), Blocks.WATER);
+        }
+        BlockPos wall = spot.at(14, HILL, 4);
+        world.setBlockAndUpdate(wall, Blocks.OAK_PLANKS.defaultBlockState());
+        Placed.of(world).noteDown(wall);
+        Farm.Plot first = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, first);
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, -1), new ItemStack(Items.BUCKET), new ItemStack(Items.OAK_TRAPDOOR), new ItemStack(Items.OAK_FENCE, 32),
+            new ItemStack(Items.STONE_HOE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.WHEAT_SEEDS, 48), new ItemStack(Items.TORCH, 16));
+        BlockPos a = spot.at(-2, HILL, -4);
+        BlockPos b = spot.at(20, HILL, 12);
+        borya.home().setDown2(new HomeMemory.Home((a.getX() + b.getX()) / 2.0, (a.getZ() + b.getZ()) / 2.0, a.getY(), a.getY() + 3,
+            new float[] {a.getX(), b.getX(), b.getX(), a.getX()}, new float[] {a.getZ(), a.getZ(), b.getZ(), b.getZ()}, HomeGuess.Tier.HOME, 1.0, false, 0L, null));
+        ServerPlayer you = player(spot, 1, HILL, -2);
+        Farm farm = borya.life().farm;
+        farm.begin(world, first, first.frame());
+        check(h, FarmOrders.start(you, borya, Area.Part.of(spot.at(10, HILL, 1), spot.at(18, HILL, 7))), "не взялся расширять во дворе: " + borya.bubble().lastAccepted());
+        Farm.Plot wide = farm.section().plot();
+        check(h, wide.box().right() == 9, "дом не остановил забор: " + wide);
+        h.succeedWhen(() -> {
+            long sown = wide.cells().stream().filter(g -> !first.covers(g, 0) && world.getBlockState(g.above()).is(Blocks.WHEAT)).count();
+            check(h, sown >= 6 && world.getBlockState(wall).is(Blocks.OAK_PLANKS), "новых грядок засеяно " + sown + ", " + busy(borya) + ", не хватает «" + farm.lacks + "», " + bag(borya));
+            leaves(spot);
+        });
+    }
+
+    /** «Спорим!» to his own offer, without his name and without a model, and he goes to work. */
+    @GameTest(maxTicks = 1500, environment = "mcfriend-gametest:bet")
+    public void setsToWorkWhenThePlayerTakesTheBet(GameTestHelper h) {
+        batch(h, "bet");
+        Spot spot = new Spot(h, 70);
+        spot.hill();
+        for (int x : new int[] {8, 11}) {
+            BlockPos.betweenClosed(x - 1, HILL + 4, 7, x + 1, HILL + 6, 9).forEach(p -> spot.put(p.getX(), p.getY(), p.getZ(), Blocks.OAK_LEAVES));
+            BlockPos.betweenClosed(x, HILL, 8, x, HILL + 5, 8).forEach(p -> spot.put(p.getX(), p.getY(), p.getZ(), Blocks.OAK_LOG));
+        }
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE),
+            new ItemStack(Items.IRON_SHOVEL), new ItemStack(Items.IRON_HOE));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        borya.life().tally.logs = 1;
+        Settings settings = Settings.get();
+        boolean chat = settings.chat;
+        settings.chat = true;
+        Rights.testHost = you.getUUID();
+        Runnable end = () -> {
+            settings.chat = chat;
+            Rights.testHost = null;
+        };
+        boolean[] said = new boolean[1];
+        h.onEachTick(() -> {
+            if (borya.gear().wait2()) {
+                borya.gear().forNowSo(borya, you);
+            }
+            if (!said[0] && borya.bubble().lastAccepted().startsWith("Спорим на рыбку")) {
+                said[0] = true;
+                says(you, "Ну давай, спорим!");
+            } else if (said[0] && borya.life().bet.goes()) {
+                end.run();
+                check(h, borya.firewood() != null && borya.firewood().go2(), "спорит, а рубить не пошёл: " + busy(borya));
+                succeed(spot);
+            } else if (h.getTick() == 1490) {
+                end.run();
+                h.fail(Component.literal("спор не начался, предложил " + said[0] + ", кнопки " + Wheel.answer(you, borya, null) + ", время " + h.getLevel().getDayTime() + ", " + busy(borya) + ", говорит «" + borya.bubble().lastAccepted() + "»"));
             }
         });
     }
