@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.donila.friend.diary.When;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
@@ -74,6 +75,7 @@ final class Surroundings {
         look.part("самочувствие", () -> self(who, player, world));
         look.part("цель", () -> Quest.facts(who, player));
         look.part("вещи при себе", () -> titled("При себе у Бори: ", things(who)));
+        look.part("вещи игрока", () -> wears(player));
         look.part("блок перед игроком", () -> looksAt(player, world));
         if (shown) {
             look.part("показанное", () -> shown(who, player));
@@ -85,6 +87,15 @@ final class Surroundings {
         look.part("поставленное", new Visible(who, "Недавно поставлены: ", () -> placed(who, world)));
         look.part("звуки", () -> titled("Боря слышит: ", sounds(who)));
         return look;
+    }
+
+    /** What the player has in the hand and on: for a joke and for advice. */
+    private static String wears(ServerPlayer player) {
+        String on = Stream.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).map(player::getItemBySlot).filter(one -> !one.isEmpty())
+            .map(one -> one.getHoverName().getString()).collect(Collectors.joining(", "));
+        ItemStack hand = player.getMainHandItem();
+        return "У игрока в руке: " + (hand.isEmpty() ? "ничего" : hand.getHoverName().getString()) + ", надето: " + (on.isEmpty() ? "ничего" : on) + ", здоровье "
+            + Math.round(player.getHealth()) + " из " + Math.round(player.getMaxHealth()) + ".";
     }
 
     /** What stands in his way, or an empty string. */

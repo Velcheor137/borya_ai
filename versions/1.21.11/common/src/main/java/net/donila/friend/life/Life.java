@@ -87,7 +87,7 @@ public final class Life {
     public final Quest quest = new Quest();
     public final Traders traders = new Traders();
     private final List<Part> parts = List.of(this.places, this.rescue, this.tally, this.day, this.dreams, this.nature, this.pact, this.bet, this.gifts, this.room, this.friend,
-        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler, this.quest, this.traders, new Alarm());
+        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler, this.quest, this.traders, new Alarm(), new Chatter());
     /** What he has been asked to hide in his own chest. */
     public String stash;
     /** What he digs for the player, and the animals he looks for. */
@@ -138,7 +138,7 @@ public final class Life {
     }
 
     /** In a fight, wounded, asleep or with a chest open: no time for his questions. */
-    private static boolean busy(ServerPlayer you) {
+    static boolean busy(ServerPlayer you) {
         return you.containerMenu != you.inventoryMenu || you.isSleeping() || you.isFallFlying() || you.getHealth() < you.getMaxHealth() / 3.0F
             || you.getLastHurtByMob() != null && you.tickCount - you.getLastHurtByMobTimestamp() < FIGHTS
             || you.getLastHurtMob() != null && you.tickCount - you.getLastHurtMobTimestamp() < FIGHTS;

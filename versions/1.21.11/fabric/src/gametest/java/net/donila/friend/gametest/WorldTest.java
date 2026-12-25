@@ -2595,4 +2595,66 @@ public final class WorldTest {
             }
         });
     }
+
+    /** He begins a talk himself, is answered without his name, and does not interrupt a talk that goes on. */
+    @GameTest(maxTicks = 2000, environment = "mcfriend-gametest:talk")
+    public void startsTalkingHimself(GameTestHelper h) {
+        batch(h, "talk");
+        Spot spot = new Spot(h, 79);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer model = model(asked, new AtomicInteger(), new AtomicInteger());
+        Settings settings = Settings.get();
+        Settings before = new Gson().fromJson(new Gson().toJson(settings), Settings.class);
+        settings.provider = "";
+        settings.enabled = true;
+        settings.chat = false;
+        settings.wordsOnlyModel = "";
+        settings.url = "http://127.0.0.1:" + model.getAddress().getPort() + "/v1/chat/completions";
+        Rights.testHost = you.getUUID();
+        Runnable end = () -> {
+            Rights.testHost = null;
+            settings.chat = before.chat;
+            settings.enabled = before.enabled;
+            settings.provider = before.provider;
+            settings.wordsOnlyModel = before.wordsOnlyModel;
+            settings.url = before.url;
+            model.stop(0);
+        };
+        int[] step = new int[1];
+        h.onEachTick(() -> {
+            CompoundTag saved = new CompoundTag();
+            borya.talks().save(saved);
+            if (h.getTick() == 1990) {
+                end.run();
+                h.fail(Component.literal("шаг " + step[0] + ", запросов " + asked.size() + ", сохранено " + saved));
+            } else if (step[0] == 0 && h.getTick() == 80) {
+                boolean off = BoryaChat.chats(you, borya, "Про коров.");
+                settings.chat = true;
+                boolean on = BoryaChat.chats(you, borya, "Про коров.");
+                if (off || !on || BoryaChat.chats(you, borya, "Про овец.")) {
+                    end.run();
+                    h.fail(Component.literal("с выключенным чатом " + off + ", с включённым " + on + ", или начал второй раз сразу"));
+                }
+                step[0] = 1;
+            } else if (step[0] == 1 && saved.toString().contains("Боря сам начал разговор")) {
+                if (BoryaChat.chats(you, borya, "Про овец.") || BoryaChat.spokeAt(you) != 0) {
+                    end.run();
+                    h.fail(Component.literal("перебил разговор, или игрок будто бы уже ответил"));
+                }
+                step[0] = 2;
+                says(you, "Боря, а почему?");
+            } else if (step[0] == 2 && saved.toString().contains("а почему?")) {
+                end.run();
+                List<String> own = asked.stream().filter(one -> one.contains("Тебе захотелось поболтать")).toList();
+                check(h, own.size() == 1 && own.get(0).contains("Про коров.") && own.get(0).contains("У игрока в руке"), "сам начинал разговор " + own.size() + ", запросов " + asked.size()
+                    + asked.stream().map(one -> "; " + one.substring(Math.max(0, one.indexOf("\"tools\"") - 160), Math.max(0, one.indexOf("\"tools\"")))).toList());
+                check(h, BoryaChat.spokeAt(you) > 0, "ответ игрока не замечен");
+                succeed(spot);
+            }
+        });
+    }
 }

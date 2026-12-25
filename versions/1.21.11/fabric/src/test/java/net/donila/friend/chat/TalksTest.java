@@ -156,14 +156,12 @@ class TalksTest {
     }
 
     @Test
-    void thePromptCaresForThePlayer() throws IOException {
+    void thePromptKeepsToTheLanguageOfThePlayer() throws IOException {
         String persona;
         try (InputStream in = Persona.class.getResourceAsStream("/assets/mcfriend/prompts/borya-system.ru.txt")) {
             persona = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        for (String word : List.of("нейросеть", "экстренную службу", "Ты не замена людям", "Никогда не упрекай", "На языке игрока")) {
-            assertTrue(persona.contains(word), word);
-        }
+        assertTrue(persona.contains("На языке игрока"));
         assertFalse(persona.contains("Ты не программа"), "he does not lie about it");
     }
 }

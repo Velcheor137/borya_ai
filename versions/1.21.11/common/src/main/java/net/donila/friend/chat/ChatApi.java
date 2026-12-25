@@ -21,7 +21,7 @@ import java.util.concurrent.TimeoutException;
 /** OpenAI-compatible chat request with one function. Knows nothing about Minecraft. */
 public final class ChatApi {
     public static final String FUNCTION = "borya_act";
-    static final int LEAST_TOKENS = 300;
+    static final int LEAST_TOKENS = 500;
     private static final int SECONDS = 20;
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
