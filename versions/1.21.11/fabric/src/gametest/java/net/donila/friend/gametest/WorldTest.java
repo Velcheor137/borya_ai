@@ -1440,6 +1440,138 @@ public final class WorldTest {
         });
     }
 
+    @GameTest(maxTicks = 4000, environment = WORK)
+    public void sowsOnlyOnHisOwnFarm(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 57);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        Farm.Plot plot = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, plot);
+        BlockPos bare = plot.at(1, 1).above();
+        world.setBlockAndUpdate(bare, Blocks.AIR.defaultBlockState());
+        // Old beds beside the farm: a ripe crop, empty cells and a trampled one in the middle.
+        BlockPos trampled = spot.at(0, HILL - 1, -3);
+        List<BlockPos> old = BlockPos.betweenClosedStream(trampled.offset(-1, 0, -1), trampled.offset(1, 0, 1)).map(BlockPos::immutable).filter(p -> !p.equals(trampled)).toList();
+        BlockState wet = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
+        old.forEach(p -> world.setBlockAndUpdate(p, wet));
+        BlockPos ripe = old.get(0).above();
+        world.setBlockAndUpdate(ripe, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 0), new ItemStack(Items.STONE_HOE), new ItemStack(Items.WHEAT_SEEDS, 16));
+        player(spot, 2, HILL, -1);
+        borya.life().farm.begin(world, plot, plot.frame());
+        long[] asked = new long[1];
+        h.onEachTick(() -> {
+            String now = busy(borya) + ", дела " + borya.life().farm.did + ", " + bag(borya);
+            if (asked[0] == 0) {
+                check(h, old.stream().allMatch(p -> p.above().equals(ripe) || world.getBlockState(p.above()).isAir()), "посеял мимо фермы, " + now);
+                check(h, world.getBlockState(trampled).is(Blocks.DIRT), "вскопал мимо фермы, " + now);
+                check(h, world.getBlockState(ripe).is(Blocks.WHEAT), "собрал чужую грядку и не засеял, " + now);
+                if (h.getTick() >= 1200 && world.getBlockState(bare).is(Blocks.WHEAT)) {
+                    asked[0] = h.getTick();
+                    old.forEach(p -> world.setBlockAndUpdate(p, wet));
+                    borya.askedBed(1200);
+                }
+            } else if (old.stream().anyMatch(p -> !p.above().equals(ripe) && !world.getBlockState(p.above()).isAir())) {
+                // Asked by the player he does help with the other beds.
+                succeed(spot);
+                return;
+            }
+            if (h.getTick() == 3990) {
+                leaves(spot);
+                h.fail(Component.literal((asked[0] == 0 ? "свою ферму не засеял, " : "по просьбе не помог, ") + now));
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 8000, environment = WORK)
+    public void adornsHisFarmOnce(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 58);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        Farm.Plot plot = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, plot);
+        List<BlockPos> wild = List.of(spot.at(-4, HILL, -4), spot.at(-3, HILL, 10), spot.at(11, HILL, 11));
+        wild.forEach(p -> world.setBlockAndUpdate(p, Blocks.POPPY.defaultBlockState()));
+        BlockPos planted = spot.at(12, HILL, -4);
+        world.setBlockAndUpdate(planted, Blocks.DANDELION.defaultBlockState());
+        Placed.of(world).noteDown(planted);
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, -1), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.STONE_HOE), new ItemStack(Items.STONE_SHOVEL),
+            new ItemStack(Items.WHEAT, 20), new ItemStack(Items.OAK_FENCE, 2), new ItemStack(Items.CARVED_PUMPKIN), new ItemStack(Items.LANTERN), new ItemStack(Items.TORCH, 3), new ItemStack(Items.COAL, 4), new ItemStack(Items.STICK, 4));
+        player(spot, 0, HILL, 0);
+        Farm farm = borya.life().farm;
+        farm.begin(world, plot, plot.frame());
+        BlockPos corner = plot.at(plot.right(), -plot.end() - 1).above();
+        BlockPos lamp = plot.at(1, -plot.end()).above(2);
+        long[] taken = new long[1];
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", не хватает «" + farm.lacks + "», дела " + farm.did + ", " + bag(borya);
+            if (taken[0] == 0) {
+                check(h, world.getBlockState(corner).is(Blocks.OAK_FENCE) && world.getBlockState(corner.above()).is(Blocks.HAY_BLOCK) && world.getBlockState(corner.above(2)).is(Blocks.CARVED_PUMPKIN), "пугала нет, " + now);
+                check(h, world.getBlockState(lamp).is(Blocks.LANTERN), "фонаря у калитки нет, " + now);
+                check(h, plot.cells().stream().filter(g -> plot.light(plot.x(g), plot.z(g))).allMatch(g -> world.getBlockState(g.above(2)).is(Blocks.TORCH)), "факелы не на всех столбах, " + now);
+                check(h, world.getBlockState(plot.at(0, -plot.end() - 1)).is(Blocks.DIRT_PATH), "дорожки к калитке нет, " + now);
+                long flowers = BlockPos.betweenClosedStream(plot.frame().box().inflate(1.0)).filter(p -> world.getBlockState(p).is(Blocks.POPPY)).count();
+                check(h, flowers == wild.size() && wild.stream().allMatch(p -> world.getBlockState(p).isAir()), "цветов у забора " + flowers + ", " + now);
+                check(h, world.getBlockState(planted).is(Blocks.DANDELION), "сорвал цветок игрока");
+                // The player does not like it there.
+                world.setBlockAndUpdate(lamp, Blocks.AIR.defaultBlockState());
+                world.setBlockAndUpdate(corner.above(2), Blocks.AIR.defaultBlockState());
+                borya.stow(new ItemStack(Items.LANTERN, 2));
+                borya.stow(new ItemStack(Items.CARVED_PUMPKIN));
+                taken[0] = h.getTick();
+            }
+            check(h, world.getBlockState(lamp).isAir() && world.getBlockState(corner.above(2)).isAir(), "поставил убранное обратно, " + now);
+            check(h, h.getTick() > taken[0] + 600, "ждём");
+            leaves(spot);
+        });
+    }
+
+    /** All is sown and there is nowhere to grow: he asks for one more place, and after «да» makes it too. */
+    @GameTest(maxTicks = 16000, environment = WORK)
+    public void asksForOneMoreSectionAndMakesIt(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 59);
+        spot.hill();
+        day(h);
+        for (BlockPos p : BlockPos.betweenClosed(-16, HILL - 3, -16, 24, HILL - 1, 24)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), p.getY() == HILL - 1 ? Blocks.DIRT : Blocks.STONE);
+        }
+        for (BlockPos p : BlockPos.betweenClosed(-3, HILL - 1, -8, -1, HILL - 1, -6)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), Blocks.WATER);
+        }
+        ServerLevel world = h.getLevel();
+        Farm.Plot first = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, first);
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, -1), new ItemStack(Items.BUCKET), new ItemStack(Items.OAK_TRAPDOOR), new ItemStack(Items.OAK_FENCE, 45), new ItemStack(Items.OAK_FENCE_GATE),
+            new ItemStack(Items.STONE_HOE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.WHEAT_SEEDS, 48));
+        ServerPlayer you = player(spot, 1, HILL, -2);
+        Farm farm = borya.life().farm;
+        farm.begin(world, first, first.frame());
+        h.onEachTick(() -> {
+            if (farm.sections().size() == 1 && h.getTick() % 40 == 0 && farm.full) {
+                BoryaChat.pressed(you, "да");
+            }
+        });
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", участков " + farm.sections().size() + ", полна " + farm.full + ", не хватает «" + farm.lacks + "», дела " + farm.did + ", " + bag(borya);
+            check(h, farm.sections().size() == 2, "второго участка нет, " + now);
+            Farm.Plot second = farm.sections().get(1).plot();
+            check(h, !second.frame().beside(first.frame(), 2), "залез на первый участок: " + second + ", " + now);
+            check(h, world.getFluidState(second.water()).isSource() && world.getBlockState(second.water()).is(Blocks.OAK_TRAPDOOR), "воды на втором нет, " + now);
+            for (BlockPos g : new Farm.Plot(second.water(), second.gate(), 1).cells()) {
+                if (second.bed(second.x(g), second.z(g))) {
+                    check(h, world.getBlockState(g.above()).is(Blocks.WHEAT), "на втором не посажено, " + now);
+                }
+            }
+            check(h, FarmOrders.state(you, borya).getIntOr("sections", 0) == 2, "окно не знает о втором участке");
+            leaves(spot);
+        });
+    }
+
     @GameTest(maxTicks = 600, environment = WORK)
     public void doesNotTrampleTheBeds(GameTestHelper h) {
         batch(h, "work");

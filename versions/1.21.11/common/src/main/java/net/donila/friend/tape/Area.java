@@ -63,6 +63,11 @@ public final class Area {
             };
         }
 
+        /** Whether they lie over each other or nearer than {@code gap} blocks, seen from above. */
+        public boolean beside(Part o, int gap) {
+            return this.x1 <= o.x2 + gap && this.x2 >= o.x1 - gap && this.z1 <= o.z2 + gap && this.z2 >= o.z1 - gap;
+        }
+
         public AABB box() {
             return new AABB(this.x1, this.y1, this.z1, this.x2 + 1.0, this.y2 + 1.0, this.z2 + 1.0);
         }

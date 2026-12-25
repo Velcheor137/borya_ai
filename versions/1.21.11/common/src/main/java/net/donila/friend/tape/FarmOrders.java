@@ -70,18 +70,27 @@ public final class FarmOrders {
     public static boolean start(ServerPlayer player, BoryaEntity borya, Area.Part part) {
         Farm farm = borya.life().farm;
         ServerLevel world = (ServerLevel)borya.level();
-        String wrong = farm.exists() ? "у меня уже есть ферма" : !Farm.able() ? "я ещё не умею, нужны навыки огорода"
+        boolean more = farm.plot(world) != null;
+        String wrong = farm.exists() && !more ? "у меня уже есть ферма" : !Farm.able() ? "я ещё не умею, нужны навыки огорода"
             : new Area(List.of(part)).distance(player.getX(), player.getY(), player.getZ()) > TapeServer.NEAR ? "это далеко, подойди поближе"
             : Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < SMALLEST ? "нужно место хотя бы 7 на 7" : "";
         BlockPos at = null;
+        BlockPos middle = new BlockPos((part.x1() + part.x2()) / 2, part.y2(), (part.z1() + part.z2()) / 2);
+        if (wrong.isEmpty() && more) {
+            wrong = farm.noMore(middle);
+        }
         if (wrong.isEmpty()) {
-            BlockPos middle = new BlockPos((part.x1() + part.x2()) / 2, part.y2(), (part.z1() + part.z2()) / 2);
-            FarmSite.Found found = FarmSite.near(world, middle, gate(player, part, middle), borya.home().home(), part);
+            FarmSite.Found found = FarmSite.near(world, middle, gate(player, part, middle), borya.home().home(), part, more ? farm : null);
             if (found.plot() != null) {
-                farm.begin(world, found.plot(), found.room());
+                if (more) {
+                    farm.adds(world, found.plot(), found.room());
+                } else {
+                    farm.begin(world, found.plot(), found.room());
+                }
                 leaves(borya);
                 Marks.frame(player, List.of(found.plot().frame()), SHOWN);
-                BoryaChat.report(player, borya, "Ура, моя ферма! Пойду размечать.", "Игрок выделил Боре место под ферму рулеткой, Боря взялся её делать");
+                BoryaChat.report(player, borya, more ? "Ещё участок! Моя ферма будет самой лучшей!" : "Ура, моя ферма! Пойду размечать.",
+                    more ? "Игрок выделил Боре место под ещё один участок фермы, Боря взялся его делать" : "Игрок выделил Боре место под ферму рулеткой, Боря взялся её делать");
                 return true;
             }
             wrong = found.wrong();
@@ -112,13 +121,15 @@ public final class FarmOrders {
             return null;
         }
         CompoundTag t = new CompoundTag();
-        t.putIntArray("parts", new Area(List.of(plot.frame())).save());
+        List<Farm.Plot> plots = farm.sections().stream().map(Farm.Section::plot).toList();
+        t.putIntArray("parts", new Area(plots.stream().map(Farm.Plot::frame).toList()).save());
         t.putInt("stage", plot.stage());
+        t.putInt("sections", plots.size());
         t.putBoolean("paused", farm.paused);
         t.putBoolean("yours", !Rights.guest(player));
         int sown = 0;
         ListTag crops = new ListTag();
-        for (Map.Entry<Item, int[]> one : OwnFarm.crops(world, plot).entrySet()) {
+        for (Map.Entry<Item, int[]> one : OwnFarm.crops(world, plots).entrySet()) {
             CompoundTag crop = new CompoundTag();
             crop.putString("item", Recipes.id(new ItemStack(one.getKey())));
             crop.putInt("all", one.getValue()[0]);

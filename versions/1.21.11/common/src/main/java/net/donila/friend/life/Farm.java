@@ -21,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -28,11 +29,16 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * His own farm: a lane with water under a trapdoor in the middle, four beds to a side of it, a fence with a gate around.
- * It grows in three steps, always from the same water.
+ * It grows in three steps, always from the same water. When there is nowhere to grow he asks for one more such section beside it.
  */
 public final class Farm implements Part {
     public static final int STAGES = 3;
     public static final int BEDS = 4;
+    public static final int MOST = 6;
+    /** How far from the first section the others may lie. */
+    public static final double REACH = 32.0;
+    /** Between two sections there is a way, and room for flowers on both sides of it. */
+    private static final int GAP = 3;
     public static final String AND = "; ";
     private static final int OFTEN = 100;
     private static final int SHOWN = 1200;
@@ -46,11 +52,11 @@ public final class Farm implements Part {
      */
     public record Plot(BlockPos water, Direction gate, int stage) {
         /** The first step has beds only on the right, the lane runs along the fence. */
-        int left() {
+        public int left() {
             return this.stage >= 2 ? -BEDS - 1 : -1;
         }
 
-        int right() {
+        public int right() {
             return BEDS + 1;
         }
 
@@ -95,8 +101,10 @@ public final class Farm implements Part {
             return x == 0 && z == -this.end();
         }
 
-        public boolean corner(int x, int z) {
-            return (x == this.left() || x == this.right()) && Math.abs(z) == this.end();
+        /** The posts with a torch on them: the corners and the middles of the sides, so that no bed lies in the dark. */
+        public boolean light(int x, int z) {
+            boolean side = x == this.left() || x == this.right();
+            return side && (z == 0 || Math.abs(z) == this.end()) || x == 0 && z == this.end();
         }
 
         /** Every cell of the ground, the fence included. */
@@ -193,10 +201,23 @@ public final class Farm implements Part {
     public record Did(String what, int times) {
     }
 
-    private Plot plot;
+    /** @param room where the player has let it grow, {@code null} when he was not asked about that */
+    public record Section(Plot plot, Area.Part room) {
+        /** As big as it may get here. */
+        public Plot last() {
+            Plot now = this.plot;
+            while (now.stage() < STAGES && (this.room == null || now.grown().inside(this.room))) {
+                now = now.grown();
+            }
+            return now;
+        }
+    }
+
+    /** The first one is the oldest: the chest and the composter stand at its gate. */
+    private final List<Section> sections = new ArrayList<>();
+    /** The section he works at now. */
+    private int at;
     private String world = "";
-    /** Where the player has let it grow, {@code null} when he was not asked about that. */
-    private Area.Part room;
     public boolean paused;
     /** The last works for the window, the newest first; not saved. */
     public final ArrayDeque<Did> did = new ArrayDeque<>();
@@ -204,36 +225,60 @@ public final class Farm implements Part {
     public long grownDay;
     /** What keeps the work back, in Russian, with {@link #AND} between; not saved. */
     public String lacks = "";
+    /** Everything is sown, there are seeds to spare and nowhere to grow; not saved. */
+    public boolean full;
+    /** The ornaments he has put up. What the player takes away stays away. */
+    public final Set<Long> adorned = new HashSet<>();
     private final Set<String> known = new HashSet<>();
     private final List<BlockPos> refused = new ArrayList<>();
     private FarmSite search;
+    /** The day he looked for a place for one more section and found none. */
+    private long noPlaceDay = -1L;
 
     public static boolean able() {
         return OpenSkills.garden() && BranchPerks.exists(OpenSkills.GARDEN, BranchPerks.HOE_STONE);
     }
 
-    /** @return {@code null} when he has no farm in this world */
+    /** The section he works at. @return {@code null} when he has no farm in this world */
     public Plot plot(ServerLevel in) {
-        return this.plot != null && this.world.equals(in.dimension().identifier().toString()) ? this.plot : null;
+        return this.exists() && this.world.equals(in.dimension().identifier().toString()) ? this.section().plot() : null;
     }
 
     public boolean exists() {
-        return this.plot != null;
+        return !this.sections.isEmpty();
+    }
+
+    public List<Section> sections() {
+        return List.copyOf(this.sections);
+    }
+
+    public Section section() {
+        return this.sections.get(this.at);
+    }
+
+    /** On to the next section. */
+    public void turns() {
+        this.at = (this.at + 1) % this.sections.size();
     }
 
     /** His own beds: the usual garden work leaves them to him. */
     public boolean has(ServerLevel in, BlockPos p) {
-        Plot now = this.plot(in);
-        return now != null && (this.room == null ? now : this.last()).covers(p, 0);
+        return this.plot(in) != null && this.sections.stream().anyMatch(one -> (one.room() == null ? one.plot() : one.last()).covers(p, 0));
     }
 
-    /** As big as it may get here. */
-    public Plot last() {
-        Plot now = this.plot;
-        while (now.stage() < STAGES && (this.room == null || now.grown().inside(this.room))) {
-            now = now.grown();
-        }
-        return now;
+    /** The oldest section as big as it may get: beside its gate stand his things. */
+    public Plot yard() {
+        return this.sections.getFirst().last();
+    }
+
+    /** Whether it leaves the way free to every section but {@code own}, as big as they may get. */
+    public boolean apart(Plot plot, Section own) {
+        return this.sections.stream().allMatch(one -> one.equals(own) || !one.last().frame().beside(plot.frame(), GAP));
+    }
+
+    /** Why there can be no other section here, in Russian, or an empty string. */
+    public String noMore(BlockPos where) {
+        return this.sections.size() >= MOST ? "мне бы с этими участками управиться" : Math.sqrt(this.yard().water().distSqr(where)) > REACH ? "это далеко от моей фермы" : "";
     }
 
     public void begin(ServerLevel in, Plot at) {
@@ -241,30 +286,41 @@ public final class Farm implements Part {
     }
 
     public void begin(ServerLevel in, Plot at, Area.Part room) {
-        this.plot = at;
-        this.room = room;
+        this.gone();
+        this.sections.add(new Section(at, room));
         this.paused = false;
         this.did.clear();
         this.world = in.dimension().identifier().toString();
         this.grownDay = Life.day(in);
-        this.lacks = "";
+        this.refused.remove(at.water());
+    }
+
+    /** One more section. */
+    public void adds(ServerLevel in, Plot at, Area.Part room) {
+        this.sections.add(new Section(at, room));
+        this.paused = false;
+        this.grownDay = Life.day(in);
+        this.full = false;
         this.search = null;
         this.refused.remove(at.water());
     }
 
     public void grows(ServerLevel in) {
-        this.plot = this.plot.grown();
+        this.sections.set(this.at, new Section(this.section().plot().grown(), this.section().room()));
         this.grownDay = Life.day(in);
     }
 
     public void gone() {
-        this.plot = null;
-        this.room = null;
+        this.sections.clear();
+        this.at = 0;
+        this.adorned.clear();
+        this.full = false;
+        this.search = null;
         this.lacks = "";
     }
 
     public Area.Part room() {
-        return this.room;
+        return this.exists() ? this.section().room() : null;
     }
 
     public void did(String what) {
@@ -284,31 +340,55 @@ public final class Farm implements Part {
         if (who.tickCount % OFTEN != 0 || you == null || you.distanceTo(who) > NEAR || !Life.calm(who)) {
             return;
         }
-        if (this.plot == null) {
+        if (!this.exists()) {
             this.offers(who, in, you);
         } else if (this.plot(in) != null) {
             this.rejoices(who, you);
+            long day = Life.day(in);
+            if (this.full && !this.paused && this.sections.size() < MOST && this.noPlaceDay != day && who.life().may(day, "участок", 2)) {
+                // Other wishes wait: he has only one a day.
+                this.offers(who, in, you);
+                return;
+            }
+            if (this.full && !this.paused) {
+                this.boasts(who, in, you);
+            }
             this.asksForSeeds(who, in, you);
         }
     }
 
-    /** Looks for a place a little at a time and asks before he touches anything. */
+    /** Looks for a place for the farm or for one more section a little at a time and asks before he touches anything. */
     private void offers(BoryaEntity who, ServerLevel in, ServerPlayer you) {
         HomeMemory.Home home = who.home().home();
-        if (!able() || home == null || who.resting() || !who.life().may(Life.day(in), "ферма", 3)) {
+        boolean more = this.exists();
+        String topic = more ? "участок" : "ферма";
+        int every = more ? 2 : 3;
+        if (!able() || home == null && !more || who.resting() || !who.life().may(Life.day(in), topic, every)) {
             this.search = null;
             return;
         }
         if (this.search == null) {
-            this.search = new FarmSite(home, this.refused);
+            this.search = new FarmSite(home, this.refused, more ? this : null);
         }
         Plot found = this.search.next(in);
         if (found == null) {
+            if (more && this.search.over()) {
+                this.noPlaceDay = Life.day(in);
+                this.search = null;
+            }
             return;
         }
-        boolean asked = who.life().proposes(who, you, "ферма", 3, "Можно я вот тут свою ферму сделаю? Твоё не трону.", () -> {
-            this.begin(in, found);
-            return "Ура! Пойду грядки размечать.";
+        String question = more ? "На ферме всё засеяно, расти некуда. Можно я вот тут ещё один участок сделаю?" : "Можно я вот тут свою ферму сделаю? Твоё не трону.";
+        boolean asked = who.life().proposes(who, you, topic, every, question, () -> {
+            if (!this.exists()) {
+                this.begin(in, found);
+                return "Ура! Пойду грядки размечать.";
+            }
+            if (!this.noMore(found.water()).isEmpty() || !this.apart(found, null)) {
+                return "Ой, а место уже занято. Другое поищу.";
+            }
+            this.adds(in, found, null);
+            return "Ура! Ферма будет ещё больше!";
         });
         if (asked) {
             Marks.frame(you, List.of(found.frame()), SHOWN);
@@ -342,6 +422,14 @@ public final class Farm implements Part {
         }
     }
 
+    /** The farm is his pride, and he wants it to be pretty. */
+    private void boasts(BoryaEntity who, ServerLevel in, ServerPlayer you) {
+        if (who.life().offers(Life.day(in), "гордость фермой", 4)) {
+            BoryaChat.tells(you, who, "Ферма Бори вся засеяна, участков: " + this.sections.size() + ". Он ей очень гордится и украшает её цветами, фонарями и пугалом. Похвались ей одной-двумя короткими фразами, позови посмотреть и попроси фонарь или цветы, если найдутся.",
+                "Видал мою ферму? Красота! Найдёшь фонарь или цветы — неси, я её ещё наряжу.", () -> true);
+        }
+    }
+
     private void asksForSeeds(BoryaEntity who, ServerLevel in, ServerPlayer you) {
         long day = Life.day(in);
         String fresh = kinds(you.getInventory()).stream().filter(one -> !this.known.contains(one) && who.life().may(day, "семена:" + one, 3)).findFirst().orElse("");
@@ -361,36 +449,61 @@ public final class Farm implements Part {
 
     public String words(ServerLevel in) {
         Plot now = this.plot(in);
-        return now == null ? "" : "У Бори своя ферма за забором, ступень " + now.stage() + " из " + STAGES + ", сажал: " + this.grown() + (this.paused ? ". Работа на ней на паузе" : "") + (this.lacks.isEmpty() ? "" : ". Не хватает для неё: " + this.lacks);
+        return now == null ? "" : "У Бори своя ферма за забором, его гордость: участков " + this.sections.size() + " из " + MOST + ", ступень " + now.stage() + " из " + STAGES + ", сажал: " + this.grown() + (this.paused ? ". Работа на ней на паузе" : "") + (this.lacks.isEmpty() ? "" : ". Не хватает для неё: " + this.lacks);
     }
 
     @Override
     public void save(CompoundTag t, HolderLookup.Provider lookup) {
         CompoundTag f = new CompoundTag();
-        if (this.plot != null) {
-            f.putLong("water", this.plot.water().asLong());
-            f.putInt("gate", this.plot.gate().get2DDataValue());
-            f.putInt("stage", this.plot.stage());
+        if (this.exists()) {
+            save(f, this.sections.getFirst());
+            ListTag more = new ListTag();
+            for (Section one : this.sections.subList(1, this.sections.size())) {
+                CompoundTag s = new CompoundTag();
+                save(s, one);
+                more.add(s);
+            }
+            f.put("more", more);
             f.putString("world", this.world);
             f.putLong("grownDay", this.grownDay);
             f.putBoolean("paused", this.paused);
-            if (this.room != null) {
-                f.putIntArray("room", new Area(List.of(this.room)).save());
-            }
+            f.putLongArray("adorned", this.adorned.stream().mapToLong(Long::longValue).toArray());
         }
         f.putString("known", String.join(" ", this.known));
         f.putLongArray("refused", this.refused.stream().mapToLong(BlockPos::asLong).toArray());
         t.put("farm", f);
     }
 
+    private static void save(CompoundTag t, Section one) {
+        t.putLong("water", one.plot().water().asLong());
+        t.putInt("gate", one.plot().gate().get2DDataValue());
+        t.putInt("stage", one.plot().stage());
+        if (one.room() != null) {
+            t.putIntArray("room", new Area(List.of(one.room())).save());
+        }
+    }
+
+    private void loadSection(CompoundTag t) {
+        if (t.contains("water") && this.sections.size() < MOST) {
+            this.sections.add(new Section(new Plot(BlockPos.of(t.getLongOr("water", 0L)), Direction.from2DDataValue(t.getIntOr("gate", 0)), Math.clamp(t.getIntOr("stage", 1), 1, STAGES)),
+                Area.load(t.getIntArray("room").orElse(new int[0])).stream().findFirst().orElse(null)));
+        }
+    }
+
     @Override
     public void load(CompoundTag t, HolderLookup.Provider lookup) {
         CompoundTag f = t.getCompoundOrEmpty("farm");
-        this.plot = f.contains("water")
-            ? new Plot(BlockPos.of(f.getLongOr("water", 0L)), Direction.from2DDataValue(f.getIntOr("gate", 0)), Math.clamp(f.getIntOr("stage", 1), 1, STAGES)) : null;
+        this.gone();
+        this.loadSection(f);
+        ListTag more = f.getListOrEmpty("more");
+        for (int i = 0; i < more.size(); i++) {
+            this.loadSection(more.getCompoundOrEmpty(i));
+        }
         this.world = f.getStringOr("world", "");
         this.paused = f.getBooleanOr("paused", false);
-        this.room = Area.load(f.getIntArray("room").orElse(new int[0])).stream().findFirst().orElse(null);
+        for (long one : f.getLongArray("adorned").orElse(new long[0])) {
+            this.adorned.add(one);
+        }
         this.grownDay = f.getLongOr("grownDay", 0L);
         this.known.clear();
         for (String one : f.getStringOr("known", "").split(" ")) {

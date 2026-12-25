@@ -35,16 +35,23 @@ public final class FarmSite {
     public record Found(Farm.Plot plot, Area.Part room, String wrong, BlockPos at) {
     }
 
+    /** {@code null} only when there is a farm */
     private final HomeMemory.Home home;
+    /** The farm that gets one more section, {@code null} for the first one. */
+    private final Farm farm;
+    private final BlockPos middle;
     private final List<BlockPos> refused;
     /** First a place where the farm can become big, then any. */
     private int stage = Farm.STAGES;
     private int index;
+    private boolean over;
     private Farm.Plot best;
     private double price = Double.MAX_VALUE;
 
-    public FarmSite(HomeMemory.Home home, List<BlockPos> refused) {
+    public FarmSite(HomeMemory.Home home, List<BlockPos> refused, Farm farm) {
         this.home = home;
+        this.farm = farm;
+        this.middle = farm != null ? farm.yard().water() : BlockPos.containing(home.x(), 0.0, home.z());
         this.refused = List.copyOf(refused);
     }
 
@@ -52,14 +59,16 @@ public final class FarmSite {
     public Farm.Plot next(ServerLevel world) {
         int side = 2 * FAR / STEP + 1;
         for (int i = 0; i < AT_ONCE && this.index < side * side; i++, this.index++) {
-            int x = (int)Math.floor(this.home.x()) - FAR + this.index % side * STEP;
-            int z = (int)Math.floor(this.home.z()) - FAR + this.index / side * STEP;
-            double far = BlockStock.offFromEdgeHome(this.home, x, z);
-            if (far < FROM_HOME || far >= this.price) {
+            int x = this.middle.getX() - FAR + this.index % side * STEP;
+            int z = this.middle.getZ() - FAR + this.index / side * STEP;
+            double off = this.home == null ? FROM_HOME : BlockStock.offFromEdgeHome(this.home, x, z);
+            // One more section lies as near to the farm as it can.
+            double far = this.farm == null ? off : Math.hypot(x - this.middle.getX(), z - this.middle.getZ());
+            if (off < FROM_HOME || far >= this.price) {
                 continue;
             }
-            Farm.Plot plot = at(world, x, z, BlockPos.containing(this.home.x(), 0.0, this.home.z()), this.stage);
-            if (plot == null || this.refused.stream().anyMatch(old -> old.closerThan(plot.water(), APART))) {
+            Farm.Plot plot = at(world, x, z, this.home == null ? this.middle : BlockPos.containing(this.home.x(), 0.0, this.home.z()), this.stage);
+            if (plot == null || this.farm != null && (!this.farm.noMore(plot.water()).isEmpty() || !this.farm.apart(plot, null)) || this.refused.stream().anyMatch(old -> old.closerThan(plot.water(), APART))) {
                 continue;
             }
             int uneven = look(world, plot, null, this.home, false).uneven();
@@ -72,8 +81,14 @@ public final class FarmSite {
             return null;
         }
         this.index = 0;
+        this.over = this.stage == 1;
         this.stage = this.stage == 1 ? Farm.STAGES : 1;
         return this.best == null ? null : new Farm.Plot(this.best.water(), this.best.gate(), 1);
+    }
+
+    /** Everything has been looked through, for a big farm and for a small one. */
+    public boolean over() {
+        return this.over;
     }
 
     private static Farm.Plot at(ServerLevel world, int x, int z, BlockPos toward, int stage) {
@@ -91,6 +106,11 @@ public final class FarmSite {
      * @param within the area he has marked, the farm stays inside; {@code null} when he has only pointed
      */
     public static Found near(ServerLevel world, BlockPos where, BlockPos toward, HomeMemory.Home home, Area.Part within) {
+        return near(world, where, toward, home, within, null);
+    }
+
+    /** @param farm the farm that gets one more section, or {@code null} */
+    public static Found near(ServerLevel world, BlockPos where, BlockPos toward, HomeMemory.Home home, Area.Part within, Farm farm) {
         List<BlockPos> around = BlockPos.betweenClosedStream(
             within == null ? where.offset(-ASIDE, 0, -ASIDE) : new BlockPos(within.x1(), where.getY(), within.z1()),
             within == null ? where.offset(ASIDE, 0, ASIDE) : new BlockPos(within.x2(), where.getY(), within.z2())
@@ -108,7 +128,7 @@ public final class FarmSite {
                 if (plot == null || Math.abs(plot.water().getY() - where.getY()) > 4 || within != null && !plot.inside(within)) {
                     continue;
                 }
-                Look look = look(world, plot, null, home, true);
+                Look look = farm != null && !farm.apart(plot, null) ? no("тут уже моя ферма", p) : look(world, plot, null, home, true);
                 if (look.uneven() >= 0 && look.uneven() + far < price) {
                     price = look.uneven() + far;
                     best = plot;
@@ -126,6 +146,14 @@ public final class FarmSite {
     /** Ground one can make a bed of, old beds and paths too. */
     static boolean soil(BlockState s) {
         return s.is(BlockTags.DIRT) || s.is(Blocks.FARMLAND) || s.is(Blocks.DIRT_PATH);
+    }
+
+    /** @param own the section that is going to grow */
+    static boolean growing(ServerLevel world, Farm farm, Farm.Section own, HomeMemory.Home home) {
+        Farm.Plot now = own.plot();
+        // The player has given him the place up to its edge.
+        boolean let = own.room() != null;
+        return now.stage() < own.last().stage() && farm.apart(now.grown(), own) && look(world, now.grown(), now, home, let).uneven() >= 0;
     }
 
     private static Look no(String wrong, BlockPos at) {

@@ -88,14 +88,16 @@ final class WorkDeeds {
         if (!Farm.able()) {
             return Deeds.cannot(player, borya, "для своей фермы ему нужны навыки огорода и каменная мотыга, они открываются в окне навыков (клавиша K)");
         }
-        if (farm.plot(world) != null) {
-            return Deeds.say(player, borya, "Так у меня уже есть ферма!" + (farm.lacks.isEmpty() ? "" : " Только не хватает: " + farm.lacks + "."), "Ферма у Бори уже есть. " + farm.words(world));
-        }
+        boolean more = farm.plot(world) != null;
         BlockPos where = reply.call().place().isEmpty() ? moment.look() == null ? moment.player() : moment.look() : moment.place(reply.call().place(), borya);
         if (where == null) {
             return Deeds.noHome(player, borya);
         }
-        FarmSite.Found found = FarmSite.near(world, where, player.blockPosition(), borya.home().home(), null);
+        String no = more ? farm.noMore(where) : "";
+        if (!no.isEmpty()) {
+            return Deeds.refuse(player, borya, "Не, " + no + ".", "Не сделано: " + no + ". " + farm.words(world));
+        }
+        FarmSite.Found found = FarmSite.near(world, where, player.blockPosition(), borya.home().home(), null, more ? farm : null);
         if (found.plot() == null) {
             if (found.at() != null) {
                 Marks.frame(player, List.of(Area.Part.of(found.at(), found.at())), SHOWN);
@@ -104,7 +106,12 @@ final class WorkDeeds {
                 "Не сделано: для фермы нужна ровная земля, а тут " + found.wrong() + (found.at() == null ? "" : ", это место подсвечено игроку"));
         }
         Marks.frame(player, found.room() == null ? List.of(found.plot().frame()) : List.of(found.plot().frame(), found.room()), SHOWN);
-        return MoreDeeds.ask(player, borya, "Вот тут? Грядки, вода посередине и забор вокруг.", () -> {
+        return MoreDeeds.ask(player, borya, more ? "Ещё один участок, вот тут?" : "Вот тут? Грядки, вода посередине и забор вокруг.", () -> {
+            if (more && farm.plot(world) != null) {
+                farm.adds(world, found.plot(), found.room());
+                away(borya);
+                return Deeds.say(player, borya, "Ура! Ферма будет ещё больше!", "Боря взялся делать ещё один участок своей фермы");
+            }
             farm.begin(world, found.plot(), found.room());
             away(borya);
             return Deeds.say(player, borya, "Ура, моя ферма! Пойду размечать.", "Боря взялся делать свою ферму");

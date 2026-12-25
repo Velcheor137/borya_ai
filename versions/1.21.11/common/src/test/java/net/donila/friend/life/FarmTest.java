@@ -10,10 +10,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import org.junit.jupiter.api.Test;
 
 class FarmTest {
@@ -117,6 +119,82 @@ class FarmTest {
         assertEquals(WATER.asLong(), saved.getLongOr("water", 0L));
         assertEquals(Farm.STAGES, saved.getIntOr("stage", 0), "a stage there is not is cut off");
         assertEquals(new HashSet<>(List.of("wheat_seeds", "carrot")), new HashSet<>(List.of(saved.getStringOr("known", "").split(" "))));
+    }
+
+    private static CompoundTag section(BlockPos water, int stage) {
+        CompoundTag t = new CompoundTag();
+        t.putLong("water", water.asLong());
+        t.putInt("gate", Direction.NORTH.get2DDataValue());
+        t.putInt("stage", stage);
+        return t;
+    }
+
+    private static Farm farm(BlockPos... waters) {
+        CompoundTag f = section(waters[0], 3);
+        ListTag more = new ListTag();
+        for (int i = 1; i < waters.length; i++) {
+            more.add(section(waters[i], 1));
+        }
+        f.put("more", more);
+        f.putLongArray("adorned", new long[] {5L, 7L});
+        CompoundTag t = new CompoundTag();
+        t.put("farm", f);
+        Farm farm = new Farm();
+        farm.load(t, null);
+        return farm;
+    }
+
+    @Test
+    void severalSectionsAreKeptAndTendedInTurn() {
+        Farm first = farm(WATER, WATER.east(20));
+        CompoundTag t = new CompoundTag();
+        first.save(t, null);
+        Farm farm = new Farm();
+        farm.load(t, null);
+        assertEquals(first.sections(), farm.sections());
+        assertEquals(2, farm.sections().size());
+        assertEquals(Set.of(5L, 7L), farm.adorned);
+        assertEquals(WATER, farm.section().plot().water());
+        farm.turns();
+        assertEquals(WATER.east(20), farm.section().plot().water());
+        assertEquals(WATER, farm.yard().water(), "his things stay at the gate of the oldest section");
+        farm.turns();
+        assertEquals(WATER, farm.section().plot().water());
+        farm.gone();
+        assertFalse(farm.exists());
+        assertNull(farm.room());
+        assertTrue(farm.adorned.isEmpty());
+    }
+
+    /** Torches on the fence and lanterns at the gate, both two blocks over the ground, leave no bed without light. */
+    @Test
+    void noBedOfAnyStageLiesInTheDark() {
+        for (int stage = 1; stage <= Farm.STAGES; stage++) {
+            Farm.Plot plot = new Farm.Plot(WATER, Direction.NORTH, stage);
+            for (BlockPos g : plot.cells()) {
+                if (plot.bed(plot.x(g), plot.z(g))) {
+                    int light = plot.cells().stream().filter(p -> plot.light(plot.x(p), plot.z(p))).mapToInt(p -> 14 - p.above(2).distManhattan(g.above())).max().orElse(0);
+                    int gate = 14 - Math.min(plot.at(1, -plot.end()).above(2).distManhattan(g.above()), plot.at(-1, -plot.end()).above(2).distManhattan(g.above()));
+                    assertTrue(Math.max(light, gate) >= 8, "stage " + stage + ", bed " + plot.x(g) + " " + plot.z(g));
+                }
+            }
+        }
+    }
+
+    @Test
+    void sectionsLieBesideEachOtherAndNotTooFar() {
+        Farm farm = farm(WATER);
+        Farm.Plot big = new Farm.Plot(WATER.east(14), Direction.NORTH, 3);
+        assertTrue(farm.apart(big, null), "three blocks between the fences");
+        assertFalse(farm.apart(new Farm.Plot(WATER.east(13), Direction.NORTH, 3), null));
+        assertTrue(farm.apart(farm.section().plot(), farm.section()), "it is not in its own way");
+        assertTrue(farm.noMore(WATER.east(14)).isEmpty());
+        assertFalse(farm.noMore(WATER.east(33)).isEmpty());
+        BlockPos[] many = new BlockPos[Farm.MOST + 2];
+        Arrays.setAll(many, i -> WATER.south(14 * i));
+        Farm full = farm(many);
+        assertEquals(Farm.MOST, full.sections().size(), "more than he can look after are cut off");
+        assertFalse(full.noMore(WATER).isEmpty());
     }
 
     @Test

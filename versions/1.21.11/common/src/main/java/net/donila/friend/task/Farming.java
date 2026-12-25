@@ -285,6 +285,8 @@ public final class Farming implements Task {
         boolean existsSeeds = HouseholdChests.existsInSack(who, THIS_SEEDS);
         boolean canDig2 = BranchPerks.exists(OpenSkills.GARDEN, BranchPerks.HOE_STONE);
         boolean existsHOE = canDig2 && HouseholdChests.existsInSack(who, THIS_HOE);
+        // With a farm of his own he keeps to it: the beds around he touches only when he is asked to.
+        boolean beds = ask || !who.life().farm.exists();
 
         Goal delight = null;
         double delightDistance = Double.MAX_VALUE;
@@ -322,6 +324,9 @@ public final class Farming implements Task {
             }
 
             if (st.is(Blocks.FARMLAND)) {
+                if (!beds) {
+                    continue;
+                }
                 BlockPos above = toward.above();
                 BlockState up = world3.getBlockState(above);
                 if (this.later.containsKey(above)) {
@@ -344,7 +349,7 @@ public final class Farming implements Task {
                     dReeds = dv;
                     REEDS = top;
                 }
-            } else if (canDig2 && st.is(Blocks.DIRT) && world3.getBlockState(toward.above()).isAir()) {
+            } else if (beds && canDig2 && st.is(Blocks.DIRT) && world3.getBlockState(toward.above()).isAir()) {
                 if (d < dHOE && trampled(world3, toward) && !this.later.containsKey(toward)) {
                     dHOE = d;
                     underHoe = toward.immutable();

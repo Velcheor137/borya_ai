@@ -84,7 +84,7 @@ public final class TapeMarks {
         Platform.get().network().onClient(TapeState.TYPE, (packet, context) -> context.client().execute(() -> {
             if (packet.data() != null) {
                 state = packet.data();
-                if (farm ? state.contains("farm") : !work().isEmpty()) {
+                if (farm ? sections().stream().anyMatch(one -> parts.stream().anyMatch(part -> one.beside(part, 0))) : !work().isEmpty()) {
                     // The figure has become his work; a refused one stays to be corrected.
                     parts.clear();
                 }
@@ -252,16 +252,21 @@ public final class TapeMarks {
         return Area.load(state.getIntArray("parts").orElse(new int[0]));
     }
 
+    /** The sections of his farm, seen from above. */
+    private static List<Area.Part> sections() {
+        return Area.load(state.getCompoundOrEmpty("farm").getIntArray("parts").orElse(new int[0]));
+    }
+
     private static void render(Client.WorldRender context) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || context.matrixStack() == null || !holds(client.player)) {
             return;
         }
-        List<Area.Part> work = farm ? Area.load(state.getCompoundOrEmpty("farm").getIntArray("parts").orElse(new int[0])) : work();
+        List<Area.Part> work = farm ? sections() : work();
         for (Area.Part part : work) {
             box(context, part.box(), farm || state.contains("fill") ? BUILD : WORK, 0.08F, false);
         }
-        if (!measuring && !work.isEmpty()) {
+        if (!measuring && !farm && !work.isEmpty()) {
             return;
         }
         for (int i = 0; i < parts.size(); i++) {

@@ -84,6 +84,9 @@ Open the world to the network as usual. Everybody needs the same version of the 
 - Leaves a note on a sign when he goes out alone.
 - Asks for a place for his own farm: water under a trapdoor in the middle, beds, a fence with a gate. Looks for seeds and makes
   it bigger little by little.
+  When everything is sown and there is nowhere to grow, he shows a place nearby and asks for one more section, up to six in all.
+  He decorates what is ready: a path, flowers, a scarecrow, lanterns at the gate if you gave him some, or torches. More torches along the fence light the beds. What you take away stays away.
+  While he has a farm he leaves the beds around alone unless you ask him.
   Spare seeds go through a composter into bone meal, the spare harvest into a chest by the gate. You can also give him the place yourself: the tape measure, the “Farm” tab.
 - Goes fishing when there is nothing to do. He makes the rod himself or asks for one.
 - Keeps his finds in his own chest: look at a chest and say “это твой сундук”. Food, blocks and tools you put there he takes for

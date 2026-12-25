@@ -165,7 +165,9 @@ public final class TapeScreen extends Screen {
         this.text(g, String.format(Locale.ROOT, Language.tr("Засеяно грядок: %s"), farm.getIntOr("sown", 0)), 14, 166, 118, DIM);
 
         boolean paused = farm.getBooleanOr("paused", false);
-        this.text(g, String.format(Locale.ROOT, Language.tr("Размер фермы: %s из %s"), farm.getIntOr("stage", 1), Farm.STAGES), 148, 50, 150, TITLE);
+        int sections = farm.getIntOr("sections", 1);
+        this.text(g, sections > 1 ? String.format(Locale.ROOT, Language.tr("Участков на ферме: %s из %s"), sections, Farm.MOST)
+            : String.format(Locale.ROOT, Language.tr("Размер фермы: %s из %s"), farm.getIntOr("stage", 1), Farm.STAGES), 148, 50, 150, TITLE);
         this.text(g, Language.tr(farm.getStringOr("status", "")), 148, 63, 150, farm.getBooleanOr("busy", false) ? GREEN : paused ? DIM : TEXT);
         String lacks = farm.getStringOr("lacks", "");
         if (!lacks.isEmpty()) {
@@ -187,14 +189,24 @@ public final class TapeScreen extends Screen {
         this.text(g, compost < 0 ? Language.tr("Лишние семена пойдут в компостницу, на костную муку") : String.format(Locale.ROOT, Language.tr("Компостница заполнена: %s из 8"), compost), 34, 188, 268, compost < 0 ? DIM : TEXT);
 
         boolean yours = farm.getBooleanOr("yours", false);
-        this.button(g, 9, 206, 155, 223, Language.tr(paused ? "Продолжить" : "Пауза"), yours, () -> send(paused ? FarmOrders.RESUME : FarmOrders.PAUSE));
-        this.button(g, 159, 206, W - 9, 223, Language.tr(this.sure ? "Точно бросить?" : "Бросить ферму"), yours, () -> {
+        this.button(g, 9, 206, 93, 223, Language.tr(paused ? "Продолжить" : "Пауза"), yours, () -> send(paused ? FarmOrders.RESUME : FarmOrders.PAUSE));
+        String why = why(state);
+        this.button(g, 97, 206, 199, 223, Language.tr(why.isEmpty() ? "Отдать ещё участок" : "Выделить ещё"), sections < Farm.MOST, () -> {
+            if (why.isEmpty()) {
+                this.gives();
+            } else {
+                TapeMarks.parts.clear();
+                TapeMarks.begin();
+                this.minecraft.setScreen(null);
+            }
+        });
+        this.button(g, 203, 206, W - 9, 223, Language.tr(this.sure ? "Точно бросить?" : "Бросить ферму"), yours, () -> {
             if (this.sure) {
                 send(FarmOrders.GONE);
             }
             this.sure = !this.sure;
         });
-        if (!yours && this.over(9, 206, W - 9, 223)) {
+        if (!yours && (this.over(9, 206, 93, 223) || this.over(203, 206, W - 9, 223))) {
             this.hint = Component.literal(Language.tr("Это решает хозяин мира"));
         }
     }
@@ -202,12 +214,7 @@ public final class TapeScreen extends Screen {
     /** He has no farm yet: the player measures a place for it. */
     private void place(GuiGraphics g, CompoundTag state) {
         this.lines(g, Language.tr("Выдели ровную землю, хотя бы 7 на 7. Боря сам найдёт воду, разольёт её посередине, вскопает грядки и поставит забор. На участке 11 на 11 ферма вырастет до конца."), 148, 52, 150, 12, TEXT);
-        String why = Area.wrong(TapeMarks.parts);
-        if (why.isEmpty()) {
-            Area.Part part = TapeMarks.parts.get(Math.min(TapeMarks.active, TapeMarks.parts.size() - 1));
-            why = Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < FarmOrders.SMALLEST ? "Нужно место хотя бы 7 на 7"
-                : !state.getBooleanOr("borya", false) ? "Бори рядом нет" : !state.getBooleanOr("able", false) ? "Нужны навыки огорода" : "";
-        }
+        String why = why(state);
         if (!why.isEmpty()) {
             this.text(g, Language.tr(why), 14, 188, 288, TITLE);
         }
@@ -216,11 +223,24 @@ public final class TapeScreen extends Screen {
             this.minecraft.setScreen(null);
         });
         this.button(g, 108, 206, 176, 223, Language.tr("Очистить"), !TapeMarks.parts.isEmpty(), TapeMarks.parts::clear);
-        this.button(g, 180, 206, W - 9, 223, Language.tr("Отдать под ферму"), why.isEmpty(), () -> {
-            CompoundTag order = order(FarmOrders.START);
-            order.putIntArray("parts", new Area(List.of(TapeMarks.parts.get(TapeMarks.active))).save());
-            Platform.get().sendToServer(new TapeOrder(order));
-        });
+        this.button(g, 180, 206, W - 9, 223, Language.tr("Отдать под ферму"), why.isEmpty(), this::gives);
+    }
+
+    /** Why the marked place cannot be given to the farm, in Russian, or an empty string. */
+    private static String why(CompoundTag state) {
+        String why = Area.wrong(TapeMarks.parts);
+        if (!why.isEmpty()) {
+            return why;
+        }
+        Area.Part part = TapeMarks.parts.get(Math.min(TapeMarks.active, TapeMarks.parts.size() - 1));
+        return Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < FarmOrders.SMALLEST ? "Нужно место хотя бы 7 на 7"
+            : !state.getBooleanOr("borya", false) ? "Бори рядом нет" : !state.getBooleanOr("able", false) ? "Нужны навыки огорода" : "";
+    }
+
+    private void gives() {
+        CompoundTag order = order(FarmOrders.START);
+        order.putIntArray("parts", new Area(List.of(TapeMarks.parts.get(Math.min(TapeMarks.active, TapeMarks.parts.size() - 1)))).save());
+        Platform.get().sendToServer(new TapeOrder(order));
     }
 
     private void list(GuiGraphics g, List<Area.Part> parts, boolean edits) {
