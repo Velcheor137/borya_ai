@@ -1,5 +1,8 @@
 package net.donila.friend.life;
 
+import java.util.stream.IntStream;
+import java.util.TreeSet;
+import java.util.Comparator;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,7 +41,10 @@ public final class Farm implements Part {
     /** How far from the first section the others may lie. */
     public static final double REACH = 32.0;
     /** Between two sections there is a way, and room for flowers on both sides of it. */
-    private static final int GAP = 3;
+    public static final int GAP = 3;
+    /** The longest side of a section. */
+    public static final int LONGEST = 48;
+    private static final int LIGHT = 5;
     public static final String AND = "; ";
     private static final int OFTEN = 100;
     private static final int SHOWN = 1200;
@@ -46,23 +52,186 @@ public final class Farm implements Part {
     private static final int SHOWN_WORKS = 3;
     private static final double NEAR = 24.0;
 
+    /** Where the fence stands, counted from the water: to the right and to the left of the lane, behind and in front, where the gate is. */
+    public record Box(int left, int right, int front, int back) {
+        public static final int SIDES = 4;
+
+        public boolean inside(int x, int z) {
+            return x > this.left && x < this.right && z > this.front && z < this.back;
+        }
+
+        public boolean fence(int x, int z) {
+            return x >= this.left && x <= this.right && z >= this.front && z <= this.back && !this.inside(x, z);
+        }
+
+        /** 0 is to the right, 1 to the left, 2 behind, 3 in front; always positive. */
+        public int side(int side) {
+            return switch (side) {
+                case 0 -> this.right;
+                case 1 -> -this.left;
+                case 2 -> this.back;
+                default -> -this.front;
+            };
+        }
+
+        public Box with(int side, int far) {
+            return switch (side) {
+                case 0 -> new Box(this.left, far, this.front, this.back);
+                case 1 -> new Box(-far, this.right, this.front, this.back);
+                case 2 -> new Box(this.left, this.right, this.front, far);
+                default -> new Box(this.left, this.right, -far, this.back);
+            };
+        }
+
+        public int wide() {
+            return this.right - this.left + 1;
+        }
+
+        public int deep() {
+            return this.back - this.front + 1;
+        }
+
+        /**
+         * The sides that move when the player marks {@code area} over the farm or beside it, as far as it reaches. A side moves when the area
+         * lies along at least half of it; when there is no such side, the one the area sticks out of most.
+         */
+        public Box towards(Box area) {
+            Box all = this;
+            int most = -1;
+            for (int side = 0; side < SIDES; side++) {
+                boolean x = side < 2;
+                int along = x ? Math.min(this.back, area.back) - Math.max(this.front, area.front) + 1 : Math.min(this.right, area.right) - Math.max(this.left, area.left) + 1;
+                int out = area.side(side) - this.side(side);
+                if (out <= 0 || along <= 0) {
+                    continue;
+                }
+                if (along * 2 >= (x ? this.deep() : this.wide())) {
+                    all = all.with(side, area.side(side));
+                }
+                if (most < 0 || out > area.side(most) - this.side(most)) {
+                    most = side;
+                }
+            }
+            return all.equals(this) && most >= 0 ? this.with(most, area.side(most)) : all;
+        }
+    }
+
+    /**
+     * A section the player has made wider. The old lane and its water stay where they are, and there are more of them where that water does not reach.
+     *
+     * @param lanes the rows of the lanes, across
+     * @param springs where there is water in every lane, along
+     * @param olds where the fence stood before
+     */
+    public record Wide(Box box, List<Integer> lanes, List<Integer> springs, List<Box> olds) {
+    }
+
     /**
      * @param water the block of the ground in the middle of the lane, all the beds lie on its level
      * @param gate where the lane leads out
+     * @param wide {@code null} while it is as he makes it himself
      */
-    public record Plot(BlockPos water, Direction gate, int stage) {
-        /** The first step has beds only on the right, the lane runs along the fence. */
+    public record Plot(BlockPos water, Direction gate, int stage, Wide wide) {
+        public Plot(BlockPos water, Direction gate, int stage) {
+            this(water, gate, stage, null);
+        }
+
+        /** The first step has beds only on the right, the lane runs along the fence. One water is enough for four rows on every side of it. */
+        public Box box() {
+            int end = this.stage >= 3 ? BEDS + 1 : 3;
+            return this.wide != null ? this.wide.box() : new Box(this.stage >= 2 ? -BEDS - 1 : -1, BEDS + 1, -end, end);
+        }
+
         public int left() {
-            return this.stage >= 2 ? -BEDS - 1 : -1;
+            return this.box().left();
         }
 
         public int right() {
-            return BEDS + 1;
+            return this.box().right();
         }
 
-        /** The fence across the lane; one water is enough for four rows on both sides of it. */
+        /** How far the fence with the gate is. */
         public int end() {
-            return this.stage >= 3 ? BEDS + 1 : 3;
+            return -this.box().front();
+        }
+
+        public int back() {
+            return this.box().back();
+        }
+
+        private List<Integer> lanes() {
+            return this.wide == null ? List.of(0) : this.wide.lanes();
+        }
+
+        private List<Integer> springs() {
+            return this.wide == null ? List.of(0) : this.wide.springs();
+        }
+
+        private static int nearest(List<Integer> all, int to) {
+            int best = all.getFirst();
+            for (int one : all) {
+                if (Math.abs(one - to) < Math.abs(best - to)) {
+                    best = one;
+                }
+            }
+            return best;
+        }
+
+        /** The lane a bed is looked after from. */
+        public int laneOf(int x) {
+            return nearest(this.lanes(), x);
+        }
+
+        public boolean spring(int x, int z) {
+            return this.lanes().contains(x) && this.springs().contains(z);
+        }
+
+        /** The water that reaches this cell. */
+        public BlockPos springOf(int x, int z) {
+            return this.at(this.laneOf(x), nearest(this.springs(), z));
+        }
+
+        /** The same section with the fence further away. */
+        public Plot wider(Box to) {
+            List<Box> olds = new ArrayList<>();
+            if (this.wide != null) {
+                olds.addAll(this.wide.olds());
+                olds.add(this.box());
+            } else {
+                for (int stage = 1; stage <= this.stage; stage++) {
+                    olds.add(new Plot(this.water, this.gate, stage).box());
+                }
+            }
+            return new Plot(this.water, this.gate, STAGES, new Wide(to, spread(this.lanes(), to.left() + 1, to.right() - 1), spread(this.springs(), to.front() + 1, to.back() - 1), List.copyOf(olds)));
+        }
+
+        /** More rows of water between {@code from} and {@code to}, so that no bed is farther than four from one; those that are there do not move. */
+        private static List<Integer> spread(List<Integer> was, int from, int to) {
+            TreeSet<Integer> all = new TreeSet<>(was);
+            while (all.last() + BEDS < to) {
+                all.add(Math.min(all.last() + 2 * BEDS + 1, to));
+            }
+            while (all.first() - BEDS > from) {
+                all.add(Math.max(all.first() - 2 * BEDS - 1, from));
+            }
+            return List.copyOf(all);
+        }
+
+        /** Where the fence stood before the farm became bigger. */
+        public boolean oldFence(int x, int z) {
+            if (this.wide != null) {
+                return this.wide.olds().stream().anyMatch(old -> old.fence(x, z));
+            }
+            for (int stage = 1; stage < this.stage; stage++) {
+                if (new Plot(this.water, this.gate, stage).fence(x, z)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public int beds() {
+            return (int)this.cells().stream().filter(g -> this.bed(this.x(g), this.z(g))).count();
         }
 
         public BlockPos at(int x, int z) {
@@ -79,39 +248,54 @@ public final class Farm implements Part {
             return (p.getX() - this.water.getX()) * way.getStepX() + (p.getZ() - this.water.getZ()) * way.getStepZ();
         }
 
+        /** An area of the world the way this section counts. */
+        public Box from(Area.Part area) {
+            BlockPos a = new BlockPos(area.x1(), 0, area.z1());
+            BlockPos b = new BlockPos(area.x2(), 0, area.z2());
+            return new Box(Math.min(this.x(a), this.x(b)), Math.max(this.x(a), this.x(b)), Math.min(this.z(a), this.z(b)), Math.max(this.z(a), this.z(b)));
+        }
+
         public boolean covers(BlockPos p, int margin) {
             int x = this.x(p);
             int z = this.z(p);
-            return x >= this.left() - margin && x <= this.right() + margin && Math.abs(z) <= this.end() + margin && Math.abs(p.getY() - this.water.getY()) <= 3;
+            Box box = this.box();
+            return x >= box.left() - margin && x <= box.right() + margin && z >= box.front() - margin && z <= box.back() + margin && Math.abs(p.getY() - this.water.getY()) <= 3;
         }
 
         public boolean bed(int x, int z) {
-            return x != 0 && x > this.left() && x < this.right() && Math.abs(z) < this.end();
+            return this.box().inside(x, z) && !this.lane(x, z);
         }
 
+        /** Where there are several lanes, a way along the fence with the gate joins them. */
         public boolean lane(int x, int z) {
-            return x == 0 && Math.abs(z) < this.end();
+            return this.box().inside(x, z) && (this.lanes().contains(x) || this.lanes().size() > 1 && z == this.box().front() + 1);
         }
 
         public boolean fence(int x, int z) {
-            return x >= this.left() && x <= this.right() && Math.abs(z) <= this.end() && (x == this.left() || x == this.right() || Math.abs(z) == this.end());
+            return this.box().fence(x, z);
         }
 
         public boolean gate(int x, int z) {
             return x == 0 && z == -this.end();
         }
 
-        /** The posts with a torch on them: the corners and the middles of the sides, so that no bed lies in the dark. */
+        /** The posts with a torch on them: the corners and the middles of the sides, so that no bed lies in the dark; on a long fence every fifth. */
         public boolean light(int x, int z) {
-            boolean side = x == this.left() || x == this.right();
-            return side && (z == 0 || Math.abs(z) == this.end()) || x == 0 && z == this.end();
+            Box box = this.box();
+            boolean side = x == box.left() || x == box.right();
+            if (this.wide == null) {
+                return side && (z == 0 || Math.abs(z) == this.end()) || x == 0 && z == this.end();
+            }
+            boolean across = z == box.back() || z == box.front() && Math.abs(x) > 1;
+            return side && ((z - box.front()) % LIGHT == 0 || z == box.back()) || across && (x - box.left()) % LIGHT == 0;
         }
 
         /** Every cell of the ground, the fence included. */
         public List<BlockPos> cells() {
             List<BlockPos> all = new ArrayList<>();
-            for (int z = -this.end(); z <= this.end(); z++) {
-                for (int x = this.left(); x <= this.right(); x++) {
+            Box box = this.box();
+            for (int z = box.front(); z <= box.back(); z++) {
+                for (int x = box.left(); x <= box.right(); x++) {
                     all.add(this.at(x, z));
                 }
             }
@@ -119,7 +303,7 @@ public final class Farm implements Part {
         }
 
         public Plot grown() {
-            return new Plot(this.water, this.gate, Math.min(STAGES, this.stage + 1));
+            return this.wide != null ? this : new Plot(this.water, this.gate, Math.min(STAGES, this.stage + 1));
         }
 
         /** Whether it lies within the area, whatever the height. */
@@ -129,11 +313,11 @@ public final class Farm implements Part {
         }
 
         public Area.Part frame() {
-            return Area.Part.of(this.at(this.left(), -this.end()).above(), this.at(this.right(), this.end()).above());
+            return Area.Part.of(this.at(this.left(), -this.end()).above(), this.at(this.right(), this.back()).above());
         }
     }
 
-    /** Pumpkins and melons need a free place beside the stem: the stems stand at the edges of the row, the fruit between them. */
+    /** Pumpkins and melons need a free place beside the stem: the stems stand at the edges of the row, the fruit between them. @param x from the lane */
     public static boolean fruitPlace(int x) {
         return Math.abs(x) == 2 || Math.abs(x) == 3;
     }
@@ -305,6 +489,21 @@ public final class Farm implements Part {
         this.refused.remove(at.water());
     }
 
+    /** The section the player means when he marks this place: the one it lies over or next to. @return {@code null} when it is a place of its own */
+    public Section touched(Area.Part area, int gap) {
+        return this.sections.stream().filter(one -> one.plot().frame().beside(area, gap))
+            .min(Comparator.comparingDouble(one -> one.plot().frame().box().getCenter().distanceToSqr(area.box().getCenter()))).orElse(null);
+    }
+
+    /** The player has given more ground to a section he already has. */
+    public void widens(ServerLevel in, Section own, Plot to) {
+        this.sections.set(this.sections.indexOf(own), new Section(to, null));
+        this.paused = false;
+        this.grownDay = Life.day(in);
+        this.full = false;
+        this.search = null;
+    }
+
     public void grows(ServerLevel in) {
         this.sections.set(this.at, new Section(this.section().plot().grown(), this.section().room()));
         this.grownDay = Life.day(in);
@@ -449,7 +648,7 @@ public final class Farm implements Part {
 
     public String words(ServerLevel in) {
         Plot now = this.plot(in);
-        return now == null ? "" : "У Бори своя ферма за забором, его гордость: участков " + this.sections.size() + " из " + MOST + ", ступень " + now.stage() + " из " + STAGES + ", сажал: " + this.grown() + (this.paused ? ". Работа на ней на паузе" : "") + (this.lacks.isEmpty() ? "" : ". Не хватает для неё: " + this.lacks);
+        return now == null ? "" : "У Бори своя ферма за забором, его гордость: участков " + this.sections.size() + " из " + MOST + ", " + (now.wide() == null ? "ступень " + now.stage() + " из " + STAGES : "размер " + now.box().wide() + " на " + now.box().deep()) + ", сажал: " + this.grown() + (this.paused ? ". Работа на ней на паузе" : "") + (this.lacks.isEmpty() ? "" : ". Не хватает для неё: " + this.lacks);
     }
 
     @Override
@@ -478,14 +677,42 @@ public final class Farm implements Part {
         t.putLong("water", one.plot().water().asLong());
         t.putInt("gate", one.plot().gate().get2DDataValue());
         t.putInt("stage", one.plot().stage());
+        if (one.plot().wide() != null) {
+            Wide wide = one.plot().wide();
+            t.putIntArray("box", ints(List.of(wide.box())));
+            t.putIntArray("lanes", wide.lanes().stream().mapToInt(Integer::intValue).toArray());
+            t.putIntArray("springs", wide.springs().stream().mapToInt(Integer::intValue).toArray());
+            t.putIntArray("olds", ints(wide.olds()));
+        }
         if (one.room() != null) {
             t.putIntArray("room", new Area(List.of(one.room())).save());
         }
     }
 
+    private static int[] ints(List<Box> all) {
+        return all.stream().flatMapToInt(one -> IntStream.of(one.left(), one.right(), one.front(), one.back())).toArray();
+    }
+
+    private static List<Box> boxes(int[] all) {
+        List<Box> boxes = new ArrayList<>();
+        for (int i = 0; i + 3 < all.length; i += 4) {
+            boxes.add(new Box(all[i], all[i + 1], all[i + 2], all[i + 3]));
+        }
+        return boxes;
+    }
+
+    /** @return {@code null} when it was never made wider */
+    private static Wide wide(CompoundTag t) {
+        List<Box> box = boxes(t.getIntArray("box").orElse(new int[0]));
+        int[] lanes = t.getIntArray("lanes").orElse(new int[0]);
+        int[] springs = t.getIntArray("springs").orElse(new int[0]);
+        return box.isEmpty() || lanes.length == 0 || springs.length == 0 ? null
+            : new Wide(box.getFirst(), IntStream.of(lanes).boxed().toList(), IntStream.of(springs).boxed().toList(), boxes(t.getIntArray("olds").orElse(new int[0])));
+    }
+
     private void loadSection(CompoundTag t) {
         if (t.contains("water") && this.sections.size() < MOST) {
-            this.sections.add(new Section(new Plot(BlockPos.of(t.getLongOr("water", 0L)), Direction.from2DDataValue(t.getIntOr("gate", 0)), Math.clamp(t.getIntOr("stage", 1), 1, STAGES)),
+            this.sections.add(new Section(new Plot(BlockPos.of(t.getLongOr("water", 0L)), Direction.from2DDataValue(t.getIntOr("gate", 0)), Math.clamp(t.getIntOr("stage", 1), 1, STAGES), wide(t)),
                 Area.load(t.getIntArray("room").orElse(new int[0])).stream().findFirst().orElse(null)));
         }
     }

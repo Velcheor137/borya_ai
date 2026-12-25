@@ -184,6 +184,8 @@
   "mcfriend.settings.behavior.explain.hint": "見えている鉱石を掘るか見送るか、理由をログに書きます。",
   "mcfriend.settings.behavior.paths": "経路の線",
   "mcfriend.settings.behavior.paths.hint": "歩いている経路と向かう鉱石を送り、経路の線を描けるようにします。",
+  "mcfriend.settings.behavior.goals": "目標を知らせる",
+  "mcfriend.settings.behavior.goals.hint": "鉄、ネザー、ドラゴンなど、次の目標をボリャが知らせます。1日1回までです。オフにすると、聞いたときだけ答えます。",
   "mcfriend.settings.behavior.lay": "横になる",
   "mcfriend.settings.behavior.lay.hint": "移動を指示すると、ボリャは目的地までの道にカバンのブロックを置くことがあります。",
   "mcfriend.settings.behavior.hits": "攻撃への反応",

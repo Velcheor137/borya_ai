@@ -21,6 +21,7 @@ import net.donila.friend.errand.Things;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.OwnChests;
 import net.donila.friend.life.Farm;
+import net.donila.friend.life.Quest;
 import net.donila.friend.module.emotecraft.BoryaGesture;
 import net.donila.friend.settings.AiSettings;
 import net.donila.friend.tape.TapeServer;
@@ -31,6 +32,7 @@ import net.donila.friend.task.DoesErrand;
 import net.donila.friend.task.Fishing;
 import net.donila.friend.task.HomeChests;
 import net.donila.friend.task.LeadHome;
+import net.donila.friend.task.OtherWorld;
 import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
@@ -70,7 +72,7 @@ final class Deeds {
         "pingwheel_ore_yes", "pingwheel_ore_no", "это_тебе"
     );
 
-    private static final Set<Deed> WORDLESS = EnumSet.of(Deed.TALK, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.SHOW_MEMORY, Deed.LOOK, Deed.GAME);
+    private static final Set<Deed> WORDLESS = EnumSet.of(Deed.TALK, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.SHOW_MEMORY, Deed.LOOK, Deed.GAME, Deed.NEXT);
 
     /** What is being done now, for the list of refusals. */
     private static Deed doing = Deed.TALK;
@@ -110,6 +112,9 @@ final class Deeds {
 
     /** Why the deed cannot be done now, or an empty string. The window, the snapshot and the refusal in the chat say the same. */
     static String whyNot(BoryaEntity borya, Deed deed, List<WheelShow.Answer> buttons) {
+        if ((deed == Deed.HOME || deed == Deed.GUIDE || deed == Deed.OUR_HOME) && !OtherWorld.top(borya.level())) {
+            return "дом в другом мире, он вернётся туда вместе с тобой через портал";
+        }
         if (deed.wheel.length > 0) {
             WheelShow.Answer button = button(buttons, deed);
             return button == null ? absent(deed) : button.may() ? "" : button.whySo();
@@ -124,7 +129,7 @@ final class Deeds {
             case LEAD_TO, FORGET_PLACE -> borya.life().places.all().isEmpty() ? "ни одного места он ещё не запомнил" : "";
             case DREAM_DONE -> borya.life().dreams.words().isEmpty() ? "мечты ты ему ещё не рассказывал" : "";
             case FARM -> Farm.able() ? "" : "для своей фермы нужны навыки огорода и каменная мотыга, клавиша K";
-            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null && borya.life().sorts == null && borya.life().haul.isEmpty() ? "поручения сейчас нет" : "";
+            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null && borya.life().trade == null && borya.life().sorts == null && borya.life().haul.isEmpty() ? "поручения сейчас нет" : "";
             case SORT -> borya.home().home() == null ? "дома пока нет" : HomeChests.all(borya, (ServerLevel)borya.level()).isEmpty() ? "дома нет сундуков" : "";
             case EMPTY_HAND -> borya.getMainHandItem().isEmpty() ? "в лапе ничего нет" : "";
             case STASH, CHECK_CHEST -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет" : "";
@@ -254,6 +259,12 @@ final class Deeds {
                 return CraftDeeds.perform(player, borya, deed, reply, moment);
             case CHECK_CHEST, SORT, FARM, DIG, FIND_ANIMALS, HUNT:
                 return WorkDeeds.perform(player, borya, deed, reply, moment);
+            case SELL, BUY:
+                return TradeDeeds.perform(player, borya, deed, reply);
+            case OTHER_WORLD:
+                return otherWorld(player, borya, reply);
+            case NEXT:
+                return say(player, borya, Quest.says(borya, player), Quest.facts(borya, player));
             case REST:
                 borya.rest();
                 return say(player, borya, reply.text().isEmpty() ? "Ладно, бросил." : reply.text(), deed.event);
@@ -342,9 +353,26 @@ final class Deeds {
         }
     }
 
+    private static Outcome otherWorld(ServerPlayer player, BoryaEntity borya, Reply reply) {
+        if (!OtherWorld.top(borya.level())) {
+            return say(player, borya, spoken(reply, "Да я и так с тобой."), "Боря уже в другом мире вместе с игроком");
+        }
+        if (!borya.switched(Wheel.FOLLOWS) || !borya.calledBy(player)) {
+            Outcome went = pressButton(player, borya, Deed.FOLLOW, reply);
+            if (!borya.switched(Wheel.FOLLOWS)) {
+                return went;
+            }
+            borya.otherWorld().joins(player);
+            return new Outcome(went.said(), Deed.OTHER_WORLD.event);
+        }
+        borya.otherWorld().joins(player);
+        return say(player, borya, spoken(reply, "Ладно… Страшно, но пойду. Ты первый."), Deed.OTHER_WORLD.event);
+    }
+
     private static Outcome pressButton(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply) {
-        WheelShow.Answer button = button(Wheel.answer(player, borya, null), deed);
-        return button == null ? cannot(player, borya, absent(deed)) : press(player, borya, deed, button.id(), reply.text());
+        List<WheelShow.Answer> buttons = Wheel.answer(player, borya, null);
+        WheelShow.Answer button = button(buttons, deed);
+        return button == null ? cannot(player, borya, whyNot(borya, deed, buttons)) : press(player, borya, deed, button.id(), reply.text());
     }
 
     /**
@@ -662,7 +690,7 @@ final class Deeds {
     /** Some deed for the player is still going on, so the next one has to wait. */
     static boolean busy(BoryaEntity borya) {
         Request wood = borya.firewood();
-        return borya.errand() != null || borya.life().dig != null || borya.life().hunt != null || borya.life().craft != null && !borya.life().craft.waits() || borya.life().stash != null || wood != null && wood.go2() && !wood.oneself || borya.ownMine().inTrip() || borya.ownMine().preparing()
+        return borya.errand() != null || borya.life().dig != null || borya.life().hunt != null || borya.life().trade != null && !borya.life().trade.waits || borya.life().craft != null && !borya.life().craft.waits() || borya.life().stash != null || wood != null && wood.go2() && !wood.oneself || borya.ownMine().inTrip() || borya.ownMine().preparing()
             || borya.clearing() != null && !borya.clearing().paused || borya.life().plan != null && !borya.life().plan.paused || borya.foundFood() != null || borya.tasks().current() instanceof LeadHome;
     }
 

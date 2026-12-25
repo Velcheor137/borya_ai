@@ -107,6 +107,9 @@ final class MoreDeeds {
         if (what.startsWith("подсказ") || what.startsWith("уведом")) {
             settings.notices = on;
             said = on ? "Буду писать, что сделал." : "Больше не буду писать, что сделал.";
+        } else if (what.startsWith("цел")) {
+            settings.goals = on;
+            said = on ? "Буду напоминать, что дальше." : "Ладно, про цели молчу. Спросишь — скажу.";
         } else if (what.startsWith("маршрут") || what.startsWith("дорож")) {
             settings.showPaths = on;
             said = on ? "Показываю, куда иду." : "Больше не показываю дорогу.";

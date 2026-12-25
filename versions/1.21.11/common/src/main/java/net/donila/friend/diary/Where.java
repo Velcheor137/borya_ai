@@ -1,5 +1,6 @@
 package net.donila.friend.diary;
 
+import net.donila.friend.task.OtherWorld;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -50,6 +51,10 @@ public final class Where {
     }
 
     public static String word(ServerLevel world3, BlockPos feet) {
+        OtherWorld.World which = OtherWorld.World.which2(world3);
+        if (which != OtherWorld.World.TOP) {
+            return which == OtherWorld.World.HELL ? "в Аду" : "в Крае";
+        }
         return takesApart(world3, feet).word();
     }
 

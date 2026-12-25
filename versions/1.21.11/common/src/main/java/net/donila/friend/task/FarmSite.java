@@ -1,5 +1,6 @@
 package net.donila.friend.task;
 
+import java.util.Set;
 import java.util.Comparator;
 import java.util.List;
 import net.donila.friend.craft.Recipes;
@@ -28,6 +29,8 @@ public final class FarmSite {
     private static final int ASIDE = 6;
 
     /** @param uneven how many blocks have to be dug off or filled in; @param wrong why a farm cannot be here, in Russian; @param at what is in the way */
+    private static final String UNEVEN_WORDS = "слишком неровно";
+
     record Look(int uneven, String wrong, BlockPos at) {
     }
 
@@ -143,6 +146,46 @@ public final class FarmSite {
         return new Found(null, null, wrong == null ? "слишком неровно" : wrong.wrong(), wrong == null ? null : wrong.at());
     }
 
+    /**
+     * The player has marked a place over a section or beside it: every side goes as far as it can.
+     *
+     * @return the section with the fence moved, or no plot and what is in the way; with a plot the obstacle is what has kept it from going farther
+     */
+    public static Found wider(ServerLevel world, Farm farm, Farm.Section own, HomeMemory.Home home, Area.Part area) {
+        Farm.Plot now = own.plot();
+        Farm.Box want = now.box().towards(now.from(area));
+        if (want.equals(now.box())) {
+            return new Found(null, null, "тут уже моя ферма, выдели и землю рядом с ней", null);
+        }
+        // As big as he would have made it himself, so that his chest and the composter stay by the gate.
+        Farm.Plot last = own.last();
+        Farm.Box box = !last.equals(now) && farm.apart(last, own) && look(world, last, now, home, true).uneven() >= 0 ? last.box() : now.box();
+        Look wrong = null;
+        boolean moved = false;
+        for (int side = 0; side < Farm.Box.SIDES; side++) {
+            moved |= want.side(side) > now.box().side(side) && want.side(side) <= box.side(side);
+            for (int far = want.side(side); far > box.side(side);) {
+                Farm.Plot from = now.wider(box);
+                Farm.Plot next = now.wider(box.with(side, far));
+                Look look = Math.max(next.box().wide(), next.box().deep()) > Farm.LONGEST ? new Look(-1, "больше мне не управиться", null)
+                    : !farm.apart(next, own) ? new Look(-1, "там другой мой участок", null) : look(world, next, from, home, true, farm.adorned);
+                if (look.uneven() >= 0 && next.beds() > from.beds()) {
+                    box = next.box();
+                    moved = true;
+                    break;
+                }
+                if (wrong == null) {
+                    wrong = look.uneven() >= 0 ? new Look(-1, "маловато места, добавь ещё хотя бы пару блоков", null) : look;
+                }
+                // Right up to the obstacle, and not cell by cell.
+                int hit = look.at() == null || look.wrong().equals(UNEVEN_WORDS) ? far : Math.abs(side < 2 ? next.x(look.at()) : next.z(look.at()));
+                far = Math.min(far, hit) - 1;
+            }
+        }
+        return moved ? new Found(now.wider(box), null, wrong == null ? "" : wrong.wrong(), wrong == null ? null : wrong.at())
+            : new Found(null, null, wrong == null ? UNEVEN_WORDS : wrong.wrong(), wrong == null ? null : wrong.at());
+    }
+
     /** Ground one can make a bed of, old beds and paths too. */
     static boolean soil(BlockState s) {
         return s.is(BlockTags.DIRT) || s.is(Blocks.FARMLAND) || s.is(Blocks.DIRT_PATH);
@@ -172,6 +215,11 @@ public final class FarmSite {
      * @param let the player has given this place: beds, paths and puddles left there are no obstacle, nor is what stands close by
      */
     static Look look(ServerLevel world, Farm.Plot plot, Farm.Plot old, HomeMemory.Home home, boolean let) {
+        return look(world, plot, old, home, let, Set.of());
+    }
+
+    /** @param own what he has put around the farm himself: his flowers give way to it */
+    private static Look look(ServerLevel world, Farm.Plot plot, Farm.Plot old, HomeMemory.Home home, boolean let, Set<Long> own) {
         Placed placed = Placed.of(world);
         int y = plot.water().getY();
         int uneven = 0;
@@ -188,7 +236,7 @@ public final class FarmSite {
             for (int up = let ? 0 : -1; up <= 3; up++) {
                 BlockState s = world.getBlockState(g.above(up));
                 // Earth is earth, whoever has put it there.
-                if (placed.exists(g.above(up)) && !s.is(BlockTags.DIRT) && !(let && (soil(s) || OwnFarm.crop(s)))) {
+                if (placed.exists(g.above(up)) && !(own.contains(g.above(up).asLong()) && s.is(BlockTags.FLOWERS)) && !s.is(BlockTags.DIRT) && !(let && (soil(s) || OwnFarm.crop(s)))) {
                     return no("мешает " + name(s), g.above(up));
                 }
             }

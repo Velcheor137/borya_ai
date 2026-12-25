@@ -184,6 +184,8 @@
   "mcfriend.settings.behavior.explain.hint": "在日志里写下鲍里亚为什么挖或不挖看见的矿。",
   "mcfriend.settings.behavior.paths": "路径线",
   "mcfriend.settings.behavior.paths.hint": "鲍里亚上报正在走的路线和要去的矿，用来画路径线。",
+  "mcfriend.settings.behavior.goals": "提醒目标",
+  "mcfriend.settings.behavior.goals.hint": "鲍里亚会提醒接下来该做什么：铁、下界、末影龙。每天最多一次。关闭后，只在你问时回答。",
   "mcfriend.settings.behavior.lay": "躺下",
   "mcfriend.settings.behavior.lay.hint": "你让鲍里亚去某个地方时，他可以沿途放置背包里的方块来抵达目的地。",
   "mcfriend.settings.behavior.hits": "受击反应",

@@ -2036,12 +2036,12 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
 
     @Override
     public boolean canTeleport(Level from, Level to) {
-        return OtherWorld.top(to);
+        return OtherWorld.top(to) || this.otherWorld.goes();
     }
 
     @Override
     public Entity teleport(TeleportTransition teleportTarget) {
-        if (!OtherWorld.top(teleportTarget.newLevel())) {
+        if (!OtherWorld.top(teleportTarget.newLevel()) && !this.otherWorld.goes()) {
             McFriend.LOGGER
                 .info(
                     "Боря: в {} меня не перенести — порталы и переносы в другой мир на меня не работают",
@@ -2049,36 +2049,48 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
                 );
             return null;
         } else {
-            return super.teleport(teleportTarget);
+            Entity came = super.teleport(teleportTarget);
+            if (came instanceof BoryaEntity borya) {
+                OwnLoading.hold(borya);
+            }
+            return came;
         }
     }
 
     private boolean notInOwnWorld() {
-        if (!(this.level() instanceof ServerLevel world3 && !OtherWorld.top(world3))) {
+        if (!(this.level() instanceof ServerLevel world3)) {
+            return false;
+        } else if (this.otherWorld.trip(world3, this)) {
+            return true;
+        } else if (OtherWorld.top(world3) || this.otherWorld.goes()) {
             return false;
         } else if (!this.fromWritten) {
             McFriend.LOGGER.info("Боря: появиться в {} не могу — только в обычном мире", world3.dimension().identifier().getPath());
             this.discard();
             return true;
         } else {
-            ServerLevel top = world3.getServer().overworld();
-            HomeMemory.Home home = this.home().home();
-            BlockPos whereTo = home != null ? BlockPos.containing(home.x(), home.lower(), home.z()) : top.getRespawnData().pos();
-            top.getChunk(whereTo);
-            int y = top.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, whereTo.getX(), whereTo.getZ());
-            McFriend.LOGGER.info("Боря: я в {} — назад в обычный мир, {}", world3.dimension().identifier().getPath(), whereTo.toShortString());
-            this.teleport(
-                new TeleportTransition(
-                    top,
-                    new Vec3(whereTo.getX() + 0.5, home != null ? whereTo.getY() : y, whereTo.getZ() + 0.5),
-                    Vec3.ZERO,
-                    this.getYRot(),
-                    this.getXRot(),
-                    TeleportTransition.DO_NOTHING
-                )
-            );
+            this.backHome(world3);
             return true;
         }
+    }
+
+    public void backHome(ServerLevel world3) {
+        ServerLevel top = world3.getServer().overworld();
+        HomeMemory.Home home = this.home().primaryHome();
+        BlockPos whereTo = home != null ? BlockPos.containing(home.x(), home.lower(), home.z()) : top.getRespawnData().pos();
+        top.getChunk(whereTo);
+        int y = top.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, whereTo.getX(), whereTo.getZ());
+        McFriend.LOGGER.info("Боря: я в {} — назад в обычный мир, {}", world3.dimension().identifier().getPath(), whereTo.toShortString());
+        this.teleport(
+            new TeleportTransition(
+                top,
+                new Vec3(whereTo.getX() + 0.5, home != null ? whereTo.getY() : y, whereTo.getZ() + 0.5),
+                Vec3.ZERO,
+                this.getYRot(),
+                this.getXRot(),
+                TeleportTransition.DO_NOTHING
+            )
+        );
     }
 
     @Override

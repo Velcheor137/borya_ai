@@ -25,6 +25,11 @@ public final class Tasks {
     private static final int BROKEN_TICKS = 600;
     static final Set<String> OFF = Set.of("Поесть");
     private final List<Task> all;
+    /** What he does in the other worlds: goes along, fights, eats and does what he is asked. The household and the bed wait at home. */
+    private static final Set<Class<? extends Task>> ABROAD = Set.of(Fallen.class, Faint.class, GoesOut.class, Fight.class, Foe.class, WalledIn.class, GivesWay.class, Listens.class,
+        LooksOver.class, Received.class, BringBack.class, Tool.class, HoldsValuable.class, Eat.class, DoesErrand.class, SavesThings.class, CraftsForYou.class, DoesChore.class, DigsForYou.class,
+        Gestures.class, Follow.class, Boom.class, Ashore.class, WaitsHere.class, Fear.class, Pickup.class, Grumble.class, Tell.class, Hide.class, Dismantle.class, ClearsArea.class, BuildsPlan.class,
+        NothingToDo.class);
     private final DeliverCarcass carcasses = new DeliverCarcass();
     private Task current;
     private Task pushesOut;
@@ -94,6 +99,7 @@ public final class Tasks {
                 new Fishing(false),
                 new DigsForYou(),
                 new Hunts(),
+                new Trades(),
                 new SortsChests(),
                 new Gestures(),
                 new AsksForPiece(),
@@ -289,6 +295,10 @@ public final class Tasks {
         }
     }
 
+    private static boolean mayHere(BoryaEntity who, Task task) {
+        return OtherWorld.top(who.level()) || ABROAD.contains(task.getClass());
+    }
+
     private void step(BoryaEntity who) {
         if (who.ordered()) {
             this.drop(who, "приказ человека", true);
@@ -315,7 +325,7 @@ public final class Tasks {
                     break;
                 }
 
-                if (task != ended && !(task.ownWork(who) && (who.resting() || this.given(who))) && task.claims(who)) {
+                if (task != ended && mayHere(who, task) && !(task.ownWork(who) && (who.resting() || this.given(who))) && task.claims(who)) {
                     if (this.current != null && this.current.hold2(who) && task.rank() < 60) {
                         break;
                     }

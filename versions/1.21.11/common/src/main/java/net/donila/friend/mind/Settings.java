@@ -31,6 +31,8 @@ public class Settings {
     public int friendLines = 30;
     /** Lines in the chat about finished works. */
     public boolean notices = true;
+    /** He speaks of the next goal in the game himself. */
+    public boolean goals = true;
     /** Models that refused a function or a picture when they were checked. */
     public String wordsOnlyModel = "";
     public String blindModel = "";

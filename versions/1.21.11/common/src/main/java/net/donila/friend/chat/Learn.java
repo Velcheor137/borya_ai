@@ -47,6 +47,9 @@ final class Learn {
             String day = borya.life().day.words(borya);
             return day.isEmpty() ? "День тихий, ничего особенного не было." : "Сегодня было: " + day + ". Расскажи в двух-трёх коротких фразах, сначала опасное или смешное.";
         }
+        if (topic.startsWith("торг") || topic.startsWith("жител")) {
+            return borya.life().traders.about(call.text(), borya.level().dimension().identifier().toString(), player.blockPosition());
+        }
         if (topic.startsWith("наход")) {
             return CraftDeeds.findsWords(borya);
         }

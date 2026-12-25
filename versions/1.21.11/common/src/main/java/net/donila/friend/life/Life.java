@@ -25,6 +25,8 @@ import net.donila.friend.tape.Teaching;
 import net.donila.friend.task.DigsForYou;
 import net.donila.friend.task.Farming;
 import net.donila.friend.task.Foe;
+import net.donila.friend.task.OtherWorld;
+import net.donila.friend.task.Trades;
 import net.donila.friend.task.Treasures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -82,13 +84,17 @@ public final class Life {
     public final Arms arms = new Arms();
     public final Farm farm = new Farm();
     public final Angler angler = new Angler();
+    public final Quest quest = new Quest();
+    public final Traders traders = new Traders();
     private final List<Part> parts = List.of(this.places, this.rescue, this.tally, this.day, this.dreams, this.nature, this.pact, this.bet, this.gifts, this.room, this.friend,
-        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler);
+        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler, this.quest, this.traders, new Alarm());
     /** What he has been asked to hide in his own chest. */
     public String stash;
     /** What he digs for the player, and the animals he looks for. */
     public DigOrder dig;
     public HuntOrder hunt;
+    /** What he is to sell or to buy. */
+    public TradeOrder trade;
     /** What is to be taken into the chests of the home, and when he may try again. */
     public final Set<Item> haul = new LinkedHashSet<>();
     public long haulRest;
@@ -128,8 +134,13 @@ public final class Life {
 
     /** He has nothing to do and nobody threatens: the time for his own habits. */
     static boolean calm(BoryaEntity who) {
+        return OtherWorld.top(who.level()) && free(who);
+    }
+
+    /** The same in any world. */
+    static boolean free(BoryaEntity who) {
         Life life = who.life();
-        return who.tasks().withoutDoes() && who.errand() == null && who.clearing() == null && life.plan == null && life.craft == null && life.dig == null && life.hunt == null && !who.isSleeping() && !who.perished()
+        return who.tasks().withoutDoes() && who.errand() == null && who.clearing() == null && life.plan == null && life.craft == null && life.dig == null && life.hunt == null && (life.trade == null || life.trade.waits) && !who.isSleeping() && !who.perished()
             && !who.inFaint() && !who.notToTalk() && !who.guidingHome() && !who.ownMine().inTrip() && !Foe.nearbyDangerous(who);
     }
 
@@ -149,6 +160,8 @@ public final class Life {
         line(lines, "", this.farm.words(world));
         line(lines, "", this.dig == null ? "" : "По просьбе игрока Боря копает: " + Recipes.name(this.dig.item) + ", есть " + DigsForYou.got(who, this.dig) + " из " + this.dig.number);
         line(lines, "", this.hunt == null ? "" : this.hunt.number == 0 ? "По просьбе игрока Боря ищет зверей" : "По просьбе игрока Боря охотится, добыл " + this.hunt.killed + " из " + this.hunt.number);
+        line(lines, "", this.trade == null ? "" : "По просьбе игрока Боря " + (this.trade.sells ? "продаст: " + (this.trade.what.isEmpty() ? "лишний урожай" : this.trade.what) : "купит: " + this.trade.what) + (this.trade.waits ? ", когда рядом будут жители" : ""));
+        line(lines, "", this.traders.words());
         line(lines, "Уговор на бой до утра: ", this.pact.words());
         line(lines, "", this.bet.words(who, player));
         line(lines, "", this.friend.words(world));
@@ -263,7 +276,7 @@ public final class Life {
 
     /** Blocks for the work he has now: neither for bridges nor for throwing away. */
     public boolean keeps(ItemStack stack) {
-        return this.haul.contains(stack.getItem()) || this.farm.exists() && (Farming.seed(stack) || stack.is(Items.BONE_MEAL)) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
+        return this.trade != null && Trades.goods(this.trade, stack) || this.haul.contains(stack.getItem()) || this.farm.exists() && (Farming.seed(stack) || stack.is(Items.BONE_MEAL)) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
             || this.plan != null && this.plan.cells.values().stream().anyMatch(state -> !state.isAir() && Blueprint.materials(state).contains(stack.getItem()));
     }
 
@@ -292,6 +305,9 @@ public final class Life {
         if (this.dig != null) {
             t.put("dig", this.dig.save());
         }
+        if (this.trade != null) {
+            t.put("trade", this.trade.save());
+        }
         ListTag haul = new ListTag();
         this.haul.forEach(item -> haul.add(StringTag.valueOf(Recipes.id(new ItemStack(item)))));
         t.put("haul", haul);
@@ -318,6 +334,7 @@ public final class Life {
         this.counts();
         this.stash = t.contains("stash") ? t.getStringOr("stash", "") : null;
         this.dig = t.contains("dig") ? DigOrder.load(t.getCompoundOrEmpty("dig")) : null;
+        this.trade = t.contains("trade") ? TradeOrder.load(t.getCompoundOrEmpty("trade")) : null;
         this.haul.clear();
         ListTag haul = t.getListOrEmpty("haul");
         for (int i = 0; i < haul.size(); i++) {

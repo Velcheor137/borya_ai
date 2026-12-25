@@ -184,6 +184,8 @@
   "mcfriend.settings.behavior.explain.hint": "Écrit dans le journal pourquoi Borya mine ou laisse le minerai qu'il voit.",
   "mcfriend.settings.behavior.paths": "Lignes de trajet",
   "mcfriend.settings.behavior.paths.hint": "Borya envoie son trajet et le minerai vers lequel il marche, pour les lignes.",
+  "mcfriend.settings.behavior.goals": "Rappeler le but",
+  "mcfriend.settings.behavior.goals.hint": "Borya rappelle la suite de la partie : le fer, le Nether, le dragon. Une fois par jour au plus. Désactivé, il ne répond que si tu demandes.",
   "mcfriend.settings.behavior.lay": "S'allonger",
   "mcfriend.settings.behavior.lay.hint": "Quand tu demandes à Borya d’aller quelque part, il peut poser des blocs de son sac pour y arriver.",
   "mcfriend.settings.behavior.hits": "Réaction aux coups",

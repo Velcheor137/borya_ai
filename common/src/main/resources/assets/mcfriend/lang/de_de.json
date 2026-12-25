@@ -184,6 +184,8 @@
   "mcfriend.settings.behavior.explain.hint": "Schreibt ins Log, warum Borja Erz, das er sieht, abbaut oder auslässt.",
   "mcfriend.settings.behavior.paths": "Pfadlinien",
   "mcfriend.settings.behavior.paths.hint": "Borja meldet seinen Weg und das Erz, zu dem er läuft, für die Pfadlinien.",
+  "mcfriend.settings.behavior.goals": "An das Ziel erinnern",
+  "mcfriend.settings.behavior.goals.hint": "Borja erinnert daran, was im Spiel als Nächstes kommt: Eisen, Nether, Drache. Höchstens einmal am Tag. Ausgeschaltet antwortet er nur auf Nachfrage.",
   "mcfriend.settings.behavior.lay": "Hinlegen",
   "mcfriend.settings.behavior.lay.hint": "Wenn Borja auf deinen Befehl losgeht, kann er unterwegs Blöcke aus seiner Tasche platzieren.",
   "mcfriend.settings.behavior.hits": "Reaktion auf Treffer",

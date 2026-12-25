@@ -190,7 +190,7 @@ public final class ModSettingsScreen extends Screen {
     }
 
     private void initBehavior() {
-        place(5 * row, true);
+        place(6 * row, true);
         int x = innerX();
         int w = innerW();
         int y = contentY;
@@ -205,6 +205,8 @@ public final class ModSettingsScreen extends Screen {
             BoryaPreferences::showPaths, BoryaPreferences::togglePaths);
         y = toggle(x, y, w, "mcfriend.settings.behavior.lay", "mcfriend.settings.behavior.lay.hint",
             BoryaPreferences::lay, BoryaPreferences::toggleLay);
+        y = toggle(x, y, w, "mcfriend.settings.behavior.goals", "mcfriend.settings.behavior.goals.hint",
+            BoryaPreferences::goals, BoryaPreferences::toggleGoals);
         toggle(x, y, w, "mcfriend.settings.behavior.hits", "mcfriend.settings.behavior.hits.hint",
             HitReactions::enabled, HitReactions::toggle);
         nav(true, onboarding, false);

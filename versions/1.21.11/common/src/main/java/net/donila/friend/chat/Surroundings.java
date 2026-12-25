@@ -14,6 +14,7 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Moment;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.Placed;
+import net.donila.friend.life.Quest;
 import net.donila.friend.meter.Meters;
 import net.donila.friend.okno.TaskLine;
 import net.donila.friend.perception.Ears;
@@ -35,6 +36,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -69,6 +71,7 @@ final class Surroundings {
         ServerLevel world = (ServerLevel)who.level();
         LookAround look = new LookAround();
         look.part("самочувствие", () -> self(who, player, world));
+        look.part("цель", () -> Quest.facts(who, player));
         look.part("вещи при себе", () -> titled("При себе у Бори: ", things(who)));
         look.part("блок перед игроком", () -> looksAt(player, world));
         if (shown) {
@@ -89,12 +92,12 @@ final class Surroundings {
     }
 
     private static String home(BoryaEntity who, ServerLevel world) {
-        HomeMemory.Home home = who.home().home();
+        HomeMemory.Home home = OtherWorld.top(world) ? who.home().home() : who.home().primaryHome();
         if (home == null) {
             return "нет";
         }
         if (!OtherWorld.top(world)) {
-            return "есть, но не в этом мире";
+            return "есть, но не в этом мире, дела там ждут возвращения";
         }
         return ChatText.way(home.x() - who.getX(), HomeMemory.floor(world, home, who.getBbHeight()).getY() - who.getY(), home.z() - who.getZ()) + " от Бори";
     }
@@ -145,7 +148,23 @@ final class Surroundings {
         }
         lines.add("Игрок: " + place(who, player.position()) + ". Если смотреть от игрока, Боря "
             + side(player.position(), player.getYHeadRot(), who.position()) + ", блоков до него: " + Math.round(player.distanceTo(who)) + ".");
+        lines.add(health(player));
+        if (who.otherWorld().goes()) {
+            lines.add(OtherWorld.top(world) ? "Боря обещал пойти с игроком через портал." : "Боря пришёл сюда с игроком через портал и вернётся вместе с ним.");
+        }
         return String.join("\n", lines);
+    }
+
+    private static String health(ServerPlayer player) {
+        List<String> worn = new ArrayList<>();
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND)) {
+            ItemStack one = player.getItemBySlot(slot);
+            if (!one.isEmpty()) {
+                worn.add(one.getHoverName().getString());
+            }
+        }
+        return "У игрока здоровье " + Math.round(player.getHealth()) + " из " + Math.round(player.getMaxHealth()) + ", сытость " + player.getFoodData().getFoodLevel()
+            + " из 20. Надето и в руках: " + (worn.isEmpty() ? "ничего" : String.join(", ", worn)) + ".";
     }
 
     private static String titled(String title, String what) {

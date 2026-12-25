@@ -167,6 +167,7 @@ public final class TapeScreen extends Screen {
         boolean paused = farm.getBooleanOr("paused", false);
         int sections = farm.getIntOr("sections", 1);
         this.text(g, sections > 1 ? String.format(Locale.ROOT, Language.tr("Участков на ферме: %s из %s"), sections, Farm.MOST)
+            : farm.contains("wide") ? String.format(Locale.ROOT, Language.tr("Ферма %s на %s"), farm.getIntOr("wide", 0), farm.getIntOr("deep", 0))
             : String.format(Locale.ROOT, Language.tr("Размер фермы: %s из %s"), farm.getIntOr("stage", 1), Farm.STAGES), 148, 50, 150, TITLE);
         this.text(g, Language.tr(farm.getStringOr("status", "")), 148, 63, 150, farm.getBooleanOr("busy", false) ? GREEN : paused ? DIM : TEXT);
         String lacks = farm.getStringOr("lacks", "");
@@ -191,7 +192,7 @@ public final class TapeScreen extends Screen {
         boolean yours = farm.getBooleanOr("yours", false);
         this.button(g, 9, 206, 93, 223, Language.tr(paused ? "Продолжить" : "Пауза"), yours, () -> send(paused ? FarmOrders.RESUME : FarmOrders.PAUSE));
         String why = why(state);
-        this.button(g, 97, 206, 199, 223, Language.tr(why.isEmpty() ? "Отдать ещё участок" : "Выделить ещё"), sections < Farm.MOST, () -> {
+        this.button(g, 97, 206, 199, 223, Language.tr(why.isEmpty() ? "Расширить ферму" : "Выделить ещё"), true, () -> {
             if (why.isEmpty()) {
                 this.gives();
             } else {
@@ -233,7 +234,8 @@ public final class TapeScreen extends Screen {
             return why;
         }
         Area.Part part = TapeMarks.parts.get(Math.min(TapeMarks.active, TapeMarks.parts.size() - 1));
-        return Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < FarmOrders.SMALLEST ? "Нужно место хотя бы 7 на 7"
+        // Beside the farm he takes a narrow strip too.
+        return !state.contains("farm") && Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < FarmOrders.SMALLEST ? "Нужно место хотя бы 7 на 7"
             : !state.getBooleanOr("borya", false) ? "Бори рядом нет" : !state.getBooleanOr("able", false) ? "Нужны навыки огорода" : "";
     }
 

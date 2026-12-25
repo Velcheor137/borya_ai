@@ -1,6 +1,7 @@
 package net.donila.friend.entity;
 
 import net.donila.friend.platform.Mc;
+import net.donila.friend.task.OtherWorld;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.donila.friend.module.AdAstraConditions;
@@ -1218,6 +1219,9 @@ public class WalkerEntity extends PathfinderMob {
     }
 
     public static boolean underGround(Level level, BlockPos feet) {
+        if (!OtherWorld.top(level)) {
+            return false;
+        }
         int top = level.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
 
         for (int y = feet.getY() + 2; y < top; y++) {

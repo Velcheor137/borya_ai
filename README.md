@@ -34,8 +34,8 @@ compatible service. With Ollama and LM Studio the model runs on your computer an
 
 Without the chat Borya still lives his life: he obeys the wheel `R` and the window `H` and speaks in ready-made lines.
 
-**What goes to the provider:** your messages to Borya and a description of what is around him. A picture from his eyes is sent
-only if you turn on “Borya may look”. The key is stored as plain text in `config/mcfriend.json`, so do not share that file.
+**What goes to the provider:** your messages to Borya and a description of what is around him, and also your health, hunger, armour
+and the next goal in the game. A picture from his eyes is sent only if you turn on “Borya may look”. The key is stored as plain text in `config/mcfriend.json`, so do not share that file.
 The key, the address and the model cannot be changed from the chat.
 
 ## With friends
@@ -66,7 +66,8 @@ Open the world to the network as usual. Everybody needs the same version of the 
 | Bring | “накопай стак булыжника” (dig a stack of cobblestone), “поищи овец” (look for sheep), “сходи на охоту” (go hunting) |
 | Tidy up | “рассортируй сундуки дома” (sort the chests at home, in the order of the creative inventory), “убери камень в сундук” (put the stone away) |
 | Together | “пойдём порыбачим” (let's fish), “спорим, я больше угля накопаю” (bet I dig more coal), “что сегодня было?” (what happened today?) |
-| Learn | “что тебе качнуть?” (which skill to raise?), “почему ты не сделал?” (why didn't you do it?) |
+| Other worlds | “пошли в Ад” (let's go to the Nether), “пойдёшь со мной в Край?” (will you come to the End?) |
+| Learn | “что дальше?” (what is next?), “что тебе качнуть?” (which skill to raise?), “почему ты не сделал?” (why didn't you do it?) |
 
 - **Several things in a row** work too: “выкопай яму, потом засыпь её” (dig a pit, then fill it).
 - **He plans a craft from the raw materials:** takes them from the chests at home, smelts, brews and assembles. If something is
@@ -78,9 +79,17 @@ Open the world to the network as usual. Everybody needs the same version of the 
 ## What he does on his own
 
 - Gathers your things if you die and returns them when you meet.
+- Does not go into the Nether and the End unless you call him. If you do, he follows you through the portal and comes back with you,
+  while the home and the farm wait. If he gets into trouble and you are not near, he ends up at home with his bag.
+- Knows how far you are in the game, from iron to the wither: counts what you and the chests at home have and says what the next
+  goal still takes. Reminds you himself at most once a day; the behaviour settings turn it off.
 - Looks over the house once a day and points out one thing: a dark corner, a ripe crop, a full chest, a hole in the fence.
 - Tells about the day by the fire in the evening.
 - Remembers the villages, lakes and caves he has passed.
+- Looks closely at villagers and remembers who sells and buys what. If somebody near takes his harvest, he offers to sell it: only as
+  much as does not raise the price, and the emeralds are yours. Your own discounts count. You can also ask: “продай урожай” (sell the
+  harvest), “купи книгу на починку” (buy a mending book).
+- Warns of a raid: sees the bad omen, tells the wave, the side it comes from and how many there are.
 - Leaves a note on a sign when he goes out alone.
 - Asks for a place for his own farm: water under a trapdoor in the middle, beds, a fence with a gate. Looks for seeds and makes
   it bigger little by little.
@@ -120,6 +129,8 @@ Exact marking of an area. The 2×2 recipe is two planks and two iron ingots, cro
 
 The **“Farm”** tab: mark even ground of at least 7×7 (11×11 is best) and press “Give for the farm”. Old beds are no obstacle, and
 Borya lights up whatever is in the way. It also shows what he is doing, what is missing and what grows; the farm can be paused or given up.
+To make the farm wider, mark a place right beside it or a big area with the farm in it and press “Make the farm wider”: Borya moves the
+fence, and the old beds stay. A place 4 to 32 blocks away becomes a section of its own.
 
 - A chest or a barrel within 5 blocks of the area is his store: he takes tools and blocks from it and puts what he digs there.
   Without one he takes it home (up to 96 blocks away), and makes a chest himself when there is no room.
@@ -140,6 +151,7 @@ is made for Russian.
 
 ## What is missing
 
+- He has no special tactics against blazes, ghasts and the dragon. In the Nether and the End he goes with you, fights as usual and does what you ask.
 - Chat on a dedicated server: it works only in a world opened from your own computer.
 - Borya cannot enchant or build redstone machines, nor repair or upgrade enchanted things.
 - Part of what is new in 1.5.0 and 1.6.0 has been checked by tests and in a world without a player, but not by hand in the game. The

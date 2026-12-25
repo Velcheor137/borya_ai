@@ -48,7 +48,7 @@ final class BoryaWindowTabs {
     private static final int RIGHT = 353;
     private static final int BOTTOM = 206;
     private static final int CELL = 18;
-    private static final int ROW = 14;
+    private static final int ROW = 11;
     private static final int MEMORY_ROWS = 7;
     private static final int[] NUMBERS = {0, 1, 4, 8, 16, 32, 48, 64, 128};
     private static final String[] WOODS = {"", "дуб", "берёза", "ель", "тёмный дуб", "акация", "джунгли", "вишня", "мангр", "бледный дуб"};
@@ -98,6 +98,9 @@ final class BoryaWindowTabs {
         GATHER("подобрать_вещи", "Подобрать вещи", "Соберёт, что валяется, и принесёт. Под опадающей листвой подождёт саженцы.", Items.HOPPER, "Что", THINGS, true, true, "Оставить у себя", "себе"),
         PLANT("посадить_саженцы", "Посадить саженцы", "Посадит из своего мешка под открытым небом, не тесно.", Items.OAK_SAPLING, "", NONE, true, true, "", ""),
         CHEST("отнести_в_сундук", "Сложить в сундук", "Отнесёт из мешка в ближайший сундук. Свои инструменты не отдаст.", Items.CHEST, "Что", THINGS, true, true, "", ""),
+        NEXT("что_дальше", "Спросить, что дальше", "Скажет, какая у вас следующая цель в игре и чего до неё не хватает.", Items.FILLED_MAP, "", NONE, false, false, "", ""),
+        OTHER_WORLD("пойти_в_другой_мир", "Позвать в Ад или Край", "Пойдёт за тобой через портал и вернётся вместе с тобой. Дом и ферма подождут.", Items.OBSIDIAN, "", NONE, false, false, "", ""),
+        SELL("продать_жителям", "Продать урожай", "Продаст лишний урожай жителям рядом и отдаст тебе изумруды. Если никого нет, возьмёт с собой до деревни.", Items.EMERALD, "", NONE, false, false, "", ""),
         MINE("идти_в_шахту", "Сходить в шахту", "Спустится сам и вернётся с рудой.", Items.IRON_PICKAXE, "За чем", MINES, true, false, "", ""),
         FOOD("искать_еду", "Найти еду", "Поищет, что можно съесть вам обоим.", Items.COOKED_BEEF, "", NONE, false, false, "", ""),
         GARDEN("работать_на_грядках", "Заняться грядками", "Соберёт спелое и посеет заново.", Items.WHEAT, "", NONE, false, false, "", ""),
@@ -226,8 +229,8 @@ final class BoryaWindowTabs {
             } else if (over) {
                 Paint.fill(g, LEFT + 1, y, 151, y + ROW, 0x30FFD966);
             }
-            this.thing(g, new ItemStack(one.icon), LEFT + 6, y + 1, 0.75F);
-            this.text(g, one.title, LEFT + 23, y + 3, 108, one == job ? TITLE : may ? TEXT : OFF);
+            this.thing(g, new ItemStack(one.icon), LEFT + 6, y, 0.7F);
+            this.text(g, one.title, LEFT + 23, y + 2, 108, one == job ? TITLE : may ? TEXT : OFF);
             this.presses.add(new Press(LEFT + 1, y, 151, y + ROW, right -> {
                 if (job != one) {
                     job = one;

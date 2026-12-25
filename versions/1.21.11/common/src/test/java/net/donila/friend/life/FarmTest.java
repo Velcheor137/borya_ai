@@ -62,6 +62,98 @@ class FarmTest {
         assertTrue(small.grown().inside(small.grown().grown().frame()));
     }
 
+    private static void sound(Farm.Plot plot) {
+        int gates = 0;
+        for (BlockPos g : plot.cells()) {
+            int x = plot.x(g);
+            int z = plot.z(g);
+            assertEquals(1, (plot.bed(x, z) ? 1 : 0) + (plot.lane(x, z) ? 1 : 0) + (plot.fence(x, z) ? 1 : 0), "a cell is one thing: " + x + ", " + z);
+            if (plot.bed(x, z)) {
+                BlockPos water = plot.springOf(x, z);
+                assertTrue(plot.spring(plot.x(water), plot.z(water)) && plot.lane(plot.x(water), plot.z(water)), "water lies in a lane");
+                assertTrue(Math.abs(g.getX() - water.getX()) <= 4 && Math.abs(g.getZ() - water.getZ()) <= 4, "the water does not reach " + x + ", " + z + " of " + plot);
+                assertTrue(plot.lane(plot.laneOf(x), z) && Math.abs(plot.laneOf(x) - x) <= 4, "he cannot reach it from a lane");
+            }
+            gates += plot.gate(x, z) ? 1 : 0;
+        }
+        assertEquals(1, gates);
+    }
+
+    @Test
+    void aWiderFarmOfAnySizeHasWaterForEveryBed() {
+        for (Direction gate : Direction.Plane.HORIZONTAL) {
+            for (int far = 6; far <= 30; far++) {
+                sound(new Farm.Plot(WATER, gate, 1).wider(new Farm.Box(-1, far, -3, 3)));
+                sound(new Farm.Plot(WATER, gate, 3).wider(new Farm.Box(-far, 5, -5, far)));
+                sound(new Farm.Plot(WATER, gate, 2).wider(new Farm.Box(-far, far, -far, 3)));
+            }
+        }
+    }
+
+    @Test
+    void whatIsThereStaysWhenTheFarmGetsWiderAgain() {
+        Farm.Plot first = new Farm.Plot(WATER, Direction.SOUTH, 3);
+        Farm.Plot once = first.wider(new Farm.Box(-5, 8, -5, 5));
+        Farm.Plot twice = once.wider(new Farm.Box(-5, 20, -5, 14));
+        sound(twice);
+        for (BlockPos g : once.cells()) {
+            int x = once.x(g);
+            int z = once.z(g);
+            assertTrue(!once.spring(x, z) || !once.lane(x, z) || twice.spring(x, z), "water does not move");
+            assertTrue(!once.bed(x, z) || twice.bed(x, z), "a bed stays a bed");
+            assertTrue(!once.fence(x, z) || twice.fence(x, z) || twice.oldFence(x, z), "the old fence is taken away");
+        }
+        assertTrue(twice.oldFence(5, 0) && !twice.oldFence(6, 1), "only where the fence was");
+        assertEquals(twice, twice.grown(), "he does not make it smaller himself");
+    }
+
+    @Test
+    void theFarmGrowsWhereThePlayerHasMarked() {
+        Farm.Box farm = new Farm.Box(-5, 5, -5, 5);
+        assertEquals(new Farm.Box(-5, 12, -5, 5), farm.towards(new Farm.Box(6, 12, -5, 5)), "a strip right beside it");
+        assertEquals(new Farm.Box(-5, 9, -5, 5), farm.towards(new Farm.Box(7, 9, 0, 2)), "a small spot beside it");
+        assertEquals(new Farm.Box(-9, 12, -7, 5), farm.towards(new Farm.Box(-9, 12, -7, 4)), "a big area with the farm in it");
+        assertEquals(farm, farm.towards(new Farm.Box(-3, 3, -3, 3)), "inside the farm there is nothing to add");
+        assertEquals(farm, farm.towards(new Farm.Box(7, 12, 7, 12)), "neither is there from corner to corner");
+    }
+
+    @Test
+    void theMarkedAreaIsReadTheWayTheGateLooks() {
+        for (Direction gate : Direction.Plane.HORIZONTAL) {
+            Farm.Plot plot = new Farm.Plot(WATER, gate, 3);
+            assertEquals(plot.box(), plot.from(plot.frame()));
+            Farm.Plot wide = plot.wider(new Farm.Box(-7, 11, -5, 6));
+            assertEquals(wide.box(), plot.from(wide.frame()));
+        }
+    }
+
+    @Test
+    void theWiderFarmIsKeptInTheWorld() {
+        Farm farm = farm(WATER, WATER.east(40));
+        Farm.Section own = farm.touched(new net.donila.friend.tape.Area.Part(WATER.getX() + 6, 60, WATER.getZ(), WATER.getX() + 9, 70, WATER.getZ()), Farm.GAP);
+        assertEquals(WATER, own.plot().water());
+        assertNull(farm.touched(new net.donila.friend.tape.Area.Part(WATER.getX() + 15, 60, WATER.getZ(), WATER.getX() + 19, 70, WATER.getZ()), Farm.GAP), "a place of its own");
+        Farm.Plot wide = own.plot().wider(new Farm.Box(-5, 14, -5, 9));
+        CompoundTag t = new CompoundTag();
+        CompoundTag f = section(WATER, 3);
+        f.putIntArray("box", new int[] {-5, 14, -5, 9});
+        f.putIntArray("lanes", new int[] {0, 9});
+        f.putIntArray("springs", new int[] {0, 8});
+        f.putIntArray("olds", wide.wide().olds().stream().flatMapToInt(one -> java.util.stream.IntStream.of(one.left(), one.right(), one.front(), one.back())).toArray());
+        t.put("farm", f);
+        Farm read = new Farm();
+        read.load(t, null);
+        assertEquals(wide, read.section().plot());
+        CompoundTag again = new CompoundTag();
+        read.save(again, null);
+        Farm twice = new Farm();
+        twice.load(again, null);
+        assertEquals(read.sections(), twice.sections());
+        f.putIntArray("lanes", new int[0]);
+        read.load(t, null);
+        assertEquals(new Farm.Plot(WATER, Direction.NORTH, 3), read.section().plot(), "what is broken is read as the usual farm");
+    }
+
     @Test
     void remembersTheSameWorkOnce() {
         Farm farm = new Farm();

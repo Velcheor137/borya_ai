@@ -214,6 +214,8 @@
   "mcfriend.settings.behavior.explain.hint": "Writes in the log why Borya mines or skips ore he can see.",
   "mcfriend.settings.behavior.paths": "Path lines",
   "mcfriend.settings.behavior.paths.hint": "Borya reports his route and the ore he is walking toward, for the path lines.",
+  "mcfriend.settings.behavior.goals": "Remind of the goal",
+  "mcfriend.settings.behavior.goals.hint": "Borya reminds you what comes next in the game: iron, the Nether, the dragon. At most once a day. When off, he answers only if you ask.",
   "mcfriend.settings.behavior.lay": "Lying down",
   "mcfriend.settings.behavior.lay.hint": "When you tell Borya to go somewhere, he can place blocks from his bag to get there.",
   "mcfriend.settings.behavior.hits": "Hit reactions",

@@ -24,6 +24,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.zombie.Drowned;
@@ -300,6 +301,8 @@ public final class Enemies {
                 return false;
             } else if (Threat.threat(m)) {
                 return true;
+            } else if (m instanceof Piglin) {
+                return false;
             } else {
                 return !(m instanceof Enemy) ? false : !(m instanceof NeutralMob neutral && !neutral.isAngry());
             }

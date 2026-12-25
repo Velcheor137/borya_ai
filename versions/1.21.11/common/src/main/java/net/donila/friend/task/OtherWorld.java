@@ -1,13 +1,19 @@
 package net.donila.friend.task;
 
+import net.minecraft.network.chat.Component;
+import java.util.List;
+import java.util.UUID;
 import java.util.HashSet;
 import java.util.Set;
+import net.donila.friend.chat.BoryaChat;
+import net.donila.friend.move.Terrain;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.home.HomeMemory;
 import net.donila.friend.talk.Lines;
+import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.talk.Remark;
 
 
@@ -21,6 +27,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.Vec3;
 
 public final class OtherWorld {
     static final double CAUGHT_UP = 10.0;
@@ -32,6 +40,122 @@ public final class OtherWorld {
     private final Set<Long> hold3 = new HashSet<>();
     private boolean dragonVictory;
     public static boolean YOU_OUTSIDE_FOR_WALL;
+
+    private static final String FOLLOWS = "ходить за мной";
+    private static final int STEP = 10;
+    /** He comes out of the portal a little after the player. */
+    private static final int COMES = 40;
+    private static final int LOST = 200;
+    private static final int GATHERS = 1200;
+    private static final double NEAR = 24.0;
+    /** The player he has agreed to go to the other worlds with. Holds while he follows. */
+    private UUID with;
+    private int apart;
+    /** Where he has already been, for the words at the first time. */
+    private final Set<String> seen = new HashSet<>();
+
+    public boolean goes() {
+        return this.with != null;
+    }
+
+    public void joins(ServerPlayer you) {
+        this.with = you.getUUID();
+        this.apart = 0;
+    }
+
+    /** @return {@code true} when he has gone to another world, and this entity is no more */
+    public boolean trip(ServerLevel here, BoryaEntity who) {
+        if (this.with == null) {
+            return false;
+        }
+        boolean top = top(here);
+        if (!top && (who.getY() < here.getMinY() || who.perished() && who.isInLava())) {
+            return this.saved(here, who);
+        }
+        if (who.tickCount % STEP != 0) {
+            return false;
+        }
+        if (top && !who.switched(FOLLOWS)) {
+            this.with = null;
+            return false;
+        }
+        ServerPlayer you = here.getServer().getPlayerList().getPlayer(this.with);
+        boolean there = you != null && you.isAlive() && !you.isSpectator();
+        boolean lies = who.perished() || who.inFaint();
+        if (top ? lies || !there || you.level() == here : there && you.level() == here && (!lies || you.distanceTo(who) <= NEAR)) {
+            this.apart = 0;
+            return false;
+        }
+        this.apart += STEP;
+        if (there && !lies) {
+            // The things of the player who has died are gathered first.
+            boolean gathers = who.tasks().current() instanceof SavesThings && this.apart < GATHERS;
+            return this.apart >= COMES && !gathers && this.follows(who, you);
+        }
+        return this.apart >= LOST && (lies || here.players().isEmpty()) && this.saved(here, who);
+    }
+
+    private boolean follows(BoryaEntity who, ServerPlayer you) {
+        ServerLevel to = you.level();
+        BlockPos at = Teleport.behindYou(to, who, you);
+        if (at == null) {
+            return false;
+        }
+        this.leaves(who, "идёт за тобой в другой мир");
+        if (!(who.teleport(new TeleportTransition(to, new Vec3(at.getX() + 0.5, Terrain.footHeight(to, at), at.getZ() + 0.5), Vec3.ZERO, who.getYRot(), who.getXRot(), TeleportTransition.DO_NOTHING))
+            instanceof BoryaEntity came)) {
+            return false;
+        }
+        McFriend.LOGGER.info("Боря: прошёл за тобой в {}, {}", to.dimension().identifier().getPath(), at.toShortString());
+        came.called(you);
+        came.otherWorld().arrived(came, you);
+        return true;
+    }
+
+    private void arrived(BoryaEntity who, ServerPlayer you) {
+        World where = World.which2(who.level());
+        if (this.seen.add(where.name())) {
+            switch (where) {
+                case HELL -> BoryaChat.tells(you, who, "Боря впервые пришёл за игроком в Ад. Ему жарко и страшно, но друга он не бросил. Скажи об этом одной-двумя короткими фразами.",
+                    "Ох, ну и жара… Страшно. Но я с тобой!", () -> true);
+                case EDGE -> BoryaChat.tells(you, who, "Боря впервые пришёл за игроком в Край. Вокруг пустота, он боится упасть. Скажи об этом одной-двумя короткими фразами.",
+                    "Тут ни неба, ни дна… Я подальше от края, ладно?", () -> true);
+                default -> BoryaChat.tells(you, who, "Боря вернулся с игроком из первого похода в другой мир. Он рад траве и небу. Скажи об этом одной короткой фразой.",
+                    "Вернулись! Травка, небо… Хорошо-то как.", () -> true);
+            }
+        }
+    }
+
+    /** He is in trouble, and nobody is near: he comes to himself at home with everything he had. */
+    private boolean saved(ServerLevel here, BoryaEntity who) {
+        ServerPlayer you = here.getServer().getPlayerList().getPlayer(this.with);
+        McFriend.LOGGER.info("Боря: попал в беду в {}, {} — возвращаюсь домой", here.dimension().identifier().getPath(), who.blockPosition().toShortString());
+        this.with = null;
+        this.leaves(who, "попал в беду в другом мире");
+        if (who.switched(FOLLOWS)) {
+            who.flip(FOLLOWS, false);
+        }
+        who.backHome(here);
+        if (you != null) {
+            you.displayClientMessage(Component.literal(PlayerLanguage.tr(you, "Боря попал в беду и вернулся домой. Он ждёт тебя там.")), false);
+        }
+        return true;
+    }
+
+    private void leaves(BoryaEntity who, String why) {
+        who.tasks().interrupted(who, why);
+        who.stop();
+        who.stopRiding();
+        who.clearFire();
+        who.resetFallDistance();
+        if (who.isSleeping()) {
+            who.stopSleeping();
+        }
+        this.homeOnFoot = false;
+        this.youReturn = false;
+        this.apart = 0;
+        this.release2(who);
+    }
 
     public boolean homeOnFoot() {
         return this.homeOnFoot;
@@ -87,7 +211,7 @@ public final class OtherWorld {
                 this.youReturn = true;
                 McFriend.LOGGER.info("Боря: ты вернулся из {}, я иду домой — догонишь, пойду с тобой", fromWhere == OtherWorld.World.HELL ? "ада" : "Края");
             }
-        } else if (fromWhere == OtherWorld.World.TOP) {
+        } else if (fromWhere == OtherWorld.World.TOP && !this.goes()) {
             boolean button = who.switched("ходить за мной");
             boolean inPlaceInMine = who.mine().locked();
             boolean sawOff = who.conduct() != BoryaEntity.SeeOff.NO && Cramped.underGround(who.level(), who.blockPosition());
@@ -249,6 +373,10 @@ public final class OtherWorld {
 
     public void save(CompoundTag tag) {
         CompoundTag my2 = new CompoundTag();
+        if (this.with != null) {
+            my2.putString("с кем", this.with.toString());
+        }
+        my2.putString("был", String.join(",", this.seen));
         my2.putBoolean("домойПешком", this.homeOnFoot);
         my2.putBoolean("тыВернулся", this.youReturn);
         my2.putBoolean("драконПобеждён", this.dragonVictory);
@@ -266,6 +394,10 @@ public final class OtherWorld {
             this.homeOnFoot = my2.getBooleanOr("домойПешком", false);
             this.youReturn = my2.getBooleanOr("тыВернулся", false);
             this.dragonVictory = my2.getBooleanOr("драконПобеждён", false);
+            String with = my2.getStringOr("с кем", "");
+            this.with = with.isEmpty() ? null : UUID.fromString(with);
+            this.seen.clear();
+            this.seen.addAll(List.of(my2.getStringOr("был", "").split(",")));
             this.whereTo = my2.contains("куда") ? BlockPos.of(my2.getLongOr("куда", 0L)) : null;
             this.hold3.clear();
 

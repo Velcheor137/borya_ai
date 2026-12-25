@@ -437,6 +437,11 @@ public final class HomeGuess {
     }
 
     public static List<BlockPos> place2(ServerLevel level, Zones.Zone zones, double growth) {
+        if (zones.x().length < 3) {
+            // A home without corners would be searched without end.
+            return new ArrayList<>();
+        }
+
         int x0 = (int)Math.floor(min(zones.x()));
         int x1 = (int)Math.ceil(max(zones.x())) - 1;
         int z0 = (int)Math.floor(min(zones.z()));

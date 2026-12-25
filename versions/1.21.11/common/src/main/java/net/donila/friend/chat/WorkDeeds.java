@@ -12,6 +12,7 @@ import net.donila.friend.home.OwnChests;
 import net.donila.friend.life.DigOrder;
 import net.donila.friend.life.Farm;
 import net.donila.friend.life.HuntOrder;
+import net.donila.friend.tape.FarmOrders;
 import net.donila.friend.task.DigSite;
 import net.donila.friend.task.DigsForYou;
 import net.donila.friend.tape.Area;
@@ -27,6 +28,8 @@ import net.minecraft.world.item.Items;
 /** His farm, digging on request, animals: work he goes away for. */
 final class WorkDeeds {
     private static final int SHOWN = 1200;
+    /** A place so near to the farm that it is meant for the farm to grow. */
+    private static final int WIDER = 10;
     private static final int STACK = 64;
     private static final int MOST_ANIMALS = 16;
     private static final List<String> PETS = List.of("кот", "кош", "cat", "собак", "волк", "wolf", "dog", "лошад", "horse", "попуг", "parrot");
@@ -75,6 +78,10 @@ final class WorkDeeds {
         return clean.isEmpty() || List.of("люб", "звер", "живот", "все", "кого", "дич", "мяс").stream().anyMatch(clean::startsWith) ? "" : clean;
     }
 
+    private static Area.Part around(Area.Part frame) {
+        return new Area.Part(frame.x1() - WIDER / 2, frame.y1(), frame.z1() - WIDER / 2, frame.x2() + WIDER / 2, frame.y2(), frame.z2() + WIDER / 2);
+    }
+
     private static Deeds.Outcome farm(ServerPlayer player, BoryaEntity borya, Reply reply, Moment moment) {
         ServerLevel world = (ServerLevel)borya.level();
         Farm farm = borya.life().farm;
@@ -92,6 +99,31 @@ final class WorkDeeds {
         BlockPos where = reply.call().place().isEmpty() ? moment.look() == null ? moment.player() : moment.look() : moment.place(reply.call().place(), borya);
         if (where == null) {
             return Deeds.noHome(player, borya);
+        }
+        boolean apart = reply.call().choice().toLowerCase(Locale.ROOT).startsWith("участ");
+        Area.Part spot = Area.Part.of(where, where);
+        Farm.Section own = more && !apart ? farm.touched(spot, WIDER) : null;
+        // «Расширь ферму» from afar is about the farm, not about the place he stands at.
+        boolean afar = own == null && more && !apart && reply.call().place().isEmpty();
+        if (afar) {
+            own = farm.section();
+        }
+        if (own != null) {
+            Farm.Section section = own;
+            // Right at the farm he has not said which way: a little to every side.
+            Area.Part area = afar || own.plot().covers(where, 1) ? around(own.plot().frame()) : spot;
+            FarmSite.Found wide = FarmSite.wider(world, farm, own, borya.home().home(), area);
+            if (wide.plot() != null) {
+                Marks.frame(player, List.of(wide.plot().frame()), SHOWN);
+                return MoreDeeds.ask(player, borya, "Расширяю ферму вот так? " + FarmOrders.size(wide), () -> {
+                    String wrong = FarmOrders.widens(player, borya, section, wide);
+                    return wrong.isEmpty() ? Deeds.say(player, borya, "Ура! Ферма будет ещё больше!", "Боря взялся расширять свою ферму") : Deeds.refuse(player, borya, "Не, " + wrong + ".", "Не сделано: " + wrong);
+                });
+            }
+            if (wide.at() != null) {
+                Marks.frame(player, List.of(Area.Part.of(wide.at(), wide.at())), SHOWN);
+            }
+            return Deeds.refuse(player, borya, "Не расширить: " + wide.wrong() + "." + (wide.at() == null ? "" : " Вон там, я показал."), "Ферма не расширена: " + wide.wrong());
         }
         String no = more ? farm.noMore(where) : "";
         if (!no.isEmpty()) {
@@ -175,9 +207,10 @@ final class WorkDeeds {
 
     /** @return whether there was something of this to give up */
     static boolean stops(BoryaEntity borya) {
-        boolean was = borya.life().dig != null || borya.life().hunt != null || borya.life().sorts != null || !borya.life().haul.isEmpty();
+        boolean was = borya.life().dig != null || borya.life().hunt != null || borya.life().trade != null || borya.life().sorts != null || !borya.life().haul.isEmpty();
         borya.life().dig = null;
         borya.life().hunt = null;
+        borya.life().trade = null;
         borya.life().sorts = null;
         borya.life().haul.clear();
         if (was && borya.clearing() != null && borya.clearing().quiet) {

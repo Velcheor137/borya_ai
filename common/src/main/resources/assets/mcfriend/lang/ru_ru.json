@@ -214,6 +214,8 @@
   "mcfriend.settings.behavior.explain.hint": "Пишет в журнал, почему Боря копает или пропускает руду, которую видит.",
   "mcfriend.settings.behavior.paths": "Линии пути",
   "mcfriend.settings.behavior.paths.hint": "Боря передаёт маршрут и руду, к которой идёт, чтобы рисовать линии пути.",
+  "mcfriend.settings.behavior.goals": "Напоминать о цели",
+  "mcfriend.settings.behavior.goals.hint": "Боря сам напоминает, что дальше в игре: железо, Ад, дракон. Не чаще раза в день. Если выключить, ответит, только когда спросишь.",
   "mcfriend.settings.behavior.lay": "Лежать",
   "mcfriend.settings.behavior.lay.hint": "Когда ты отправляешь Борю куда-то, он может класть блоки из сумки, чтобы туда добраться.",
   "mcfriend.settings.behavior.hits": "Реакция на удар",

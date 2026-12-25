@@ -66,11 +66,44 @@ public final class FarmOrders {
         borya.waitsTo(0L);
     }
 
+    /** He makes a section he has wider and says how big it is going to be. @return why not, in Russian, or an empty string */
+    public static String widens(ServerPlayer player, BoryaEntity borya, Farm.Section own, FarmSite.Found found) {
+        Farm farm = borya.life().farm;
+        ServerLevel world = (ServerLevel)borya.level();
+        if (!farm.sections().contains(own)) {
+            return "ферма уже другая, выдели ещё раз";
+        }
+        farm.widens(world, own, found.plot());
+        leaves(borya);
+        Marks.frame(player, found.at() == null ? List.of(found.plot().frame()) : List.of(found.plot().frame(), Area.Part.of(found.at(), found.at())), SHOWN);
+        return "";
+    }
+
+    /** What he says about it, with what has kept him from taking everything. */
+    public static String size(FarmSite.Found found) {
+        Farm.Box box = found.plot().box();
+        return "Будет " + box.wide() + " на " + box.deep() + "." + (found.wrong().isEmpty() ? "" : " Взял не всё: " + found.wrong() + ".");
+    }
+
     /** @return {@code true} when he has taken the place */
     public static boolean start(ServerPlayer player, BoryaEntity borya, Area.Part part) {
         Farm farm = borya.life().farm;
         ServerLevel world = (ServerLevel)borya.level();
         boolean more = farm.plot(world) != null;
+        Farm.Section own = more && Farm.able() ? farm.touched(part, Farm.GAP) : null;
+        if (own != null && new Area(List.of(part)).distance(player.getX(), player.getY(), player.getZ()) <= TapeServer.NEAR) {
+            FarmSite.Found found = FarmSite.wider(world, farm, own, borya.home().home(), part);
+            String no = found.plot() == null ? found.wrong() : widens(player, borya, own, found);
+            if (no.isEmpty()) {
+                BoryaChat.report(player, borya, "Ура, расширяю ферму! " + size(found), "Игрок дал Боре ещё земли рядом с его фермой, Боря взялся её расширять. " + size(found));
+                return true;
+            }
+            if (found.at() != null) {
+                Marks.frame(player, List.of(Area.Part.of(found.at(), found.at())), SHOWN);
+            }
+            BoryaChat.report(player, borya, "Не расширить: " + no + "." + (found.at() == null ? "" : " Вон там, я показал."), "Ферма не расширена: " + no);
+            return false;
+        }
         String wrong = farm.exists() && !more ? "у меня уже есть ферма" : !Farm.able() ? "я ещё не умею, нужны навыки огорода"
             : new Area(List.of(part)).distance(player.getX(), player.getY(), player.getZ()) > TapeServer.NEAR ? "это далеко, подойди поближе"
             : Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < SMALLEST ? "нужно место хотя бы 7 на 7" : "";
@@ -124,6 +157,10 @@ public final class FarmOrders {
         List<Farm.Plot> plots = farm.sections().stream().map(Farm.Section::plot).toList();
         t.putIntArray("parts", new Area(plots.stream().map(Farm.Plot::frame).toList()).save());
         t.putInt("stage", plot.stage());
+        if (plot.wide() != null) {
+            t.putInt("wide", plot.box().wide());
+            t.putInt("deep", plot.box().deep());
+        }
         t.putInt("sections", plots.size());
         t.putBoolean("paused", farm.paused);
         t.putBoolean("yours", !Rights.guest(player));

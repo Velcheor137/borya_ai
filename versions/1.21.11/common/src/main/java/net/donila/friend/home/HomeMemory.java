@@ -36,6 +36,8 @@ public final class HomeMemory {
     public static final String MOVE_HOUSE = "дом переезд";
     public static final String TIER = "дом ступень";
     private HomeMemory.Home home;
+    /** He is in another world: the home stays where it is, and its coordinates mean nothing here. */
+    private boolean away;
     private HomeMemory.Home wait2;
     private HomeMemory.Home temporaryHome;
     private BlockPos awaitingCamp;
@@ -75,6 +77,9 @@ public final class HomeMemory {
     private long day = -1L;
 
     public HomeMemory.Home home() {
+        if (this.away) {
+            return null;
+        }
         if (this.temporaryHome != null) {
             if (this.home == null) {
                 return this.temporaryHome;
@@ -203,6 +208,10 @@ public final class HomeMemory {
         this.boryaX = who.getX();
         this.boryaZ = who.getZ();
         this.hasPosition = true;
+        this.away = !OtherWorld.top(who.level());
+        if (this.away) {
+            return false;
+        }
         if (who.level() instanceof ServerLevel world3) {
             this.question(world3.getGameTime());
             if (++this.tick2 >= 200) {

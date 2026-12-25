@@ -29,7 +29,7 @@ public final class Rights {
     private static final Set<Deed> PARTS = EnumSet.of(Deed.HOME, Deed.WAIT, Deed.STAY, Deed.GO_THERE);
     /** Words and trifles: they disturb nobody. */
     private static final Set<Deed> FREE = EnumSet.of(
-        Deed.TALK, Deed.LEARN, Deed.LOOK, Deed.LOOKS, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.GAME, Deed.REMIND, Deed.REMEMBER, Deed.FORGET,
+        Deed.TALK, Deed.LEARN, Deed.NEXT, Deed.LOOK, Deed.LOOKS, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.GAME, Deed.REMIND, Deed.REMEMBER, Deed.FORGET,
         Deed.SHOW_MEMORY, Deed.FORGET_TALK, Deed.ANSWER, Deed.CONFIRM, Deed.PLACE, Deed.DREAM, Deed.DREAM_DONE, Deed.BAN_WOOD, Deed.SAMPLE
     );
     private static final List<String> WORK_BUTTONS = List.of(
@@ -72,6 +72,9 @@ public final class Rights {
         }
         if (borya.life().hunt != null) {
             return borya.life().hunt.whose;
+        }
+        if (borya.life().trade != null && !borya.life().trade.waits) {
+            return borya.life().trade.whose;
         }
         Request wood = borya.firewood();
         if (wood != null && wood.go2() && !wood.oneself) {

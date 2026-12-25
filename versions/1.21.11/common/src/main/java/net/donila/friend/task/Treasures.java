@@ -224,7 +224,7 @@ public final class Treasures implements Task {
     }
 
     /** How much of the harvest he keeps with him, -1 when it is something else. */
-    private static int keeps(ItemStack stack) {
+    static int keeps(ItemStack stack) {
         if (Farming.seed(stack)) {
             return 32;
         } else if (stack.is(ItemTags.FISHES) || stack.is(Items.MELON_SLICE)) {
@@ -246,6 +246,9 @@ public final class Treasures implements Task {
     }
 
     static int spare(BoryaEntity who) {
+        if (who.life().trade != null && who.life().trade.sells) {
+            return 0;
+        }
         return harvest(who).entrySet().stream().mapToInt(e -> Math.max(0, e.getValue() - keeps(new ItemStack(e.getKey())))).sum();
     }
 

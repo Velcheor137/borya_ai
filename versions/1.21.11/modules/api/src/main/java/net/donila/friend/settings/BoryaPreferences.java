@@ -49,6 +49,16 @@ public final class BoryaPreferences {
         settings.save();
     }
 
+    public static boolean goals() {
+        return Settings.get().goals;
+    }
+
+    public static void toggleGoals() {
+        Settings settings = Settings.get();
+        settings.goals = !settings.goals;
+        settings.save();
+    }
+
     public static boolean lay() {
         return Settings.get().lay;
     }

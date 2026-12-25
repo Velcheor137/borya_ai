@@ -184,6 +184,8 @@
   "mcfriend.settings.behavior.explain.hint": "Escreve no registo porque é que o Borya mina ou deixa o minério que vê.",
   "mcfriend.settings.behavior.paths": "Linhas do caminho",
   "mcfriend.settings.behavior.paths.hint": "O Borya envia a rota e o minério para onde vai, para desenhar as linhas.",
+  "mcfriend.settings.behavior.goals": "Lembrar o objetivo",
+  "mcfriend.settings.behavior.goals.hint": "O Borya lembra o que vem a seguir no jogo: ferro, Nether, dragão. No máximo uma vez por dia. Desligado, só responde se perguntares.",
   "mcfriend.settings.behavior.lay": "Deitar-se",
   "mcfriend.settings.behavior.lay.hint": "Quando mandas o Borya ir a um sítio, ele pode usar blocos da mala para lá chegar.",
   "mcfriend.settings.behavior.hits": "Reação a golpes",

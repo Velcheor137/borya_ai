@@ -404,7 +404,7 @@ public final class Sleep implements Task {
     }
 
     public static boolean timeToSleep(BoryaEntity who) {
-        return who.level() instanceof ServerLevel world3 && !who.ordered() && !who.isSleeping() && timeToAlongTime(world3, who) ? whereToLieDown(world3, who) != null : false;
+        return who.level() instanceof ServerLevel world3 && OtherWorld.top(world3) && !who.ordered() && !who.isSleeping() && timeToAlongTime(world3, who) ? whereToLieDown(world3, who) != null : false;
     }
 
     static BlockPos whereToInPlace(ServerLevel world3, BoryaEntity who, BlockPos own2) {

@@ -527,7 +527,19 @@ public final class Teleport {
         return true;
     }
 
+    /** Where he comes out after the player: by the portal, or simply near. */
+    static BlockPos behindYou(ServerLevel world3, BoryaEntity who, Player you) {
+        Heat heat = Heat.of(world3);
+        BlockPos portal = BlockPos.findClosestMatch(you.blockPosition(), 8, 4, p -> world3.getBlockState(p).is(Blocks.NETHER_PORTAL)).orElse(null);
+        BlockPos near = portal == null ? you.blockPosition() : portal;
+        return Spots.near(world3, Spots.of(world3), near, portal == null ? 1 : 0, 6, 3, 3, near, who.getBbHeight(), feet -> withoutDangerous(world3, feet, heat));
+    }
+
     private static BlockPos whereTo(ServerLevel world3, BoryaEntity who, Player you) {
+        if (!OtherWorld.top(world3)) {
+            // Under the roof of the Nether the height of the terrain says nothing.
+            return towardYouDat(world3, who, you);
+        }
         RandomSource lot = who.getRandom();
         Heat heat = Heat.of(world3);
         double towardBorya = Math.atan2(who.getZ() - you.getZ(), who.getX() - you.getX());
