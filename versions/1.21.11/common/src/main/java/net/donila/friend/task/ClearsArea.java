@@ -1,9 +1,11 @@
 package net.donila.friend.task;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -145,7 +147,7 @@ public final class ClearsArea implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         Clearing now = who.clearing();
-        if (now == null || !(who.level() instanceof ServerLevel world)) {
+        if (now == null || !(who.level() instanceof ServerLevel world) || CarriesHome.waits(who)) {
             return false;
         }
         long time = world.getGameTime();
@@ -387,6 +389,10 @@ public final class ClearsArea implements Task {
         if (this.chest == null && time >= this.chestAgain && full(who)) {
             this.chestAgain = time + LATER;
             this.chest = this.lootChest(who, world);
+            if (this.chest == null && !this.job.quiet && CarriesHome.asks(who, this.loot)) {
+                this.ended = true;
+                return true;
+            }
         }
         this.goTo = time + GO_LONG;
         return this.chest != null;
@@ -812,17 +818,34 @@ public final class ClearsArea implements Task {
                         Box.move(into, who.bag(), s -> WoodenThings.fit(tool, s), 1);
                     }
                 }
-                for (Item item : this.loot) {
-                    ItemStack one = new ItemStack(item);
-                    if (BoryaSack.own2(one) < 0 || BoryaSack.block(one)) {
-                        Box.move(who.bag(), into, s -> s.is(item), Box.count(who.bag(), s -> s.is(item)) - (BoryaSack.block(one) ? OWN : 0));
-                    }
-                }
+                leaves(who, into, this.loot);
             }
             Box.close(world, this.chest);
             this.opened = false;
             this.chest = null;
         }
+    }
+
+    /** How many of these he does not need himself. */
+    private static int spare(BoryaEntity who, Item item) {
+        ItemStack one = new ItemStack(item);
+        return BoryaSack.own2(one) >= 0 && !BoryaSack.block(one) ? 0 : Math.max(0, Box.count(who.bag(), s -> s.is(item)) - (BoryaSack.block(one) ? OWN : 0));
+    }
+
+    static int spare(BoryaEntity who, Collection<Item> items) {
+        return items.stream().mapToInt(item -> spare(who, item)).sum();
+    }
+
+    /** @return what has gone into the chest, by name */
+    static Map<String, Integer> leaves(BoryaEntity who, Container into, Collection<Item> items) {
+        Map<String, Integer> put = new LinkedHashMap<>();
+        for (Item item : items) {
+            int moved = Box.move(who.bag(), into, s -> s.is(item), spare(who, item));
+            if (moved > 0) {
+                put.put(new ItemStack(item).getHoverName().getString(), moved);
+            }
+        }
+        return put;
     }
 
     private static int freeSlots(BoryaEntity who) {
@@ -855,6 +878,9 @@ public final class ClearsArea implements Task {
         who.life().finished(now);
         who.clearing(null);
         this.ended = true;
+        if (!now.quiet) {
+            CarriesHome.asks(who, this.loot);
+        }
         McFriend.LOGGER.info("Боря: участок — готово: убрал {} из {}, не достал {}", now.dug, now.total, now.left.size());
         ServerPlayer you = player(who, now);
         if (you == null || now.tidy || now.quiet) {

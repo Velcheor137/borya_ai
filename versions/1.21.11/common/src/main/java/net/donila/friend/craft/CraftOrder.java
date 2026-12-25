@@ -3,6 +3,7 @@ package net.donila.friend.craft;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,7 +34,9 @@ public final class CraftOrder {
     }
 
     public final UUID whose;
-    public final String what;
+    public String what;
+    /** The player has not said of which wood or colour: any of these will do. */
+    public final List<String> kinds = new ArrayList<>();
     public final int number;
     public final To to;
     public int made;
@@ -68,6 +71,13 @@ public final class CraftOrder {
         return this.waitTo > 0L;
     }
 
+    /** The same words, but a door of any wood needs a log of any tree. */
+    public String lacks(Map<String, Integer> missing) {
+        Map<String, Integer> all = new LinkedHashMap<>();
+        missing.forEach((item, n) -> all.merge(!this.kinds.isEmpty() && (item.endsWith("_log") || item.endsWith("_stem")) ? Planner.ANY_LOG : item, n, Integer::sum));
+        return words(all);
+    }
+
     /** «железный слиток ×3, палка»: in the language of the game. */
     public static String words(Map<String, Integer> things) {
         return things.entrySet().stream().map(e -> Recipes.name(e.getKey()) + (e.getValue() > 1 ? " ×" + e.getValue() : "")).collect(Collectors.joining(", "));
@@ -86,6 +96,7 @@ public final class CraftOrder {
         CompoundTag t = new CompoundTag();
         Mc.putUUID(t, "who", this.whose);
         t.putString("what", this.what);
+        t.putString("kinds", String.join(" ", this.kinds));
         t.putInt("number", this.number);
         t.putString("to", this.to.name());
         t.putInt("made", this.made);
@@ -116,6 +127,7 @@ public final class CraftOrder {
             return null;
         }
         CraftOrder o = new CraftOrder(Mc.getUUID(t, "who"), what, t.getIntOr("number", 1), to);
+        Arrays.stream(t.getStringOr("kinds", "").split(" ")).filter(kind -> !kind.isEmpty()).forEach(o.kinds::add);
         o.made = t.getIntOr("made", 0);
         o.precious = t.getBooleanOr("precious", false);
         o.waitTo = t.getLongOr("waitTo", 0L);

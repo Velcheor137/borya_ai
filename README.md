@@ -64,6 +64,7 @@ Open the world to the network as usual. Everybody needs the same version of the 
 | Places | “это склад” (this is the store), “отнеси камень на склад” (take the stone to the store) |
 | Fight | “ты с луком” (you take the bow), “крипера не трогай” (leave the creeper alone) |
 | Bring | “накопай стак булыжника” (dig a stack of cobblestone), “поищи овец” (look for sheep), “сходи на охоту” (go hunting) |
+| Tidy up | “рассортируй сундуки дома” (sort the chests at home, in the order of the creative inventory), “убери камень в сундук” (put the stone away) |
 | Together | “пойдём порыбачим” (let's fish), “спорим, я больше угля накопаю” (bet I dig more coal), “что сегодня было?” (what happened today?) |
 | Learn | “что тебе качнуть?” (which skill to raise?), “почему ты не сделал?” (why didn't you do it?) |
 
@@ -83,6 +84,7 @@ Open the world to the network as usual. Everybody needs the same version of the 
 - Leaves a note on a sign when he goes out alone.
 - Asks for a place for his own farm: water under a trapdoor in the middle, beds, a fence with a gate. Looks for seeds and makes
   it bigger little by little.
+  Spare seeds go through a composter into bone meal, the spare harvest into a chest by the gate. You can also give him the place yourself: the tape measure, the “Farm” tab.
 - Goes fishing when there is nothing to do. He makes the rod himself or asks for one.
 - Keeps his finds in his own chest: look at a chest and say “это твой сундук”. Food, blocks and tools you put there he takes for
   himself.
@@ -113,7 +115,11 @@ Exact marking of an area. The 2×2 recipe is two planks and two iron ingots, cro
 2. **Mode**: “Dig out”, “Fill”, “Replace” the blocks with the chosen one, or “Sample” to remember a finished house.
 3. **“Give to Borya”**: a side is up to 48 blocks, 32,768 blocks in all. Further areas wait in a queue.
 
+The **“Farm”** tab: mark even ground of at least 7×7 (11×11 is best) and press “Give for the farm”. Old beds are no obstacle, and
+Borya lights up whatever is in the way. It also shows what he is doing, what is missing and what grows; the farm can be paused or given up.
+
 - A chest or a barrel within 5 blocks of the area is his store: he takes tools and blocks from it and puts what he digs there.
+  Without one he takes it home (up to 96 blocks away), and makes a chest himself when there is no room.
 - Stone needs a pickaxe and the mining skill. He leaves alone blocks with things inside and those beside water or lava.
 - He builds with whole cubes; sand and gravel will not do.
 - He works by day. Sleep, food and other orders go first.

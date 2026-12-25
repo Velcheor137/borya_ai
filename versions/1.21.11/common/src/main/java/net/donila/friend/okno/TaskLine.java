@@ -129,6 +129,8 @@ public final class TaskLine {
         Map.entry("спасает твои вещи", thing2("Спасает твои вещи", Items.CHEST)),
         Map.entry("ловит рыбу", thing2("Ловит рыбу", Items.FISHING_ROD)),
         Map.entry("рыбачит для себя", thing2("Рыбачит для себя", Items.FISHING_ROD)),
+        Map.entry("несёт добычу домой", thing2("Несёт добычу домой", Items.CHEST)),
+        Map.entry("разбирает сундуки", thing2("Разбирает сундуки дома", Items.CHEST)),
         Map.entry("занимается своей фермой", thing2("Занимается своей фермой", Items.WHEAT_SEEDS)),
         Map.entry("копает по просьбе", thing2("Копает по просьбе", Items.IRON_PICKAXE)),
         Map.entry("ищет зверей", thing2("Ищет зверей", Items.SPYGLASS)),

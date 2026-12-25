@@ -279,10 +279,14 @@ final class BoryaWindowTabs {
     }
 
     private static String why(Job one) {
+        return why(one.action);
+    }
+
+    private static String why(String action) {
         ListTag orders = state.getListOrEmpty("orders");
         for (int i = 0; i < orders.size(); i++) {
             CompoundTag order = orders.getCompoundOrEmpty(i);
-            if (order.getStringOr("id", "").equals(one.action)) {
+            if (order.getStringOr("id", "").equals(action)) {
                 return order.getStringOr("why", "");
             }
         }
@@ -345,6 +349,7 @@ final class BoryaWindowTabs {
 
         this.button(g, LEFT, 120, 98, 137, "Отдай всё лишнее", true, right -> send(order("отдать_вещи")));
         this.button(g, 101, 120, 182, 137, "Сложи в сундук", why(Job.CHEST).isEmpty(), right -> send(order("отнести_в_сундук")));
+        this.button(g, 190, 120, RIGHT, 137, "Разбери сундуки дома", why("разобрать_сундуки").isEmpty(), right -> send(order("разобрать_сундуки")));
         this.box(g, LEFT, 142, RIGHT, 172);
         this.lines(g, "Нажми на вещь Бори, и он её принесёт. Нажми на свою, и он её заберёт: спасибо скажет, а броню и инструмент примерит. Правой кнопкой — по одной.", LEFT + 5, 145, 326, 3, DIM);
         this.finds(g);

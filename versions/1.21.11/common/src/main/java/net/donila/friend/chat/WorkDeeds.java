@@ -14,7 +14,9 @@ import net.donila.friend.life.Farm;
 import net.donila.friend.life.HuntOrder;
 import net.donila.friend.task.DigSite;
 import net.donila.friend.task.DigsForYou;
+import net.donila.friend.tape.Area;
 import net.donila.friend.task.FarmSite;
+import net.donila.friend.task.HomeChests;
 import net.donila.friend.wheel.Wheel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -56,6 +58,7 @@ final class WorkDeeds {
                 yield Deeds.say(player, borya, Deeds.spoken(reply, "Сейчас поищу."), deed.event);
             }
             case HUNT -> hunt(player, borya, reply);
+            case SORT -> sort(player, borya, reply);
             default -> throw new IllegalArgumentException(deed.name());
         };
     }
@@ -92,13 +95,18 @@ final class WorkDeeds {
         if (where == null) {
             return Deeds.noHome(player, borya);
         }
-        Farm.Plot plot = FarmSite.near(world, where, player.blockPosition(), borya.home().home());
-        if (plot == null) {
-            return Deeds.refuse(player, borya, "Тут не выйдет: неровно, или что-то построено. Покажи место поровнее.", "Не сделано: рядом нет ровной земли без построек, деревьев и воды");
+        FarmSite.Found found = FarmSite.near(world, where, player.blockPosition(), borya.home().home(), null);
+        if (found.plot() == null) {
+            if (found.at() != null) {
+                Marks.frame(player, List.of(Area.Part.of(found.at(), found.at())), SHOWN);
+            }
+            return Deeds.refuse(player, borya, "Тут не выйдет: " + found.wrong() + "." + (found.at() == null ? "" : " Вон там, я показал."),
+                "Не сделано: для фермы нужна ровная земля, а тут " + found.wrong() + (found.at() == null ? "" : ", это место подсвечено игроку"));
         }
-        Marks.frame(player, List.of(plot.frame()), SHOWN);
+        Marks.frame(player, found.room() == null ? List.of(found.plot().frame()) : List.of(found.plot().frame(), found.room()), SHOWN);
         return MoreDeeds.ask(player, borya, "Вот тут? Грядки, вода посередине и забор вокруг.", () -> {
-            farm.begin(world, plot);
+            farm.begin(world, found.plot(), found.room());
+            away(borya);
             return Deeds.say(player, borya, "Ура, моя ферма! Пойду размечать.", "Боря взялся делать свою ферму");
         });
     }
@@ -142,11 +150,29 @@ final class WorkDeeds {
         return Deeds.say(player, borya, Deeds.spoken(reply, "На охоту? Ладно. Тихо только."), "Боря пошёл на охоту: " + (kind.isEmpty() ? "кто попадётся" : kind) + ", сколько: " + number);
     }
 
+    private static Deeds.Outcome sort(ServerPlayer player, BoryaEntity borya, Reply reply) {
+        if (borya.home().home() == null) {
+            return Deeds.noHome(player, borya);
+        }
+        if (!HomeChests.reaches(borya)) {
+            return Deeds.refuse(player, borya, "До дома далеко. Пошли туда вместе.", "Не сделано: дом дальше 96 блоков");
+        }
+        int number = HomeChests.all(borya, (ServerLevel)borya.level()).size();
+        if (number == 0) {
+            return Deeds.refuse(player, borya, "А дома и сундуков-то нет.", "Не сделано: дома нет ни одного общего сундука");
+        }
+        away(borya);
+        borya.life().sorts = player.getUUID();
+        return Deeds.say(player, borya, Deeds.spoken(reply, "Ладно, сейчас всё разложу."), "Боря пошёл разбирать сундуки дома, их " + number);
+    }
+
     /** @return whether there was something of this to give up */
     static boolean stops(BoryaEntity borya) {
-        boolean was = borya.life().dig != null || borya.life().hunt != null;
+        boolean was = borya.life().dig != null || borya.life().hunt != null || borya.life().sorts != null || !borya.life().haul.isEmpty();
         borya.life().dig = null;
         borya.life().hunt = null;
+        borya.life().sorts = null;
+        borya.life().haul.clear();
         if (was && borya.clearing() != null && borya.clearing().quiet) {
             borya.clearing(null);
         }

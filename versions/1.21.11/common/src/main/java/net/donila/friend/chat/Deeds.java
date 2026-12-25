@@ -1,5 +1,6 @@
 package net.donila.friend.chat;
 
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -24,9 +25,11 @@ import net.donila.friend.module.emotecraft.BoryaGesture;
 import net.donila.friend.settings.AiSettings;
 import net.donila.friend.tape.TapeServer;
 import net.donila.friend.task.BuildsPlan;
+import net.donila.friend.task.CarriesHome;
 import net.donila.friend.task.ClearsArea;
 import net.donila.friend.task.DoesErrand;
 import net.donila.friend.task.Fishing;
+import net.donila.friend.task.HomeChests;
 import net.donila.friend.task.LeadHome;
 import net.donila.friend.task.OwnMine;
 import net.donila.friend.task.Task;
@@ -43,6 +46,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /** Turns a deed the model has chosen into the same button of the wheel, with the same checks. */
@@ -93,7 +98,7 @@ final class Deeds {
     static ListTag orders(ServerPlayer player, BoryaEntity borya) {
         List<WheelShow.Answer> buttons = Wheel.answer(player, borya, null);
         ListTag list = new ListTag();
-        for (Deed deed : List.of(Deed.WOOD, Deed.GATHER, Deed.PLANT, Deed.TO_CHEST, Deed.MINE, Deed.FOOD, Deed.GARDEN, Deed.ANIMALS, Deed.HOME, Deed.GUIDE, Deed.OUR_HOME, Deed.FORGET_HOME)) {
+        for (Deed deed : List.of(Deed.WOOD, Deed.GATHER, Deed.PLANT, Deed.TO_CHEST, Deed.SORT, Deed.MINE, Deed.FOOD, Deed.GARDEN, Deed.ANIMALS, Deed.HOME, Deed.GUIDE, Deed.OUR_HOME, Deed.FORGET_HOME)) {
             String why = whyNot(borya, deed, buttons);
             CompoundTag one = new CompoundTag();
             one.putString("id", deed.id);
@@ -119,7 +124,8 @@ final class Deeds {
             case LEAD_TO, FORGET_PLACE -> borya.life().places.all().isEmpty() ? "ни одного места он ещё не запомнил" : "";
             case DREAM_DONE -> borya.life().dreams.words().isEmpty() ? "мечты ты ему ещё не рассказывал" : "";
             case FARM -> Farm.able() ? "" : "для своей фермы нужны навыки огорода и каменная мотыга, клавиша K";
-            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null ? "поручения сейчас нет" : "";
+            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null && borya.life().sorts == null && borya.life().haul.isEmpty() ? "поручения сейчас нет" : "";
+            case SORT -> borya.home().home() == null ? "дома пока нет" : HomeChests.all(borya, (ServerLevel)borya.level()).isEmpty() ? "дома нет сундуков" : "";
             case EMPTY_HAND -> borya.getMainHandItem().isEmpty() ? "в лапе ничего нет" : "";
             case STASH, CHECK_CHEST -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет" : "";
             case LOOK -> AiSettings.canSee() ? "" : "Отсюда не разглядеть";
@@ -246,7 +252,7 @@ final class Deeds {
                 return PlanDeeds.perform(player, borya, deed, reply, moment);
             case MAKE, YOUR_CHEST, NOT_YOUR_CHEST, STASH:
                 return CraftDeeds.perform(player, borya, deed, reply, moment);
-            case CHECK_CHEST, FARM, DIG, FIND_ANIMALS, HUNT:
+            case CHECK_CHEST, SORT, FARM, DIG, FIND_ANIMALS, HUNT:
                 return WorkDeeds.perform(player, borya, deed, reply, moment);
             case REST:
                 borya.rest();
@@ -395,6 +401,20 @@ final class Deeds {
         }
         if (!place.closerToCenterThan(player.position(), DoesErrand.YOU_FAR)) {
             return refuse(player, borya, "Далеко. Пошли вместе, отведу.", "Не сделано: место дальше 64 блоков, туда можно только отвести игрока");
+        }
+        if (Errands.chest(borya.level(), place) == null) {
+            Set<Item> things = new HashSet<>();
+            for (int slot = 0; slot < borya.bag().getContainerSize(); slot++) {
+                ItemStack one = borya.bag().getItem(slot);
+                if (!one.isEmpty() && Errands.mayGive(reply.call().choice()).test(one)) {
+                    things.add(one.getItem());
+                }
+            }
+            if (CarriesHome.asks(borya, things)) {
+                borya.flip(Wheel.FOLLOWS, false);
+                borya.waitsTo(0L);
+                return say(player, borya, "Сундука рядом нет. Отнесу домой, а надо будет — сундук сам сделаю.", "Боря понёс вещи домой, в сундук; если сундука нет, он его сделает");
+            }
         }
         String why = Errands.toChest(player, borya, reply.call().choice(), reply.call().number(), place);
         return why.isEmpty() ? say(player, borya, spoken(reply, "Сейчас отнесу."), Deed.TO_CHEST.event) : refuse(player, borya, why, "Боря не понёс: " + why);

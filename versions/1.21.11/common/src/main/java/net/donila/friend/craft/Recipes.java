@@ -102,6 +102,9 @@ public final class Recipes {
     }
 
     public static String name(String id) {
+        if (id.equals(Planner.ANY_LOG)) {
+            return "бревно любого дерева";
+        }
         return stack(id).getHoverName().getString();
     }
 

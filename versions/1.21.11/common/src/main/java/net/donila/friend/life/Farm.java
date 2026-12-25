@@ -1,5 +1,6 @@
 package net.donila.friend.life;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,9 +33,11 @@ import net.minecraft.world.item.ItemStack;
 public final class Farm implements Part {
     public static final int STAGES = 3;
     public static final int BEDS = 4;
+    public static final String AND = "; ";
     private static final int OFTEN = 100;
     private static final int SHOWN = 1200;
     private static final int REFUSED = 12;
+    private static final int SHOWN_WORKS = 3;
     private static final double NEAR = 24.0;
 
     /**
@@ -52,7 +55,7 @@ public final class Farm implements Part {
         }
 
         /** The fence across the lane; one water is enough for four rows on both sides of it. */
-        int end() {
+        public int end() {
             return this.stage >= 3 ? BEDS + 1 : 3;
         }
 
@@ -109,6 +112,12 @@ public final class Farm implements Part {
 
         public Plot grown() {
             return new Plot(this.water, this.gate, Math.min(STAGES, this.stage + 1));
+        }
+
+        /** Whether it lies within the area, whatever the height. */
+        public boolean inside(Area.Part room) {
+            Area.Part frame = this.frame();
+            return frame.x1() >= room.x1() && frame.x2() <= room.x2() && frame.z1() >= room.z1() && frame.z2() <= room.z2();
         }
 
         public Area.Part frame() {
@@ -180,11 +189,20 @@ public final class Farm implements Part {
         return all;
     }
 
+    /** One kind of work he has done there, and how many times in a row. */
+    public record Did(String what, int times) {
+    }
+
     private Plot plot;
     private String world = "";
+    /** Where the player has let it grow, {@code null} when he was not asked about that. */
+    private Area.Part room;
+    public boolean paused;
+    /** The last works for the window, the newest first; not saved. */
+    public final ArrayDeque<Did> did = new ArrayDeque<>();
     /** The day it became bigger last. */
     public long grownDay;
-    /** What keeps the work back, in Russian for the model; not saved. */
+    /** What keeps the work back, in Russian, with {@link #AND} between; not saved. */
     public String lacks = "";
     private final Set<String> known = new HashSet<>();
     private final List<BlockPos> refused = new ArrayList<>();
@@ -206,11 +224,27 @@ public final class Farm implements Part {
     /** His own beds: the usual garden work leaves them to him. */
     public boolean has(ServerLevel in, BlockPos p) {
         Plot now = this.plot(in);
-        return now != null && now.covers(p, 0);
+        return now != null && (this.room == null ? now : this.last()).covers(p, 0);
+    }
+
+    /** As big as it may get here. */
+    public Plot last() {
+        Plot now = this.plot;
+        while (now.stage() < STAGES && (this.room == null || now.grown().inside(this.room))) {
+            now = now.grown();
+        }
+        return now;
     }
 
     public void begin(ServerLevel in, Plot at) {
+        this.begin(in, at, null);
+    }
+
+    public void begin(ServerLevel in, Plot at, Area.Part room) {
         this.plot = at;
+        this.room = room;
+        this.paused = false;
+        this.did.clear();
         this.world = in.dimension().identifier().toString();
         this.grownDay = Life.day(in);
         this.lacks = "";
@@ -225,7 +259,24 @@ public final class Farm implements Part {
 
     public void gone() {
         this.plot = null;
+        this.room = null;
         this.lacks = "";
+    }
+
+    public Area.Part room() {
+        return this.room;
+    }
+
+    public void did(String what) {
+        Did last = this.did.peekFirst();
+        boolean same = last != null && last.what().equals(what);
+        if (same) {
+            this.did.removeFirst();
+        }
+        this.did.addFirst(new Did(what, same ? last.times() + 1 : 1));
+        if (this.did.size() > SHOWN_WORKS) {
+            this.did.removeLast();
+        }
     }
 
     @Override
@@ -310,7 +361,7 @@ public final class Farm implements Part {
 
     public String words(ServerLevel in) {
         Plot now = this.plot(in);
-        return now == null ? "" : "У Бори своя ферма за забором, ступень " + now.stage() + " из " + STAGES + ", сажал: " + this.grown() + (this.lacks.isEmpty() ? "" : ". Не хватает для неё: " + this.lacks);
+        return now == null ? "" : "У Бори своя ферма за забором, ступень " + now.stage() + " из " + STAGES + ", сажал: " + this.grown() + (this.paused ? ". Работа на ней на паузе" : "") + (this.lacks.isEmpty() ? "" : ". Не хватает для неё: " + this.lacks);
     }
 
     @Override
@@ -322,6 +373,10 @@ public final class Farm implements Part {
             f.putInt("stage", this.plot.stage());
             f.putString("world", this.world);
             f.putLong("grownDay", this.grownDay);
+            f.putBoolean("paused", this.paused);
+            if (this.room != null) {
+                f.putIntArray("room", new Area(List.of(this.room)).save());
+            }
         }
         f.putString("known", String.join(" ", this.known));
         f.putLongArray("refused", this.refused.stream().mapToLong(BlockPos::asLong).toArray());
@@ -334,6 +389,8 @@ public final class Farm implements Part {
         this.plot = f.contains("water")
             ? new Plot(BlockPos.of(f.getLongOr("water", 0L)), Direction.from2DDataValue(f.getIntOr("gate", 0)), Math.clamp(f.getIntOr("stage", 1), 1, STAGES)) : null;
         this.world = f.getStringOr("world", "");
+        this.paused = f.getBooleanOr("paused", false);
+        this.room = Area.load(f.getIntArray("room").orElse(new int[0])).stream().findFirst().orElse(null);
         this.grownDay = f.getLongOr("grownDay", 0L);
         this.known.clear();
         for (String one : f.getStringOr("known", "").split(" ")) {

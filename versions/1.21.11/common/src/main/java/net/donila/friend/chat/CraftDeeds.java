@@ -49,6 +49,11 @@ final class CraftDeeds {
         return item != null ? Recipes.id(item) : Recipes.potion(world, words);
     }
 
+    /** «Дверь», «забор», «кровать»: any wood and any colour will do. */
+    private static List<String> kinds(ServerLevel world, String words) {
+        return ItemNames.kinds(words, one -> Recipes.makes(world, one)).stream().map(Recipes::id).toList();
+    }
+
     /** An order that waits for materials is dropped only by the one who made it or by the host. */
     static boolean mayReplace(ServerPlayer player, BoryaEntity borya) {
         CraftOrder now = borya.life().craft;
@@ -57,7 +62,8 @@ final class CraftDeeds {
 
     private static Deeds.Outcome make(ServerPlayer player, BoryaEntity borya, Reply.Call call) {
         ServerLevel world = (ServerLevel)borya.level();
-        String id = thing(world, call.choice());
+        List<String> kinds = kinds(world, call.choice());
+        String id = kinds.isEmpty() ? thing(world, call.choice()) : CraftsForYou.choose(borya, player, kinds, Math.max(1, call.number()), false);
         if (id.isEmpty()) {
             return Deeds.refuse(player, borya, "Не пойму, что сделать. Как эта вещь называется?", "Не сделано: непонятно, какую вещь делать");
         }
@@ -75,6 +81,7 @@ final class CraftDeeds {
         String how = call.text().toLowerCase(Locale.ROOT);
         CraftOrder order = new CraftOrder(player.getUUID(), id, Math.max(1, call.number()),
             how.contains("себе") ? CraftOrder.To.KEEP : how.contains("сундук") ? CraftOrder.To.CHEST : CraftOrder.To.GIVE);
+        order.kinds.addAll(kinds);
         if (now != null) {
             // The table he has put up for the order that waits belongs to the new one now.
             order.table = now.table;
@@ -102,11 +109,13 @@ final class CraftDeeds {
     private static Deeds.Outcome begin(ServerPlayer player, BoryaEntity borya, CraftOrder order, String name, Planner.Plan plan) {
         String many = name + (order.number > 1 ? " ×" + order.number : "");
         if (!plan.ready()) {
-            String missing = CraftOrder.words(plan.missing());
+            Map<String, Integer> lacks = CraftsForYou.lacks(borya, player, plan, order.what, order.number);
+            String missing = order.lacks(lacks);
             order.waitTo = borya.level().getGameTime() + CraftOrder.WAITS;
             borya.life().craft = order;
             borya.refusals().add(Deed.MAKE.id, "для «" + many + "» не хватает: " + missing, borya.level().getGameTime());
-            return Deeds.say(player, borya, "Не хватает: " + missing + "." + advice(plan.missing()) + " Принесёшь — сразу сделаю.", "Боря ждёт материалы для «" + many + "», не хватает: " + missing);
+            return Deeds.say(player, borya, "Не хватает: " + missing + "." + advice(plan.missing()) + " Принесёшь — сразу сделаю.",
+                "Боря ждёт материалы для «" + many + "»" + (order.kinds.isEmpty() ? "" : " (порода и цвет любые)") + ", не хватает: " + missing);
         }
         borya.life().craft = order;
         BoryaChat.buttons(player, BoryaChat.STOP);
@@ -126,14 +135,15 @@ final class CraftDeeds {
     /** The recipe for «узнать»: what is needed, by which steps, and what is not there. */
     static String recipe(ServerPlayer player, BoryaEntity borya, String words) {
         ServerLevel world = (ServerLevel)borya.level();
-        String id = thing(world, words);
+        List<String> kinds = kinds(world, words);
+        String id = kinds.isEmpty() ? thing(world, words) : CraftsForYou.choose(borya, player, kinds, 1, true);
         if (!Recipes.makes(world, id)) {
             return "Рецепта «" + words + "» Боря не знает: такую вещь не делают ни в руках, ни на одном станке.";
         }
         Planner.Plan plan = CraftsForYou.plan(borya, player, id, 1, true);
         List<String> lines = new ArrayList<>();
         lines.add(Recipes.name(id) + ", как сделать из того, что есть в мешке Бори и в сундуках: " + CraftOrder.words(plan) + ".");
-        lines.add(plan.ready() ? "Всё для этого есть." : "Не хватает: " + CraftOrder.words(plan.missing()) + ".");
+        lines.add(plan.ready() ? "Всё для этого есть." : "Не хватает: " + CraftOrder.words(CraftsForYou.lacks(borya, player, plan, id, 1)) + ".");
         return String.join("\n", lines);
     }
 

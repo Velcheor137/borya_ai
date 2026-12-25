@@ -8,6 +8,8 @@ import net.donila.friend.errand.Moment;
 import net.donila.friend.chat.Rights;
 import net.donila.friend.chat.Reply;
 import net.donila.friend.chat.BoryaChat;
+import net.donila.friend.task.ClearsArea;
+import net.donila.friend.task.HomeChests;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -34,12 +36,21 @@ import net.donila.friend.tape.Area;
 import net.donila.friend.task.DigSite;
 import net.donila.friend.tape.Blueprint;
 import net.donila.friend.tape.Clearing;
+import net.donila.friend.tape.FarmOrders;
+import net.donila.friend.task.FarmSite;
+import net.donila.friend.task.OwnFarm;
+import net.donila.friend.box.Box;
+import net.donila.friend.home.Placed;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.errand.Errand;
 import net.minecraft.tags.ItemTags;
 import net.donila.friend.okno.WorldAroundBorya;
 import net.donila.friend.okno.BoryaWindowWorld;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import java.util.HashMap;
 import net.donila.friend.move.Thinker;
 import net.donila.friend.move.Route;
@@ -1093,6 +1104,338 @@ public final class WorldTest {
                 farm.grownDay = -1L;
             }
             check(h, plot.stage() == 2, "не расширил, " + now);
+            leaves(spot);
+        });
+    }
+
+    /** A bare hill with a pond, and in its middle what is left of a farm: beds, a crop, a path, earth laid by the player, the old water and a step. */
+    private static void oldFarm(Spot spot) {
+        ServerLevel world = spot.h().getLevel();
+        for (BlockPos p : BlockPos.betweenClosed(-3, HILL - 1, 8, -1, HILL - 1, 11)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), Blocks.WATER);
+        }
+        for (int x = 2; x <= 6; x++) {
+            for (int z = 1; z <= 6; z++) {
+                spot.put(x, HILL - 1, z, z == 6 ? Blocks.DIRT_PATH : Blocks.FARMLAND);
+            }
+        }
+        spot.put(3, HILL, 3, Blocks.WHEAT);
+        spot.put(5, HILL - 1, 2, Blocks.WATER);
+        for (int z = 0; z <= 6; z++) {
+            spot.put(8, HILL, z, Blocks.DIRT);
+            Placed.of(world).noteDown(spot.at(8, HILL, z));
+            Placed.of(world).noteDown(spot.at(1, HILL - 1, z));
+        }
+        spot.put(1, HILL - 1, 5, Blocks.AIR);
+        spot.put(1, HILL - 1, 6, Blocks.AIR);
+    }
+
+    /** The player only shows the place: the water he fetches himself, and the earth for the holes too. */
+    @GameTest(maxTicks = 12000, environment = WORK)
+    public void startsHisFarmWhereAnOldOneWas(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 48);
+        spot.hill();
+        day(h);
+        oldFarm(spot);
+        BoryaEntity borya = borya(spot, spot.at(-1, HILL, 0), new ItemStack(Items.BUCKET), new ItemStack(Items.OAK_TRAPDOOR), new ItemStack(Items.OAK_FENCE, 45), new ItemStack(Items.OAK_FENCE_GATE),
+            new ItemStack(Items.STONE_HOE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.WHEAT_SEEDS, 24));
+        ServerPlayer you = player(spot, 5, HILL, -3);
+        check(h, FarmOrders.start(you, borya, Area.Part.of(spot.at(1, HILL - 1, 0), spot.at(8, HILL - 1, 7))), "не взял место старой фермы");
+        Farm farm = borya.life().farm;
+        check(h, !borya.switched(Wheel.FOLLOWS), "остался ходить за игроком");
+        h.succeedWhen(() -> {
+            ServerLevel world = h.getLevel();
+            Farm.Plot plot = farm.plot(world);
+            String now = busy(borya) + ", не хватает «" + farm.lacks + "», дела " + farm.did + ", " + bag(borya);
+            check(h, plot.stage() == 1 && plot.inside(farm.room()), "вышел за участок, " + now);
+            check(h, world.getFluidState(plot.water()).isSource() && world.getBlockState(plot.water()).is(Blocks.OAK_TRAPDOOR), "воды под люком нет, " + now);
+            for (BlockPos g : plot.cells()) {
+                int x = plot.x(g);
+                int z = plot.z(g);
+                BlockState up = world.getBlockState(g.above());
+                if (plot.fence(x, z)) {
+                    check(h, up.is(plot.gate(x, z) ? Blocks.OAK_FENCE_GATE : Blocks.OAK_FENCE), "забора нет в " + x + ", " + z + ": " + up + ", " + now);
+                } else if (plot.bed(x, z)) {
+                    check(h, up.is(Blocks.WHEAT), "не посажено в " + x + ", " + z + ": " + up + ", " + now);
+                }
+            }
+            check(h, !plot.covers(borya.blockPosition(), 0), "заперся на ферме, " + now);
+            CompoundTag shown = FarmOrders.state(you, borya);
+            check(h, shown.getIntOr("sown", 0) == 20 && !shown.getStringOr("status", "").isEmpty() && !shown.getListOrEmpty("did").isEmpty(), "в окне не то: " + shown);
+            leaves(spot);
+        });
+    }
+
+    @GameTest(maxTicks = 100, environment = WORK)
+    public void saysWhatIsInTheWayOfTheFarm(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 49);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        ServerPlayer you = player(spot, 4, HILL, -3);
+        Farm farm = borya.life().farm;
+        BlockPos middle = spot.at(4, HILL - 1, 4);
+        Area.Part place = Area.Part.of(spot.at(1, HILL - 1, 1), spot.at(7, HILL - 1, 7));
+        check(h, !FarmOrders.start(you, borya, Area.Part.of(spot.at(1, HILL - 1, 1), spot.at(6, HILL - 1, 7))) && !farm.exists(), "взял место шириной в шесть");
+        spot.put(4, HILL, 4, Blocks.BARREL);
+        Placed.of(h.getLevel()).noteDown(middle.above());
+        FarmSite.Found found = FarmSite.near(h.getLevel(), middle, you.blockPosition(), null, place);
+        check(h, found.plot() == null && middle.above().equals(found.at()) && !found.wrong().isEmpty(), "не нашёл помеху: " + found);
+        check(h, !FarmOrders.start(you, borya, place) && !farm.exists(), "взялся строить поверх бочки");
+        spot.put(4, HILL, 4, Blocks.AIR);
+        Placed.of(h.getLevel()).tookOff(middle.above());
+        check(h, FarmOrders.start(you, borya, place) && farm.plot(h.getLevel()).inside(place), "не взял свободное место");
+        check(h, !FarmOrders.start(you, borya, place), "взял вторую ферму");
+        farm.paused = true;
+        check(h, !OwnFarm.waits(borya, h.getLevel(), farm.plot(h.getLevel())).isEmpty(), "пауза не держит");
+        succeed(spot);
+    }
+
+    private static void readyFarm(ServerLevel world, Farm.Plot plot) {
+        for (BlockPos g : plot.cells()) {
+            int x = plot.x(g);
+            int z = plot.z(g);
+            if (plot.fence(x, z)) {
+                world.setBlockAndUpdate(g.above(), (plot.gate(x, z) ? Blocks.OAK_FENCE_GATE : Blocks.OAK_FENCE).defaultBlockState());
+            } else if (plot.bed(x, z)) {
+                world.setBlockAndUpdate(g, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+                world.setBlockAndUpdate(g.above(), Blocks.WHEAT.defaultBlockState());
+            } else {
+                world.setBlockAndUpdate(g, x == 0 && z == 0 ? Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP).setValue(TrapDoorBlock.WATERLOGGED, true)
+                    : Blocks.DIRT_PATH.defaultBlockState());
+            }
+        }
+    }
+
+    @GameTest(maxTicks = 1200, environment = WORK)
+    public void leavesHisFarmThroughTheGate(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 51);
+        spot.hill();
+        day(h);
+        Farm.Plot plot = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(h.getLevel(), plot);
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 5));
+        player(spot, 5, HILL, -3);
+        BlockPos out = spot.at(5, HILL, -2);
+        boolean[] was = new boolean[1];
+        h.onEachTick(() -> {
+            was[0] |= !plot.covers(borya.blockPosition(), 0);
+            if (was[0]) {
+                succeed(spot);
+            } else if (h.getTick() % 40 == 0) {
+                borya.sendTo(out);
+            } else if (h.getTick() == 1190) {
+                leaves(spot);
+                h.fail(Component.literal("не вышел через калитку: " + busy(borya)));
+            }
+        });
+    }
+
+    /** A home of five by five on the hill, in the corner far from the works. */
+    private static void home(Spot spot, BoryaEntity borya) {
+        BlockPos a = spot.at(-5, HILL, -5);
+        BlockPos b = spot.at(0, HILL, 0);
+        borya.home().setDown2(new HomeMemory.Home((a.getX() + b.getX()) / 2.0, (a.getZ() + b.getZ()) / 2.0, a.getY(), a.getY() + 3,
+            new float[] {a.getX(), b.getX(), b.getX(), a.getX()}, new float[] {a.getZ(), a.getZ(), b.getZ(), b.getZ()}, HomeGuess.Tier.HOME, 1.0, false, 0L, null));
+    }
+
+    private static int inside(BoryaEntity borya, ServerLevel world, Item item) {
+        return HomeChests.all(borya, world).stream().mapToInt(p -> Box.count(Box.at(world, p), s -> s.is(item))).sum();
+    }
+
+    /** There is no chest anywhere: he makes one at home and brings there what he has dug out. */
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void carriesTheLootHomeIntoAChestHeMakes(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 52);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        Area pit = area(spot.at(6, HILL - 2, 6), spot.at(9, HILL - 1, 9));
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 4), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SHOVEL), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIRT, 64),
+            new ItemStack(Items.OAK_PLANKS, 16), new ItemStack(Items.CRAFTING_TABLE));
+        player(spot, 2, HILL, 2);
+        home(spot, borya);
+        borya.clearing(work(h, pit, null));
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", нести " + borya.life().haul + ", сундуки " + HomeChests.all(borya, world) + ", " + bag(borya);
+            check(h, borya.clearing() == null && solid(h, pit) == 0, "не докопал, " + now);
+            check(h, HomeChests.all(borya, world).size() == 1, "сундука дома нет, " + now);
+            check(h, inside(borya, world, Items.COBBLESTONE) >= 14 && inside(borya, world, Items.DIRT) >= 14, "не донёс: камня " + inside(borya, world, Items.COBBLESTONE) + ", земли " + inside(borya, world, Items.DIRT) + ", " + now);
+            check(h, Box.count(borya.bag(), s -> s.is(Items.COBBLESTONE)) >= 60 && borya.life().haul.isEmpty(), "отдал и свой запас или не закончил, " + now);
+            leaves(spot);
+        });
+    }
+
+    /** Oak is not needed: a chest of birch and spruce together, and a door of the wood that is brought. */
+    @GameTest(maxTicks = 4000, environment = WORK)
+    public void makesThingsOfAnyWood(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 56);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.BIRCH_LOG), new ItemStack(Items.SPRUCE_LOG), new ItemStack(Items.CRAFTING_TABLE));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        borya.life().craft = new CraftOrder(you.getUUID(), "chest", 1, CraftOrder.To.KEEP);
+        boolean[] asked = new boolean[2];
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", " + bag(borya);
+            if (!asked[0]) {
+                check(h, borya.life().craft == null && Box.has(borya.bag(), s -> s.is(Items.CHEST)), "сундука из берёзы и ели нет, " + now);
+                CraftOrder door = new CraftOrder(you.getUUID(), "oak_door", 1, CraftOrder.To.KEEP);
+                door.kinds.addAll(List.of("oak_door", "birch_door"));
+                borya.life().craft = door;
+                asked[0] = true;
+            }
+            if (!asked[1]) {
+                check(h, borya.life().craft != null && borya.life().craft.waits(), "не ждёт дерева, " + now);
+                borya.stow(new ItemStack(Items.BIRCH_LOG, 2));
+                asked[1] = true;
+            }
+            check(h, borya.life().craft == null && Box.has(borya.bag(), s -> s.is(Items.BIRCH_DOOR)), "двери из берёзы нет, " + now);
+            leaves(spot);
+        });
+    }
+
+    /** With a full bag he goes home in the middle of the work and then comes back to it. */
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void emptiesTheFullBagAtHomeAndDigsOn(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 55);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        spot.put(-3, HILL, -3, Blocks.CHEST);
+        Area pit = area(spot.at(6, HILL - 3, 6), spot.at(9, HILL - 1, 9));
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 4), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SHOVEL), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIRT, 64));
+        player(spot, 2, HILL, 2);
+        home(spot, borya);
+        Clearing work = work(h, pit, null);
+        borya.clearing(work);
+        boolean[] early = new boolean[2];
+        h.succeedWhen(() -> {
+            if (!early[1] && work.dug >= 5) {
+                early[1] = true;
+                for (int i = 0; i < 40 && ClearsArea.roomIn(borya.bag()); i++) {
+                    borya.stow(new ItemStack(Items.SNOWBALL, 16));
+                }
+            }
+            int home = inside(borya, world, Items.COBBLESTONE) + inside(borya, world, Items.DIRT);
+            early[0] |= borya.clearing() != null && home > 0;
+            String now = "вырыл " + work.dug + ", дома " + home + ", нести " + borya.life().haul + ", " + busy(borya) + ", " + bag(borya);
+            check(h, early[0], "посреди работы домой не сходил, " + now);
+            check(h, borya.clearing() == null && solid(h, pit) == 0, "не докопал, " + now);
+            leaves(spot);
+        });
+    }
+
+    @GameTest(maxTicks = 3000, environment = WORK)
+    public void sortsTheChestsOfTheHome(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 53);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        for (int x : new int[] {-5, -3}) {
+            spot.put(x, HILL, -4, Blocks.CHEST);
+        }
+        spot.put(-1, HILL, -4, Blocks.BARREL);
+        // Not for him: his own secret one, a part of a machine, and one outside.
+        spot.put(-5, HILL, -1, Blocks.CHEST);
+        OwnChests.of(world).add(spot.at(-5, HILL, -1));
+        spot.put(-3, HILL, -1, Blocks.CHEST);
+        spot.put(-2, HILL, -1, Blocks.HOPPER);
+        spot.put(6, HILL, 6, Blocks.CHEST);
+        List<BlockPos> alien = List.of(spot.at(-5, HILL, -1), spot.at(-3, HILL, -1), spot.at(6, HILL, 6));
+        alien.forEach(p -> Box.inside(world, p).setItem(5, new ItemStack(Items.APPLE, 3)));
+        List<BlockPos> chests = List.of(spot.at(-5, HILL, -4), spot.at(-3, HILL, -4), spot.at(-1, HILL, -4));
+        List<Item> things = List.of(Items.BREAD, Items.OAK_PLANKS, Items.IRON_PICKAXE, Items.COBBLESTONE, Items.APPLE, Items.IRON_AXE);
+        for (int i = 0; i < 18; i++) {
+            Item item = things.get(i % things.size());
+            Box.at(world, chests.get(i % 3)).setItem(20 - i, new ItemStack(item, item.getDefaultMaxStackSize() == 1 ? 1 : 10));
+        }
+        ItemStack named = new ItemStack(Items.IRON_PICKAXE);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Любимая"));
+        Box.at(world, chests.get(1)).setItem(26, named);
+        BoryaEntity borya = borya(spot, spot.at(-2, HILL, -2));
+        ServerPlayer you = player(spot, 3, HILL, 3);
+        home(spot, borya);
+        check(h, HomeChests.all(borya, world).equals(chests), "не те сундуки: " + HomeChests.all(borya, world));
+        borya.life().sorts = you.getUUID();
+        h.onEachTick(() -> {
+            if (borya.life().sorts != null) {
+                if (h.getTick() == 2990) {
+                    leaves(spot);
+                    h.fail(Component.literal("не закончил: " + busy(borya)));
+                }
+                return;
+            }
+            List<String> lie = new ArrayList<>();
+            for (BlockPos p : chests) {
+                Container box = Box.at(world, p);
+                StringBuilder line = new StringBuilder();
+                for (int slot = 0; slot < box.getContainerSize(); slot++) {
+                    if (!box.getItem(slot).isEmpty()) {
+                        line.append(Recipes.id(box.getItem(slot))).append(box.getItem(slot).getCount()).append(' ');
+                    }
+                }
+                lie.add(line.toString().strip());
+            }
+            check(h, lie.get(0).equals("oak_planks30 cobblestone30"), "строительное не в первом: " + lie);
+            check(h, lie.get(1).startsWith("iron_") && lie.get(1).split(" ").length == 7, "инструменты не во втором: " + lie);
+            check(h, lie.get(2).equals("apple30 bread30"), "еда не в третьем: " + lie);
+            check(h, Box.count(Box.at(world, chests.get(1)), s -> s.has(DataComponents.CUSTOM_NAME)) == 1, "потерял названную кирку: " + lie);
+            check(h, alien.stream().allMatch(p -> Box.inside(world, p).getItem(5).getCount() == 3), "тронул чужой сундук");
+            succeed(spot);
+        });
+    }
+
+    @GameTest(maxTicks = 6000, environment = WORK)
+    public void putsTheHarvestIntoAChestByTheGate(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 54);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        Farm.Plot plot = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, plot);
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 0), new ItemStack(Items.OAK_PLANKS, 16), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.STONE_HOE), new ItemStack(Items.WHEAT, 64));
+        player(spot, 0, HILL, 0);
+        Farm farm = borya.life().farm;
+        farm.begin(world, plot, plot.frame());
+        h.succeedWhen(() -> {
+            BlockPos chest = OwnFarm.chest(world, farm, box -> true);
+            String now = busy(borya) + ", дела " + farm.did + ", " + bag(borya);
+            check(h, chest != null, "сундука у калитки нет, " + now);
+            check(h, Box.count(Box.at(world, chest), s -> s.is(Items.WHEAT)) >= 50, "урожай не сложил, " + now);
+            check(h, !plot.covers(chest, 0), "поставил сундук на грядки");
+            leaves(spot);
+        });
+    }
+
+    @GameTest(maxTicks = 6000, environment = WORK)
+    public void feedsTheBedsWithSpareSeeds(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 50);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        Farm.Plot plot = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, plot);
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 0), new ItemStack(Items.OAK_PLANKS, 16), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.STONE_HOE), new ItemStack(Items.WHEAT_SEEDS, 64), new ItemStack(Items.CARROT, 40));
+        player(spot, 0, HILL, 0);
+        Farm farm = borya.life().farm;
+        farm.begin(world, plot, plot.frame());
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", не хватает «" + farm.lacks + "», дела " + farm.did + ", " + bag(borya);
+            check(h, OwnFarm.composter(world, farm) != null, "компостницы нет, " + now);
+            check(h, farm.did.stream().anyMatch(did -> did.what().equals("Подкармливает посадки")), "не подкормил, " + now);
+            check(h, Box.count(borya.bag(), s -> s.is(Items.WHEAT_SEEDS)) >= 16, "не оставил семян, " + now);
+            check(h, Box.count(borya.bag(), s -> s.is(Items.CARROT)) >= 36, "пустил на компост еду, " + now);
+            check(h, plot.cells().stream().filter(g -> plot.bed(plot.x(g), plot.z(g))).allMatch(g -> world.getBlockState(g).is(Blocks.FARMLAND)), "потоптал грядки, " + now);
             leaves(spot);
         });
     }

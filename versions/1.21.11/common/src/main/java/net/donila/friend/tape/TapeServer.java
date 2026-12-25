@@ -13,12 +13,14 @@ import net.donila.friend.craft.Recipes;
 import net.donila.friend.craft.Stock;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.item.ModItems;
+import net.donila.friend.life.Farm;
 import net.donila.friend.move.Breaking;
 import net.donila.friend.okno.TaskLine;
 import net.donila.friend.platform.Mc;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.task.BuildsPlan;
 import net.donila.friend.task.ClearsArea;
+import net.donila.friend.task.HomeChests;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.WoodenThings;
 import net.donila.friend.wheel.Wheel;
@@ -46,7 +48,7 @@ public final class TapeServer {
     public static final String SAMPLE = "sample";
     private static final int KINDS = 6;
     private static final int OFTEN = 10;
-    private static final double NEAR = 96.0;
+    static final double NEAR = 96.0;
     private static final Map<UUID, CompoundTag> SENT = new HashMap<>();
 
     private TapeServer() {
@@ -83,7 +85,7 @@ public final class TapeServer {
             say(player, borya, swap(player, borya, parts, null, with));
         } else if (action.equals(SAMPLE) && Area.wrong(parts).isEmpty()) {
             say(player, borya, sample(player, borya, House.cells((ServerLevel)borya.level(), Blueprint.bounds(corners(parts)), p -> true)));
-        } else {
+        } else if (!FarmOrders.ordered(player, borya, action, parts)) {
             change(player, borya, action);
         }
         send(player);
@@ -336,6 +338,12 @@ public final class TapeServer {
         }
         if (borya != null) {
             t.putInt("queue", borya.life().queue.size());
+            t.putBoolean("home", HomeChests.reaches(borya));
+            t.putBoolean("able", Farm.able());
+            CompoundTag farm = FarmOrders.state(player, borya);
+            if (farm != null) {
+                t.put("farm", farm);
+            }
             ListTag tools = new ListTag();
             for (WoodenThings.Thing thing : List.of(WoodenThings.Thing.PICKAXE, WoodenThings.Thing.SHOVEL, WoodenThings.Thing.AXE)) {
                 CompoundTag one = new CompoundTag();

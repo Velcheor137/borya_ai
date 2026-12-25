@@ -1,17 +1,22 @@
 package net.donila.friend.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
+import net.donila.friend.craft.Recipes;
 import net.donila.friend.item.ModItems;
+import net.donila.friend.life.Farm;
 import net.donila.friend.platform.ClientOnly;
 import net.donila.friend.platform.Mc;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.talk.Language;
 import net.donila.friend.tape.Area;
 import net.donila.friend.tape.Clearing;
+import net.donila.friend.tape.FarmOrders;
 import net.donila.friend.tape.TapeOrder;
 import net.donila.friend.tape.TapeServer;
 import net.minecraft.client.gui.GuiGraphics;
@@ -97,9 +102,31 @@ public final class TapeScreen extends Screen {
         g.renderItem(new ItemStack(ModItems.TAPE), 0, 0);
         g.pose().popMatrix();
         this.text(g, this.title.getString(), 40, 21, 120, TITLE);
-        this.text(g, Language.tr("Выдели место, и Боря его выкопает или застроит"), 40, 32, 262, DIM);
+        this.text(g, Language.tr(TapeMarks.farm ? "Своя ферма Бори: место для неё и что он там делает" : "Выдели место, и Боря его выкопает или застроит"), 40, 32, 262, DIM);
+        this.tab(g, 180, 239, "Участок", false);
+        this.tab(g, 243, W - 9, "Ферма", true);
 
         CompoundTag state = TapeMarks.state;
+        if (TapeMarks.farm) {
+            this.farm(g, state);
+        } else {
+            this.area(g, state);
+        }
+        g.pose().popMatrix();
+        super.render(g, mouseX, mouseY, delta);
+        if (this.hint != null) {
+            g.setTooltipForNextFrame(this.font, this.hint, mouseX, mouseY);
+        }
+    }
+
+    private void tab(GuiGraphics g, int x1, int x2, String title, boolean farm) {
+        this.choice(g, x1, 17, x2, 30, title, TapeMarks.farm == farm, () -> {
+            TapeMarks.farm = farm;
+            this.sure = false;
+        });
+    }
+
+    private void area(GuiGraphics g, CompoundTag state) {
         List<Area.Part> work = TapeMarks.work();
         this.list(g, work.isEmpty() ? TapeMarks.parts : work, work.isEmpty());
         this.box(g, 142, 46, W - 9, 178);
@@ -109,11 +136,91 @@ public final class TapeScreen extends Screen {
         } else {
             this.work(g, state);
         }
-        g.pose().popMatrix();
-        super.render(g, mouseX, mouseY, delta);
-        if (this.hint != null) {
-            g.setTooltipForNextFrame(this.font, this.hint, mouseX, mouseY);
+    }
+
+    private void farm(GuiGraphics g, CompoundTag state) {
+        if (!state.contains("farm")) {
+            this.list(g, TapeMarks.parts, true);
+            this.box(g, 142, 46, W - 9, 178);
+            this.place(g, state);
+            return;
         }
+        CompoundTag farm = state.getCompoundOrEmpty("farm");
+        this.box(g, 9, 46, 137, 178);
+        this.box(g, 142, 46, W - 9, 178);
+
+        this.text(g, Language.tr("Что растёт"), 14, 50, 118, TITLE);
+        ListTag crops = farm.getListOrEmpty("crops");
+        if (crops.isEmpty()) {
+            this.lines(g, Language.tr("Пока ничего не посажено"), 14, 66, 118, 3, DIM);
+        }
+        for (int i = 0; i < Math.min(5, crops.size()); i++) {
+            CompoundTag crop = crops.getCompoundOrEmpty(i);
+            int y = 63 + i * 20;
+            ItemStack seed = new ItemStack(Recipes.item(crop.getStringOr("item", "")));
+            g.renderItem(seed, 13, y);
+            this.text(g, seed.getHoverName().getString(), 33, y, 100, TEXT);
+            this.text(g, String.format(Locale.ROOT, Language.tr("Созрело: %s из %s"), crop.getIntOr("ripe", 0), crop.getIntOr("all", 0)), 33, y + 9, 100, DIM);
+        }
+        this.text(g, String.format(Locale.ROOT, Language.tr("Засеяно грядок: %s"), farm.getIntOr("sown", 0)), 14, 166, 118, DIM);
+
+        boolean paused = farm.getBooleanOr("paused", false);
+        this.text(g, String.format(Locale.ROOT, Language.tr("Размер фермы: %s из %s"), farm.getIntOr("stage", 1), Farm.STAGES), 148, 50, 150, TITLE);
+        this.text(g, Language.tr(farm.getStringOr("status", "")), 148, 63, 150, farm.getBooleanOr("busy", false) ? GREEN : paused ? DIM : TEXT);
+        String lacks = farm.getStringOr("lacks", "");
+        if (!lacks.isEmpty()) {
+            String all = Arrays.stream(lacks.split(Farm.AND)).map(Language::tr).collect(Collectors.joining(Farm.AND));
+            this.lines(g, Language.tr("Не хватает") + ": " + all, 148, 77, 150, 4, RED);
+        }
+        ListTag did = farm.getListOrEmpty("did");
+        if (!did.isEmpty()) {
+            this.text(g, Language.tr("Последние дела"), 148, 124, 150, TITLE);
+        }
+        for (int i = 0; i < did.size(); i++) {
+            CompoundTag one = did.getCompoundOrEmpty(i);
+            int times = one.getIntOr("times", 1);
+            this.text(g, Language.tr(one.getStringOr("what", "")) + (times > 1 ? " ×" + times : ""), 148, 136 + i * 11, 150, i == 0 ? TEXT : DIM);
+        }
+
+        int compost = farm.getIntOr("compost", -1);
+        this.cell(g, 9, 182, new ItemStack(Items.COMPOSTER), false);
+        this.text(g, compost < 0 ? Language.tr("Лишние семена пойдут в компостницу, на костную муку") : String.format(Locale.ROOT, Language.tr("Компостница заполнена: %s из 8"), compost), 34, 188, 268, compost < 0 ? DIM : TEXT);
+
+        boolean yours = farm.getBooleanOr("yours", false);
+        this.button(g, 9, 206, 155, 223, Language.tr(paused ? "Продолжить" : "Пауза"), yours, () -> send(paused ? FarmOrders.RESUME : FarmOrders.PAUSE));
+        this.button(g, 159, 206, W - 9, 223, Language.tr(this.sure ? "Точно бросить?" : "Бросить ферму"), yours, () -> {
+            if (this.sure) {
+                send(FarmOrders.GONE);
+            }
+            this.sure = !this.sure;
+        });
+        if (!yours && this.over(9, 206, W - 9, 223)) {
+            this.hint = Component.literal(Language.tr("Это решает хозяин мира"));
+        }
+    }
+
+    /** He has no farm yet: the player measures a place for it. */
+    private void place(GuiGraphics g, CompoundTag state) {
+        this.lines(g, Language.tr("Выдели ровную землю, хотя бы 7 на 7. Боря сам найдёт воду, разольёт её посередине, вскопает грядки и поставит забор. На участке 11 на 11 ферма вырастет до конца."), 148, 52, 150, 12, TEXT);
+        String why = Area.wrong(TapeMarks.parts);
+        if (why.isEmpty()) {
+            Area.Part part = TapeMarks.parts.get(Math.min(TapeMarks.active, TapeMarks.parts.size() - 1));
+            why = Math.min(part.size(Direction.Axis.X), part.size(Direction.Axis.Z)) < FarmOrders.SMALLEST ? "Нужно место хотя бы 7 на 7"
+                : !state.getBooleanOr("borya", false) ? "Бори рядом нет" : !state.getBooleanOr("able", false) ? "Нужны навыки огорода" : "";
+        }
+        if (!why.isEmpty()) {
+            this.text(g, Language.tr(why), 14, 188, 288, TITLE);
+        }
+        this.button(g, 9, 206, 104, 223, Language.tr("Выделить"), true, () -> {
+            TapeMarks.begin();
+            this.minecraft.setScreen(null);
+        });
+        this.button(g, 108, 206, 176, 223, Language.tr("Очистить"), !TapeMarks.parts.isEmpty(), TapeMarks.parts::clear);
+        this.button(g, 180, 206, W - 9, 223, Language.tr("Отдать под ферму"), why.isEmpty(), () -> {
+            CompoundTag order = order(FarmOrders.START);
+            order.putIntArray("parts", new Area(List.of(TapeMarks.parts.get(TapeMarks.active))).save());
+            Platform.get().sendToServer(new TapeOrder(order));
+        });
     }
 
     private void list(GuiGraphics g, List<Area.Part> parts, boolean edits) {
@@ -149,7 +256,7 @@ public final class TapeScreen extends Screen {
         this.mode(g, 103, 148, "Заменить", true, true, false);
         this.mode(g, 256, W - 9, "Образец", false, false, true);
         if (!TapeMarks.fills) {
-            this.text(g, Language.tr(TapeMarks.samples ? "Запомнит и построит такой же" : "Добычу сложит в сундук рядом"), 154, 188, 98, DIM);
+            this.text(g, Language.tr(TapeMarks.samples ? "Запомнит и построит такой же" : "Добычу отнесёт в сундук"), 154, 188, 98, DIM);
             return;
         }
         this.cell(g, 156, 182, TapeMarks.block, true);
@@ -161,18 +268,22 @@ public final class TapeScreen extends Screen {
     }
 
     private void mode(GuiGraphics g, int x1, int x2, String title, boolean fills, boolean swaps, boolean samples) {
-        boolean chosen = TapeMarks.fills == fills && TapeMarks.swaps == swaps && TapeMarks.samples == samples;
-        Paint.fill(g, x1, 182, x2, 202, chosen ? 0xFFFFE9A8 : GOLD_DARK);
-        Paint.fill(g, x1 + 1, 183, x2 - 1, 201, chosen ? 0xFF4A3412 : this.over(x1, 182, x2, 202) ? 0xFF35260F : 0xFF1F170A);
-        String name = Language.tr(title);
-        int room = x2 - x1 - 8;
-        this.text(g, name, (x1 + x2 - Math.min(room, this.font.width(name))) / 2, 188, room, chosen ? TITLE : DIM);
-        this.presses.add(new Press(x1, 182, x2, 202, () -> {
+        this.choice(g, x1, 182, x2, 202, title, TapeMarks.fills == fills && TapeMarks.swaps == swaps && TapeMarks.samples == samples, () -> {
             TapeMarks.fills = fills;
             TapeMarks.swaps = swaps;
             TapeMarks.samples = samples;
             this.picks = fills && TapeMarks.block.isEmpty();
-        }));
+        });
+    }
+
+    /** One of several buttons of which one is pressed in. */
+    private void choice(GuiGraphics g, int x1, int y1, int x2, int y2, String title, boolean chosen, Runnable act) {
+        Paint.fill(g, x1, y1, x2, y2, chosen ? 0xFFFFE9A8 : GOLD_DARK);
+        Paint.fill(g, x1 + 1, y1 + 1, x2 - 1, y2 - 1, chosen ? 0xFF4A3412 : this.over(x1, y1, x2, y2) ? 0xFF35260F : 0xFF1F170A);
+        String name = Language.tr(title);
+        int room = x2 - x1 - 8;
+        this.text(g, name, (x1 + x2 - Math.min(room, this.font.width(name))) / 2, (y1 + y2) / 2 - 4, room, chosen ? TITLE : DIM);
+        this.presses.add(new Press(x1, y1, x2, y2, act));
     }
 
     private void cell(GuiGraphics g, int x, int y, ItemStack stack, boolean active) {
@@ -326,7 +437,7 @@ public final class TapeScreen extends Screen {
         boolean chest = state.getBooleanOr("chest", false);
         this.cell(g, 9, 182, new ItemStack(Items.CHEST), false);
         this.text(g, Language.tr(builds ? chest ? "Блоки есть в сундуке рядом" : "Блоки можно положить в сундук рядом, до 5 блоков"
-            : chest ? "Добычу носит в сундук рядом" : "Поставь сундук рядом, до 5 блоков: туда пойдёт добыча"), 34, 188, 268, chest ? TEXT : DIM);
+            : chest ? "Добычу носит в сундук рядом" : state.getBooleanOr("home", false) ? "Добычу отнесёт домой, сундук при нужде сделает сам" : "Поставь сундук рядом, до 5 блоков: туда пойдёт добыча"), 34, 188, 268, chest ? TEXT : DIM);
 
         this.button(g, 9, 206, 155, 223, Language.tr(paused ? "Продолжить" : "Пауза"), yours, () -> send(paused ? TapeServer.RESUME : TapeServer.PAUSE));
         this.button(g, 159, 206, W - 9, 223, Language.tr(this.sure ? "Точно бросить?" : "Бросить участок"), yours, () -> {

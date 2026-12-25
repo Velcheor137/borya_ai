@@ -52,6 +52,23 @@ class FarmTest {
         assertFalse(last.covers(WATER.above(10), 0));
     }
 
+    @Test
+    void staysWithinThePlaceThePlayerHasGiven() {
+        Farm.Plot small = new Farm.Plot(WATER, Direction.EAST, 1);
+        assertTrue(small.inside(small.frame()));
+        assertFalse(small.grown().inside(small.frame()));
+        assertTrue(small.grown().inside(small.grown().grown().frame()));
+    }
+
+    @Test
+    void remembersTheSameWorkOnce() {
+        Farm farm = new Farm();
+        for (String what : new String[] {"a", "b", "b", "c", "d"}) {
+            farm.did(what);
+        }
+        assertEquals(List.of(new Farm.Did("d", 1), new Farm.Did("c", 1), new Farm.Did("b", 2)), List.copyOf(farm.did));
+    }
+
     private static Map<String, Integer> of(Object... pairs) {
         Map<String, Integer> all = new LinkedHashMap<>();
         for (int i = 0; i < pairs.length; i += 2) {

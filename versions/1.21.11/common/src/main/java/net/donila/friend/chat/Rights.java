@@ -67,6 +67,9 @@ public final class Rights {
         if (borya.life().dig != null) {
             return borya.life().dig.whose;
         }
+        if (borya.life().sorts != null) {
+            return borya.life().sorts;
+        }
         if (borya.life().hunt != null) {
             return borya.life().hunt.whose;
         }

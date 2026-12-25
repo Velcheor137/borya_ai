@@ -55,7 +55,7 @@ public final class Treasures implements Task {
     /** After a visit that has changed nothing: a full bag, no way. */
     private static final int REST = 2400;
     /** So much harvest and fish he carries around before he takes it to a chest. */
-    private static final int SPARE = 32;
+    static final int SPARE = 32;
     private static final List<Item> TOOLS = List.of(Items.IRON_PICKAXE, Items.IRON_AXE, Items.IRON_SHOVEL, Items.IRON_HOE, Items.IRON_SWORD);
 
     /** He goes for it when he has less than {@code low}, and takes up to {@code full}. */

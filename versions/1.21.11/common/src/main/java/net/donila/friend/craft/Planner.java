@@ -19,6 +19,8 @@ public final class Planner {
     private static final int CHOICES = 4;
     /** One coal burns for eight things. */
     public static final int COAL = 1600;
+    /** Among what is missing: a log of any tree will do. */
+    public static final String ANY_LOG = "#logs";
 
     public enum Station {
         HAND("в лапах"),
@@ -163,6 +165,20 @@ public final class Planner {
         return new Plan(List.copyOf(end.steps), take, fuel, end.missing, true);
     }
 
+    /** The same for the player: with «any log» in place of «oak log» when another tree would do as well. */
+    public Map<String, Integer> lacks(Plan plan, String goal, int count, Map<String, Integer> stock) {
+        List<String> logs = this.ways.keySet().stream().filter(id -> id.endsWith("_planks")).sorted().map(id -> this.ways.get(id).get(0).needs().get(0).any().get(0)).toList();
+        Map<String, Integer> all = new LinkedHashMap<>();
+        plan.missing().forEach((item, n) -> {
+            String other = logs.contains(item) ? logs.stream().filter(log -> !log.equals(item)).findFirst().orElse("") : "";
+            Map<String, Integer> with = new HashMap<>(stock);
+            with.merge(other, n, Integer::sum);
+            boolean any = !other.isEmpty() && !this.plan(goal, count, with).missing().containsKey(item);
+            all.merge(any ? ANY_LOG : item, n, Integer::sum);
+        });
+        return all;
+    }
+
     /** @return the ticks there is no fuel for; coal goes first, then what is worth the least */
     private int heat(State state, int ticks, Map<String, Integer> fuel) {
         List<String> all = new ArrayList<>(this.burns.keySet().stream().filter(item -> state.left.getOrDefault(item, 0) > 0).toList());
@@ -241,7 +257,7 @@ public final class Planner {
                     break;
                 }
             }
-            if (left > 0) {
+            while (left > 0) {
                 State best = null;
                 String chosen = "";
                 for (String item : this.order(one.any(), now).stream().limit(CHOICES).toList()) {
@@ -254,8 +270,25 @@ public final class Planner {
                         break;
                     }
                 }
+                int part = left;
+                if (best.lacks() > now.lacks() && one.any().size() > 1) {
+                    // One kind is not enough: a log of birch and a log of spruce make a chest together.
+                    for (String item : this.order(one.any(), now)) {
+                        int some = this.atHand(item, now);
+                        if (some > 0 && some < left) {
+                            State tried = this.make(now.copy(), item, some, depth + 1, path);
+                            if (tried.lacks() == now.lacks()) {
+                                best = tried;
+                                chosen = item;
+                                part = some;
+                                break;
+                            }
+                        }
+                    }
+                }
                 now = best;
-                uses.merge(chosen, left, Integer::sum);
+                uses.merge(chosen, part, Integer::sum);
+                left -= part;
             }
         }
         now.steps.add(new Step(way, times, uses));
@@ -267,6 +300,13 @@ public final class Planner {
             now.left.merge(one.getKey(), one.getValue() * times, Integer::sum);
         }
         return now;
+    }
+
+    /** How many of it can be made in one go of what is there. */
+    private int atHand(String item, State state) {
+        return this.ways.getOrDefault(item, List.of()).stream().filter(way -> way.station() == Station.HAND || way.station() == Station.TABLE)
+            .mapToInt(way -> way.count() * way.needs().stream().mapToInt(need -> need.any().stream().mapToInt(from -> state.left.getOrDefault(from, 0)).sum() / need.count()).min().orElse(0))
+            .max().orElse(0);
     }
 
     /** What is at hand, then what can be made of it in one go, then the favourite. */

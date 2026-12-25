@@ -42,6 +42,14 @@ class OrderTest {
     }
 
     @Test
+    void theOpenKindSurvivesTheExit() {
+        CraftOrder o = new CraftOrder(new UUID(1, 2), "oak_door", 1, CraftOrder.To.GIVE);
+        assertTrue(CraftOrder.load(o.save()).kinds.isEmpty());
+        o.kinds.addAll(java.util.List.of("oak_door", "birch_door"));
+        assertEquals(o.kinds, CraftOrder.load(o.save()).kinds);
+    }
+
+    @Test
     void aSpoiltOrderIsForgotten() {
         assertNull(CraftOrder.load(new CompoundTag()));
         CompoundTag t = new CraftOrder(new UUID(1, 2), "torch", 1, CraftOrder.To.GIVE).save();

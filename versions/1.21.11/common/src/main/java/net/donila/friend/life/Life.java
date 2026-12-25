@@ -1,5 +1,7 @@
 package net.donila.friend.life;
 
+import java.util.UUID;
+import java.util.LinkedHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -29,12 +31,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -85,6 +89,11 @@ public final class Life {
     /** What he digs for the player, and the animals he looks for. */
     public DigOrder dig;
     public HuntOrder hunt;
+    /** What is to be taken into the chests of the home, and when he may try again. */
+    public final Set<Item> haul = new LinkedHashSet<>();
+    public long haulRest;
+    /** Who has asked him to put the chests of the home in order. Not saved. */
+    public UUID sorts;
     /** The player has told him to look into his own chest. Not saved. */
     public boolean looksIntoChest;
     /** The day he was at his own chest last. */
@@ -254,7 +263,7 @@ public final class Life {
 
     /** Blocks for the work he has now: neither for bridges nor for throwing away. */
     public boolean keeps(ItemStack stack) {
-        return this.farm.exists() && Farming.seed(stack) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
+        return this.haul.contains(stack.getItem()) || this.farm.exists() && (Farming.seed(stack) || stack.is(Items.BONE_MEAL)) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
             || this.plan != null && this.plan.cells.values().stream().anyMatch(state -> !state.isAir() && Blueprint.materials(state).contains(stack.getItem()));
     }
 
@@ -283,6 +292,9 @@ public final class Life {
         if (this.dig != null) {
             t.put("dig", this.dig.save());
         }
+        ListTag haul = new ListTag();
+        this.haul.forEach(item -> haul.add(StringTag.valueOf(Recipes.id(new ItemStack(item)))));
+        t.put("haul", haul);
         t.putLong("treasureDay", this.treasureDay);
         CompoundTag asked = new CompoundTag();
         this.offered.forEach(asked::putLong);
@@ -306,6 +318,11 @@ public final class Life {
         this.counts();
         this.stash = t.contains("stash") ? t.getStringOr("stash", "") : null;
         this.dig = t.contains("dig") ? DigOrder.load(t.getCompoundOrEmpty("dig")) : null;
+        this.haul.clear();
+        ListTag haul = t.getListOrEmpty("haul");
+        for (int i = 0; i < haul.size(); i++) {
+            this.haul.add(Recipes.item(haul.getStringOr(i, "")));
+        }
         this.treasureDay = t.getLongOr("treasureDay", -1L);
         this.offered.clear();
         CompoundTag asked = t.getCompoundOrEmpty("offered");

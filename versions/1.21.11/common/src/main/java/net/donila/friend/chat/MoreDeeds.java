@@ -1,11 +1,13 @@
 package net.donila.friend.chat;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.donila.friend.McFriend;
 import net.donila.friend.craft.Recipes;
+import net.donila.friend.craft.Stock;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.errand.Errand;
 import net.donila.friend.errand.ItemNames;
@@ -177,7 +179,7 @@ final class MoreDeeds {
             || choice.isEmpty() && call.text().toLowerCase(Locale.ROOT).contains("ям");
         Item block = null;
         if (!digs) {
-            block = choice.isEmpty() || choice.startsWith("стро") ? plenty(borya) : ItemNames.find(choice, item -> Clearing.fits(new ItemStack(item)));
+            block = choice.isEmpty() || choice.startsWith("стро") ? plenty(borya) : block(player, borya, choice);
             if (block == null) {
                 return Deeds.refuse(player, borya, "А из чего строить? Назови блок.", "Не сделано: непонятно, из какого блока строить");
             }
@@ -227,6 +229,17 @@ final class MoreDeeds {
         int x = look == null ? 0 : look.getX() - moment.player().getX();
         int z = look == null ? 0 : look.getZ() - moment.player().getZ();
         return x == 0 && z == 0 ? player.getDirection() : Direction.getApproximateNearest(x, 0, z);
+    }
+
+    /** The block the player names; of «доски» those there are the most of, or can be sawn. @return {@code null} when there is no such block */
+    static Item block(ServerPlayer player, BoryaEntity borya, String words) {
+        List<Item> kinds = ItemNames.kinds(words, item -> Clearing.fits(new ItemStack(item)));
+        if (kinds.isEmpty()) {
+            return ItemNames.find(words, item -> Clearing.fits(new ItemStack(item)));
+        }
+        Map<String, Integer> stock = Stock.all(borya, player, true);
+        Item most = kinds.stream().max(Comparator.comparingInt(item -> stock.getOrDefault(Recipes.id(item), 0))).orElseThrow();
+        return stock.containsKey(Recipes.id(most)) ? most : Recipes.item(CraftsForYou.choose(borya, player, kinds.stream().map(Recipes::id).toList(), 1, false));
     }
 
     /** The block he has most of. */

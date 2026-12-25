@@ -73,7 +73,7 @@ final class PlanDeeds {
 
     private static Deeds.Outcome replace(ServerPlayer player, BoryaEntity borya, Reply.Call call, Moment moment) {
         String text = call.text().toLowerCase(Locale.ROOT);
-        Item with = ItemNames.find(call.choice(), item -> Clearing.fits(new ItemStack(item)));
+        Item with = MoreDeeds.block(player, borya, call.choice());
         if (with == null) {
             return Deeds.refuse(player, borya, "На что менять? Назови блок.", "Не сделано: непонятно, на какой блок менять");
         }

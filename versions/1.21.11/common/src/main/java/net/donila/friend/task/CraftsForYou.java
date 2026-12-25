@@ -1,5 +1,7 @@
 package net.donila.friend.task;
 
+import java.util.List;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -109,6 +111,9 @@ public final class CraftsForYou implements Task {
             return false;
         }
         this.lookIn = time + LOOK_EVERY;
+        if (!now.kinds.isEmpty() && now.made == 0) {
+            now.what = choose(who, you(who, now), now.kinds, now.number, now.precious);
+        }
         return time >= now.waitTo || plan(who, you(who, now), now.what, now.number - now.made, now.precious).ready();
     }
 
@@ -255,7 +260,10 @@ public final class CraftsForYou implements Task {
 
         Map<String, Integer> stock = Stock.all(who, you, o.precious);
         Planner planner = planner(who, you, stock);
-        Planner.Plan plan = planner.plan(o.what, o.number - o.made, stock);
+        String goal = o.what;
+        int count = o.number - o.made;
+        Map<String, Integer> left = stock;
+        Planner.Plan plan = planner.plan(goal, count, stock);
         if (!plan.known()) {
             this.fails(who, you, "Я такого делать не умею.", "Крафт: рецепта нет");
             return;
@@ -282,12 +290,15 @@ public final class CraftsForYou implements Task {
                 break;
             }
             plan.take().forEach((item, n) -> rest.merge(item, -n, Integer::sum));
+            goal = need;
+            count = 1;
+            left = rest;
             plan = planner.plan(need, 1, rest);
             reserved.addAll(plan.take().keySet());
         }
         o.reserved = reserved;
         if (!plan.missing().isEmpty()) {
-            this.waits(who, you, plan.missing());
+            this.waits(who, you, planner.lacks(plan, goal, count, left));
             return;
         }
         if (o.waits()) {
@@ -423,7 +434,7 @@ public final class CraftsForYou implements Task {
     private void waits(BoryaEntity who, ServerPlayer you, Map<String, Integer> missing) {
         long time = who.level().getGameTime();
         this.ended = true;
-        String words = CraftOrder.words(missing);
+        String words = this.order.lacks(missing);
         if (!this.order.waits()) {
             this.order.waitTo = time + CraftOrder.WAITS;
             who.refusals().add("сделать_вещь", "не хватает: " + words, time);
@@ -677,6 +688,21 @@ public final class CraftsForYou implements Task {
     public static Planner.Plan plan(BoryaEntity who, ServerPlayer you, String what, int number, boolean precious) {
         Map<String, Integer> stock = Stock.all(who, you, precious);
         return planner(who, you, stock).plan(what, number, stock);
+    }
+
+    /** What is missing for it, in the words of the player: any log when the tree does not matter. */
+    public static Map<String, Integer> lacks(BoryaEntity who, ServerPlayer you, Planner.Plan plan, String what, int number) {
+        Map<String, Integer> stock = Stock.all(who, you, true);
+        return planner(who, you, stock).lacks(plan, what, number, stock);
+    }
+
+    /** Of the kinds of one thing the one there is everything for, the favourite wood first. */
+    public static String choose(BoryaEntity who, ServerPlayer you, List<String> kinds, int number, boolean precious) {
+        Map<String, Integer> stock = Stock.all(who, you, precious);
+        Planner planner = planner(who, you, stock);
+        String favourite = who.memories().favouriteWood(you.getUUID());
+        List<String> sorted = kinds.stream().sorted(Comparator.comparing(kind -> favourite.isEmpty() || !kind.startsWith(favourite + "_"))).toList();
+        return sorted.stream().filter(kind -> planner.plan(kind, number, stock).ready()).findFirst().orElse(sorted.get(0));
     }
 
     private static Planner planner(BoryaEntity who, ServerPlayer you, Map<String, Integer> stock) {

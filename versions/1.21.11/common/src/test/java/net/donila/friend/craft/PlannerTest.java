@@ -194,6 +194,38 @@ class PlannerTest {
     }
 
     @Test
+    void anyTreeWillDo() {
+        for (String wood : List.of("birch", "spruce", "cherry", "dark_oak")) {
+            Plan plan = plan("wooden_pickaxe", 1, Map.of(wood + "_log", 2));
+            assertTrue(plan.ready(), plan.toString());
+            assertEquals(Map.of(wood + "_log", 2), plan.take());
+        }
+    }
+
+    @Test
+    void differentTreesAreCountedTogether() {
+        Plan plan = plan("chest", 1, Map.of("birch_log", 1, "spruce_log", 1));
+        assertTrue(plan.ready(), plan.toString());
+        assertEquals(Map.of("birch_log", 1, "spruce_log", 1), plan.take());
+        assertTrue(plan("chest", 1, Map.of("birch_planks", 3, "spruce_log", 1, "oak_log", 1)).ready());
+        assertEquals(1, plan("chest", 1, Map.of("birch_log", 1)).missing().values().stream().mapToInt(Integer::intValue).sum());
+    }
+
+    @Test
+    void oakIsAskedForOnlyWhenItIsNeeded() {
+        assertEquals(Map.of(Planner.ANY_LOG, 2), lacks("wooden_pickaxe", Map.of()));
+        assertEquals(Map.of(Planner.ANY_LOG, 1), lacks("chest", Map.of("birch_log", 1)));
+        assertEquals(Map.of("oak_log", 2), lacks("oak_door", Map.of("birch_log", 9)));
+        assertEquals(Map.of(), lacks("wooden_pickaxe", Map.of("birch_log", 2)));
+        assertFalse(lacks("iron_pickaxe", Map.of("birch_log", 2)).containsKey(Planner.ANY_LOG));
+    }
+
+    private static Map<String, Integer> lacks(String what, Map<String, Integer> stock) {
+        Planner planner = new Planner(WAYS, BURNS, "");
+        return planner.lacks(planner.plan(what, 1, stock), what, 1, stock);
+    }
+
+    @Test
     void whatNobodyMakesIsUnknown() {
         Plan plan = plan("diamond_ore", 1, Map.of());
         assertFalse(plan.known());

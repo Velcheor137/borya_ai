@@ -50,6 +50,8 @@ public final class TapeMarks {
     /** Changes the blocks of the figure for others, or remembers it as a sample. */
     static boolean swaps;
     static boolean samples;
+    /** The window shows the farm of Borya instead of digging and building. */
+    static boolean farm;
     static ItemStack block = ItemStack.EMPTY;
     private static String world = "";
     private static boolean measuring;
@@ -82,7 +84,7 @@ public final class TapeMarks {
         Platform.get().network().onClient(TapeState.TYPE, (packet, context) -> context.client().execute(() -> {
             if (packet.data() != null) {
                 state = packet.data();
-                if (!work().isEmpty()) {
+                if (farm ? state.contains("farm") : !work().isEmpty()) {
                     // The figure has become his work; a refused one stays to be corrected.
                     parts.clear();
                 }
@@ -255,9 +257,9 @@ public final class TapeMarks {
         if (client.player == null || context.matrixStack() == null || !holds(client.player)) {
             return;
         }
-        List<Area.Part> work = work();
+        List<Area.Part> work = farm ? Area.load(state.getCompoundOrEmpty("farm").getIntArray("parts").orElse(new int[0])) : work();
         for (Area.Part part : work) {
-            box(context, part.box(), state.contains("fill") ? BUILD : WORK, 0.08F, false);
+            box(context, part.box(), farm || state.contains("fill") ? BUILD : WORK, 0.08F, false);
         }
         if (!measuring && !work.isEmpty()) {
             return;

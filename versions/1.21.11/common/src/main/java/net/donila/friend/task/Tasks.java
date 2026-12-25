@@ -94,6 +94,7 @@ public final class Tasks {
                 new Fishing(false),
                 new DigsForYou(),
                 new Hunts(),
+                new SortsChests(),
                 new Gestures(),
                 new AsksForPiece(),
                 new AsksIntoMine(),
@@ -122,6 +123,7 @@ public final class Tasks {
                 new OwnFarm(),
                 new Farming(),
                 new Husbandry(),
+                new CarriesHome(),
                 new ClearsArea(),
                 new BuildsPlan(),
                 new DigsStone(),
@@ -343,7 +345,7 @@ public final class Tasks {
     /** The area or the building the player has asked for can go on now, so his own works wait. */
     private boolean given(BoryaEntity who) {
         for (Task task : this.all) {
-            if ((task instanceof ClearsArea || task instanceof BuildsPlan) && task.claims(who)) {
+            if ((task instanceof ClearsArea || task instanceof BuildsPlan || task instanceof CarriesHome) && task.claims(who)) {
                 this.givenAt = who.tickCount;
             }
         }

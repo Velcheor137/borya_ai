@@ -14,6 +14,7 @@ import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.craft.Recipes;
 import net.donila.friend.craft.Stock;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.home.BoryaBed;
 import net.donila.friend.home.Placed;
 import net.donila.friend.life.Farm;
 import net.donila.friend.life.Life;
@@ -31,22 +32,28 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -68,6 +75,11 @@ public final class OwnFarm implements Task {
     private static final int GRASS_AT_ONCE = 16;
     private static final int LOGS = 8;
     private static final int SEEDS_TO_GROW = 8;
+    private static final int EARTH_FAR = 16;
+    private static final int EARTH_AT_ONCE = 16;
+    /** Seeds nobody eats: what he has above {@link #SEEDS_KEPT} of a kind goes into the composter. */
+    private static final List<Item> SPARE = List.of(Items.WHEAT_SEEDS, Items.BEETROOT_SEEDS, Items.MELON_SEEDS, Items.PUMPKIN_SEEDS);
+    private static final int SEEDS_KEPT = 16;
     private static final Predicate<ItemStack> FENCE = s -> s.is(ItemTags.WOODEN_FENCES);
     private static final Predicate<ItemStack> GATE = s -> s.is(ItemTags.FENCE_GATES);
     private static final Predicate<ItemStack> LID = s -> s.is(ItemTags.WOODEN_TRAPDOORS);
@@ -75,7 +87,17 @@ public final class OwnFarm implements Task {
     private static final List<String> WOODS = List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "crimson", "warped");
 
     private enum Act {
-        REAP, PICK, UNFENCE, CLEAR, FILL, DIP, WATER, LID, PATH, FENCE, TILL, PLANT, TORCH, FRUIT, GRASS, CHEST
+        REAP("Собирает урожай"), PICK("Подбирает упавшее"), UNFENCE("Переносит забор"), CLEAR("Расчищает место"), EARTH("Берёт землю"), FILL("Засыпает ямы"),
+        DIP("Набирает воду"), WATER("Разливает воду"), LID("Накрывает воду"), PATH("Делает дорожку"), FENCE("Ставит забор"), TILL("Вскапывает грядки"),
+        PLANT("Сажает семена"), BONE("Подкармливает посадки"), TORCH("Ставит факелы"), FRUIT("Ищет тыквы и арбузы"), GRASS("Ищет семена в траве"),
+        CHEST("Берёт вещи из сундука"), SET("Обустраивает ферму"), COMPOST("Делает костную муку"), STORE("Складывает урожай");
+
+        /** In Russian for the window. */
+        private final String words;
+
+        Act(String words) {
+            this.words = words;
+        }
     }
 
     /** @param stand where he goes for it, his feet; @param reach how near he has to be */
@@ -98,6 +120,8 @@ public final class OwnFarm implements Task {
     private long pause;
     private long forageIn;
     private int grass;
+    /** Blocks of earth he still wants to dig before he fills the holes. */
+    private int earth;
     private int done;
 
     @Override
@@ -128,16 +152,43 @@ public final class OwnFarm implements Task {
         }
         this.lookIn = time + LOOK_EVERY;
         Farm.Plot plot = who.life().farm.plot(world);
-        if (plot == null || !Farm.able() || !HouseholdChests.mayWork(who) || who.errand() != null || who.life().craft != null || who.hasBagOverflow()
-            || !plot.water().closerToCenterThan(who.position(), FAR) || !BlockStock.day(world) || Wood.rain(world, who) || !loaded(world, plot)) {
-            return false;
-        }
-        // With the player he goes where the player goes, the farm waits unless it is right here.
-        if (who.switched(Wheel.FOLLOWS) && !plot.covers(who.blockPosition(), 16)) {
+        if (plot == null || !waits(who, world, plot).isEmpty()) {
             return false;
         }
         this.step = this.next(who, world, plot);
         return this.step != null;
+    }
+
+    /** Why he does not work there now, in Russian for the window, or an empty string. */
+    public static String waits(BoryaEntity who, ServerLevel world, Farm.Plot plot) {
+        if (who.life().farm.paused) {
+            return "Работа на паузе";
+        }
+        if (!Farm.able()) {
+            return "Нужны навыки огорода";
+        }
+        // With the player he goes where the player goes, the farm waits unless it is right here.
+        if (who.switched(Wheel.FOLLOWS) && !plot.covers(who.blockPosition(), 16)) {
+            return "Ходит за тобой, а не на ферму";
+        }
+        if (!BlockStock.day(world)) {
+            return "Ждёт утра";
+        }
+        if (Wood.rain(world, who)) {
+            return "Ждёт, пока кончится дождь";
+        }
+        if (!plot.water().closerToCenterThan(who.position(), FAR) || !loaded(world, plot)) {
+            return "Он далеко от фермы";
+        }
+        if (who.life().craft != null) {
+            return "Мастерит";
+        }
+        return !HouseholdChests.mayWork(who) || who.errand() != null || who.hasBagOverflow() ? "Занят другим делом" : "";
+    }
+
+    /** What he does there this moment, in Russian for the window. */
+    public String now() {
+        return this.step == null ? "" : this.step.act().words;
     }
 
     private static boolean loaded(ServerLevel world, Farm.Plot plot) {
@@ -149,6 +200,7 @@ public final class OwnFarm implements Task {
         this.ended = false;
         this.done = 0;
         this.grass = 0;
+        this.earth = 0;
         this.until = who.level().getGameTime() + SHIFT;
         this.sets(who, this.step);
     }
@@ -158,7 +210,7 @@ public final class OwnFarm implements Task {
         this.walks = true;
         if (next == null) {
             this.ended = true;
-        } else if (next.act() == Act.CHEST) {
+        } else if (next.act() == Act.CHEST || next.act() == Act.STORE) {
             this.toChest.began2(who, next.at());
         } else {
             this.walk.begin(who, GO_LONG);
@@ -167,7 +219,7 @@ public final class OwnFarm implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.ended || who.errand() != null || who.life().craft != null || !HouseholdChests.mayWork(who);
+        return this.ended || who.life().farm.paused || who.errand() != null || who.life().craft != null || !HouseholdChests.mayWork(who);
     }
 
     @Override
@@ -201,10 +253,21 @@ public final class OwnFarm implements Task {
             this.sets(who, time >= this.until ? null : this.next(who, world, plot));
             return;
         }
-        if (this.step.act() == Act.CHEST) {
+        if (this.step.act() == Act.CHEST || this.step.act() == Act.STORE) {
             Step now = this.step;
-            ToTheChest.Result result = this.toChest.tick(world, who, box -> HouseholdChests.takeFromBoxN(who, box, now.what(), now.count()));
+            ToTheChest.Result result = this.toChest.tick(world, who, box -> {
+                if (now.act() == Act.STORE) {
+                    Treasures.putsSpare(who, box);
+                } else {
+                    HouseholdChests.takeFromBoxN(who, box, now.what(), now.count());
+                }
+            });
             if (result != ToTheChest.Result.GO) {
+                if (result == ToTheChest.Result.READY) {
+                    who.life().farm.did(now.act().words);
+                } else if (now.act() == Act.STORE) {
+                    this.later.put(now.at(), time + LATER);
+                }
                 this.step = null;
             }
             return;
@@ -223,6 +286,7 @@ public final class OwnFarm implements Task {
         }
         if (this.acts(who, world, plot, this.step)) {
             this.done++;
+            who.life().farm.did(this.step.act().words);
             this.step = null;
             this.pause = time + PAUSE;
         }
@@ -249,7 +313,7 @@ public final class OwnFarm implements Task {
         return new Step(act, at, plot.at(0, z).above(), FROM_LANE);
     }
 
-    private static boolean crop(BlockState s) {
+    static boolean crop(BlockState s) {
         return s.getBlock() instanceof CropBlock || s.getBlock() instanceof StemBlock || s.getBlock() instanceof AttachedStemBlock || s.is(Blocks.PITCHER_CROP)
             || s.is(Blocks.TORCHFLOWER) || s.is(Blocks.TORCHFLOWER_CROP);
     }
@@ -262,10 +326,10 @@ public final class OwnFarm implements Task {
         return Farming.ripeHarvest(s) || s.is(Blocks.TORCHFLOWER) || fruit(s);
     }
 
-    /** Grass, flowers and a bump of earth are taken away, but nothing that somebody has put here. */
+    /** Grass, flowers, a bump of earth and what is left of old beds are taken away, but nothing else that somebody has put here. */
     private static boolean clears(ServerLevel world, BlockPos p, BlockState s) {
-        return !s.isAir() && s.getFluidState().isEmpty() && !Placed.of(world).exists(p) && !s.hasBlockEntity()
-            && (s.canBeReplaced() || s.is(BlockTags.FLOWERS) || s.is(BlockTags.DIRT) || s.is(Blocks.LEAF_LITTER));
+        return FarmSite.soil(s) || crop(s) || !s.isAir() && s.getFluidState().isEmpty() && !Placed.of(world).exists(p) && !s.hasBlockEntity()
+            && (s.canBeReplaced() || s.is(BlockTags.FLOWERS) || s.is(Blocks.LEAF_LITTER));
     }
 
     /** What grows here, by the seed one would sow for it. */
@@ -332,7 +396,9 @@ public final class OwnFarm implements Task {
 
         boolean wet = world.getFluidState(plot.water()).isSource();
         boolean shovel = !WoodenThings.my(who, WoodenThings.Thing.SHOVEL).isEmpty();
+        boolean meal = Box.has(who.bag(), s -> s.is(Items.BONE_MEAL));
         int posts = 0;
+        int holes = 0;
         boolean empty = false;
         for (BlockPos g : cells) {
             int x = plot.x(g);
@@ -352,12 +418,12 @@ public final class OwnFarm implements Task {
                     this.offers(best, who, Act.TORCH, over.above());
                 }
                 continue;
-            } else if (!crop(up) && clears(world, over, up)) {
+            } else if (!(bed && crop(up)) && clears(world, over, up)) {
                 this.offers(best, who, Act.CLEAR, over);
             } else if (clears(world, over.above(), world.getBlockState(over.above()))) {
                 this.offers(best, who, Act.CLEAR, over.above());
             } else if (x == 0 && z == 0 && !wet) {
-                if (ground.is(BlockTags.DIRT) || ground.is(Blocks.DIRT_PATH) || ground.canBeReplaced()) {
+                if (FarmSite.soil(ground) || ground.canBeReplaced()) {
                     this.offers(best, who, Act.WATER, g);
                 }
             } else if (x == 0 && z == 0) {
@@ -365,18 +431,19 @@ public final class OwnFarm implements Task {
                     this.offers(best, who, Act.LID, g);
                 }
             } else if (ground.canBeReplaced()) {
+                holes++;
                 this.offers(best, who, Act.FILL, g);
             } else if (ring && up.isAir()) {
                 posts++;
                 if (!gate) {
                     this.offers(best, who, Act.FENCE, over);
                 }
-            } else if (plot.lane(x, z) && shovel && up.isAir() && ground.is(BlockTags.DIRT)) {
+            } else if (plot.lane(x, z) && shovel && up.isAir() && (ground.is(BlockTags.DIRT) || ground.is(Blocks.FARMLAND))) {
                 this.offers(best, who, Act.PATH, g);
             } else if (bed && up.isAir()) {
                 Item kind = kinds.get(row(plot, g));
                 boolean left = stems(kind) && Farm.fruitPlace(x);
-                if (ground.is(BlockTags.DIRT) && wet && !left) {
+                if ((ground.is(BlockTags.DIRT) || ground.is(Blocks.DIRT_PATH)) && wet && !left) {
                     this.offers(best, who, Act.TILL, g);
                 } else if (ground.is(Blocks.FARMLAND) && !left) {
                     if (kind != null && seeds.containsKey(kind) && Farming.leavesRoom(world, over, Farming.crop(kind)) && SeasonalWork.canPlant(world, over, Farming.crop(kind))) {
@@ -385,6 +452,8 @@ public final class OwnFarm implements Task {
                         empty = true;
                     }
                 }
+            } else if (bed && meal && crop(up) && up.getBlock() instanceof BonemealableBlock plant && plant.isValidBonemealTarget(world, over, up)) {
+                this.offers(best, who, Act.BONE, over);
             }
         }
 
@@ -402,7 +471,13 @@ public final class OwnFarm implements Task {
             }
         }
         if (best.containsKey(Act.FILL)) {
-            if (Box.has(who.bag(), s -> s.is(Items.DIRT))) {
+            boolean has = Box.has(who.bag(), s -> s.is(Items.DIRT));
+            this.earth = has ? this.earth : Math.max(this.earth, Math.min(holes, EARTH_AT_ONCE));
+            Step dig = this.earth > 0 ? this.earth(who, world, farm) : null;
+            if (dig != null) {
+                return dig;
+            }
+            if (has) {
                 return outside(Act.FILL, best.get(Act.FILL));
             }
             lacks.add("земля");
@@ -444,12 +519,22 @@ public final class OwnFarm implements Task {
         if (best.containsKey(Act.PLANT)) {
             return inside(world, plot, Act.PLANT, best.get(Act.PLANT));
         }
+        if (best.containsKey(Act.BONE)) {
+            return inside(world, plot, Act.BONE, best.get(Act.BONE));
+        }
         if (best.containsKey(Act.TORCH)) {
             return outside(Act.TORCH, best.get(Act.TORCH));
         }
-        farm.lacks = String.join(", ", lacks);
+        if (empty && seeds.isEmpty()) {
+            lacks.add("семена");
+        }
+        farm.lacks = String.join(Farm.AND, lacks);
         if (who.life().craft != null) {
             return null;
+        }
+        BlockPos stored = empty && seeds.isEmpty() ? chest(world, farm, box -> Box.has(box, Farming::seed)) : null;
+        if (stored != null) {
+            return new Step(Act.CHEST, stored, stored, 0.0, Farming::seed, SEEDS_KEPT);
         }
         if (empty || kinds.size() > new HashSet<>(kinds.values()).size()) {
             Step forage = this.forage(who, world, plot, empty && seeds.isEmpty());
@@ -458,8 +543,116 @@ public final class OwnFarm implements Task {
             }
         }
         fruitIntoSeeds(who, world, seeds);
-        if (!empty && lacks.isEmpty() && best.isEmpty()) {
-            grows(who, world, plot, seeds);
+        if (!empty && lacks.isEmpty() && best.isEmpty() && grows(who, world, plot, seeds)) {
+            return null;
+        }
+        Step compost = this.compost(who, world, farm, empty ? null : spare(seeds), lacks.isEmpty());
+        return compost != null ? compost : this.store(who, world, farm, lacks.isEmpty());
+    }
+
+    /** The harvest he does not need goes into a chest by the gate. */
+    private Step store(BoryaEntity who, ServerLevel world, Farm farm, boolean makes) {
+        if (who.life().craft != null || Treasures.spare(who) < Treasures.SPARE) {
+            return null;
+        }
+        BlockPos at = chest(world, farm, ClearsArea::roomIn);
+        if (at != null) {
+            return this.later.containsKey(at) ? null : new Step(Act.STORE, at, at, 0.0);
+        }
+        return makes ? this.puts(who, world, farm, Items.CHEST) : null;
+    }
+
+    /** @return a chest by the gate, or {@code null} */
+    public static BlockPos chest(ServerLevel world, Farm farm, Predicate<Container> fits) {
+        return gatePlaces(farm).stream().filter(p -> world.getBlockState(p).is(Blocks.CHEST) && Box.at(world, p) instanceof Container box && fits.test(box)).findFirst().orElse(null);
+    }
+
+    /** Earth for the holes from around the farm: bumps first, and never deeper than one block. */
+    private Step earth(BoryaEntity who, ServerLevel world, Farm farm) {
+        Farm.Plot last = farm.last();
+        BlockPos at = last.water();
+        BlockPos best = null;
+        double price = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-EARTH_FAR, 0, -EARTH_FAR), at.offset(EARTH_FAR, 0, EARTH_FAR))) {
+            if (last.covers(p, 2) || !world.hasChunk(p.getX() >> 4, p.getZ() >> 4)) {
+                continue;
+            }
+            BlockPos top = p.atY(world.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 1);
+            double far = top.distSqr(who.blockPosition()) + (top.getY() > at.getY() ? 0.0 : 1000.0);
+            if (far < price && Math.abs(top.getY() - at.getY()) <= 4 && !this.later.containsKey(top) && world.getBlockState(top).is(BlockTags.DIRT)
+                && !Placed.of(world).exists(top) && !crop(world.getBlockState(top.above())) && (who.home().home() == null || !BoryaBed.inHome(who.home().home(), top.above()))
+                && Direction.Plane.HORIZONTAL.stream().map(top::relative).allMatch(q -> world.getFluidState(q).isEmpty()
+                    && world.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()) - 1 <= top.getY())) {
+                price = far;
+                best = top;
+            }
+        }
+        return best == null ? null : new Step(Act.EARTH, best, best.above(), HAND);
+    }
+
+    /** @return a kind of seeds there are too many of, or {@code null} */
+    private static Item spare(Map<Item, Integer> seeds) {
+        return SPARE.stream().filter(kind -> seeds.getOrDefault(kind, 0) > SEEDS_KEPT).findFirst().orElse(null);
+    }
+
+    /** Beside the way to the gate, clear of the farm as big as it may get. */
+    private static List<BlockPos> gatePlaces(Farm farm) {
+        Farm.Plot last = farm.last();
+        List<BlockPos> all = new ArrayList<>();
+        for (int x : new int[] {1, -1, 2, -2}) {
+            for (int up : new int[] {1, 0, 2}) {
+                all.add(last.at(x, -last.end() - 1).above(up));
+            }
+        }
+        return all;
+    }
+
+    /** @return the composter by the farm, or {@code null} */
+    public static BlockPos composter(ServerLevel world, Farm farm) {
+        return gatePlaces(farm).stream().filter(p -> world.getBlockState(p).is(Blocks.COMPOSTER)).findFirst().orElse(null);
+    }
+
+    /**
+     * Seeds he has too many of turn into bone meal.
+     *
+     * @param spare what goes in, {@code null} when there is nothing to spare
+     * @param makes whether he may spend wood on a composter: the farm itself comes first
+     */
+    private Step compost(BoryaEntity who, ServerLevel world, Farm farm, Item spare, boolean makes) {
+        Farm.Plot last = farm.last();
+        BlockPos at = composter(world, farm);
+        if (at != null) {
+            int level = world.getBlockState(at).getValue(ComposterBlock.LEVEL);
+            boolean work = level == ComposterBlock.READY || level < ComposterBlock.MAX_LEVEL && spare != null;
+            return work && !this.later.containsKey(at) ? new Step(Act.COMPOST, at, last.at(0, -last.end() - 1).atY(at.getY()), HAND) : null;
+        }
+        return spare == null || !makes ? null : this.puts(who, world, farm, Items.COMPOSTER);
+    }
+
+    /** One more thing beside the gate: from the bag, from the chests of the home or made by himself. The player is not bothered about it. */
+    private Step puts(BoryaEntity who, ServerLevel world, Farm farm, Item thing) {
+        BlockPos place = gatePlaces(farm).stream()
+            .filter(p -> !this.later.containsKey(p) && FarmSite.soil(world.getBlockState(p.below())) && WoodenThings.maySetDown(world, who, p)).findFirst().orElse(null);
+        if (place == null) {
+            return null;
+        }
+        Predicate<ItemStack> what = s -> s.is(thing);
+        if (Box.has(who.bag(), what)) {
+            Farm.Plot last = farm.last();
+            return new Step(Act.SET, place, last.at(0, -last.end() - 1).atY(place.getY()), HAND, what, 1);
+        }
+        long time = world.getGameTime();
+        String key = Recipes.id(new ItemStack(thing));
+        if (time < this.again.getOrDefault(key, 0L)) {
+            return null;
+        }
+        this.again.put(key, time + AGAIN);
+        BlockPos chest = HouseholdChests.foundChest(who, world, what);
+        if (chest != null) {
+            return new Step(Act.CHEST, chest, chest, 0.0, what, 1);
+        }
+        if (world.getNearestPlayer(who, DoesErrand.YOU_FAR) instanceof ServerPlayer you && !ClearsArea.makes(who, you.getUUID(), thing, 1) && who.firewood() == null) {
+            SeasonalWork.requestWood(who, LOGS);
         }
         return null;
     }
@@ -483,7 +676,9 @@ public final class OwnFarm implements Task {
 
     private ItemEntity lying(BoryaEntity who, ServerLevel world, Farm.Plot plot) {
         AABB box = plot.frame().box().inflate(2.0, 1.0, 2.0);
-        return world.getEntitiesOfClass(ItemEntity.class, box, e -> e.isAlive() && e.getAge() > 20 && !this.later.containsKey(e.blockPosition())
+        // The earth he digs falls out away from the farm.
+        AABB here = who.getBoundingBox().inflate(3.0);
+        return world.getEntitiesOfClass(ItemEntity.class, box.minmax(here), e -> (box.intersects(e.getBoundingBox()) || e.getItem().is(Items.DIRT) && here.intersects(e.getBoundingBox())) && e.isAlive() && e.getAge() > 20 && !this.later.containsKey(e.blockPosition())
                 && (Farming.seed(e.getItem()) || Treasures.harvest(e.getItem()) || FENCE.or(GATE).or(LID).test(e.getItem()) || e.getItem().is(Items.DIRT)))
             .stream().min((a, b) -> Double.compare(who.distanceToSqr(a), who.distanceToSqr(b))).orElse(null);
     }
@@ -613,26 +808,32 @@ public final class OwnFarm implements Task {
     }
 
     /** Everything is sown and there are seeds to spare: a little more ground, when nothing of the player's is there. */
-    private static void grows(BoryaEntity who, ServerLevel world, Farm.Plot plot, Map<Item, Integer> seeds) {
+    private static boolean grows(BoryaEntity who, ServerLevel world, Farm.Plot plot, Map<Item, Integer> seeds) {
         Farm farm = who.life().farm;
+        // The player has given him the place up to its edge.
+        boolean let = farm.room() != null;
         int spare = seeds.values().stream().mapToInt(Integer::intValue).sum();
-        if (plot.stage() < Farm.STAGES && Life.day(world) > farm.grownDay && spare >= SEEDS_TO_GROW && FarmSite.uneven(world, plot.grown(), plot, who.home().home()) >= 0) {
+        if (plot.stage() < Farm.STAGES && Life.day(world) > farm.grownDay && spare >= SEEDS_TO_GROW && (!let || plot.grown().inside(farm.room()))
+            && FarmSite.look(world, plot.grown(), plot, who.home().home(), let).uneven() >= 0) {
             farm.grows(world);
             who.life().day.add("Боря расширил свою ферму", false);
             McFriend.LOGGER.info("Боря: ферма — расширяю, ступень {}", plot.stage() + 1);
+            return true;
         }
+        return false;
     }
 
     private boolean acts(BoryaEntity who, ServerLevel world, Farm.Plot plot, Step now) {
         BlockPos at = now.at();
         BlockState s = world.getBlockState(at);
         switch (now.act()) {
-            case UNFENCE, CLEAR, GRASS, FRUIT -> {
+            case UNFENCE, CLEAR, EARTH, GRASS, FRUIT -> {
                 boolean fits = now.act() == Act.UNFENCE ? s.is(BlockTags.WOODEN_FENCES) || s.is(BlockTags.FENCE_GATES) : now.act() == Act.FRUIT ? wild(world, at) : clears(world, at, s);
                 if (fits && !Burrow.diggingOut(who, world, at, this)) {
                     return false;
                 }
                 world.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(1.0)).forEach(e -> takes(who, e));
+                this.earth -= now.act() == Act.EARTH ? 1 : 0;
             }
             case PICK -> world.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(1.5)).forEach(e -> {
                 if (!takes(who, e)) {
@@ -674,7 +875,7 @@ public final class OwnFarm implements Task {
                 }
             }
             case PATH -> {
-                if (s.is(BlockTags.DIRT) && world.getBlockState(at.above()).isAir()) {
+                if (FarmSite.soil(s) && world.getBlockState(at.above()).isAir()) {
                     HouseholdChests.wearTool(who, i -> i.is(ItemTags.SHOVELS));
                     puts(who, world, at, Blocks.DIRT_PATH.defaultBlockState(), SoundEvents.SHOVEL_FLATTEN);
                 }
@@ -688,6 +889,10 @@ public final class OwnFarm implements Task {
                 Item item = s.isAir() ? spends(who, gate ? GATE : FENCE) : null;
                 if (item instanceof BlockItem block) {
                     BlockState post = block.getBlock().defaultBlockState();
+                    if (gate && !world.getBlockState(at.below()).is(BlockTags.DIRT)) {
+                        // An old bed or a path stays under a gate, unlike under a fence, and it is too low for him to walk through.
+                        world.setBlock(at.below(), Blocks.DIRT.defaultBlockState(), 3);
+                    }
                     puts(who, world, at, gate ? post.setValue(FenceGateBlock.FACING, plot.gate()) : Block.updateFromNeighbourShapes(post, world, at), SoundEvents.WOOD_PLACE);
                 }
             }
@@ -697,12 +902,29 @@ public final class OwnFarm implements Task {
                 }
             }
             case TILL -> {
-                if (s.is(BlockTags.DIRT) && Box.has(who.bag(), Farming.THIS_HOE)) {
+                if ((s.is(BlockTags.DIRT) || s.is(Blocks.DIRT_PATH)) && Box.has(who.bag(), Farming.THIS_HOE)) {
                     HouseholdChests.wearTool(who, Farming.THIS_HOE);
                     puts(who, world, at, Blocks.FARMLAND.defaultBlockState(), SoundEvents.HOE_TILL);
                 }
             }
             case PLANT -> plants(who, world, plot, at);
+            case BONE -> {
+                for (int slot = 0; slot < who.bag().getContainerSize(); slot++) {
+                    if (who.bag().getItem(slot).is(Items.BONE_MEAL) && BoneMealItem.growCrop(who.bag().getItem(slot), world, at)) {
+                        who.bag().setChanged();
+                        who.swing(InteractionHand.MAIN_HAND);
+                        world.levelEvent(LevelEvent.PARTICLES_AND_SOUND_PLANT_GROWTH, at, 15);
+                        break;
+                    }
+                }
+            }
+            case SET -> {
+                if (WoodenThings.maySetDown(world, who, at) && spends(who, now.what()) instanceof BlockItem block) {
+                    BlockState thing = block.getBlock().defaultBlockState();
+                    puts(who, world, at, thing.is(Blocks.CHEST) ? thing.setValue(ChestBlock.FACING, plot.gate()) : thing, SoundEvents.WOOD_PLACE);
+                }
+            }
+            case COMPOST -> composts(who, world, at, s);
             default -> {
             }
         }
@@ -717,6 +939,38 @@ public final class OwnFarm implements Task {
         if (kind != null && spends(who, i -> i.is(kind)) != null) {
             puts(who, world, at, Farming.crop(kind).defaultBlockState(), SoundEvents.CROP_PLANTED);
         }
+    }
+
+    private static void composts(BoryaEntity who, ServerLevel world, BlockPos at, BlockState s) {
+        if (!s.is(Blocks.COMPOSTER)) {
+            return;
+        }
+        if (s.getValue(ComposterBlock.LEVEL) == ComposterBlock.READY) {
+            HouseholdChests.placedThing(who, new ItemStack(Items.BONE_MEAL));
+            puts(who, world, at, s.setValue(ComposterBlock.LEVEL, 0), SoundEvents.COMPOSTER_EMPTY);
+            return;
+        }
+        Item spare = spare(seeds(who));
+        if (spare != null && s.getValue(ComposterBlock.LEVEL) < ComposterBlock.MAX_LEVEL && spends(who, i -> i.is(spare)) != null) {
+            BlockState now = ComposterBlock.insertItem(who, s, world, new ItemStack(spare), at);
+            world.levelEvent(LevelEvent.COMPOSTER_FILL, at, now == s ? 0 : 1);
+            who.swing(InteractionHand.MAIN_HAND);
+        }
+    }
+
+    /** What is sown there: how many of each kind and how many of them are ripe. */
+    public static Map<Item, int[]> crops(ServerLevel world, Farm.Plot plot) {
+        Map<Item, int[]> all = new LinkedHashMap<>();
+        for (BlockPos g : plot.cells()) {
+            BlockState up = world.getBlockState(g.above());
+            Item kind = plot.bed(plot.x(g), plot.z(g)) ? kind(up) : null;
+            if (kind != null) {
+                int[] count = all.computeIfAbsent(kind, key -> new int[2]);
+                count[0]++;
+                count[1] += ripe(up) ? 1 : 0;
+            }
+        }
+        return all;
     }
 
     private static void puts(BoryaEntity who, ServerLevel world, BlockPos at, BlockState state, SoundEvent sound) {
