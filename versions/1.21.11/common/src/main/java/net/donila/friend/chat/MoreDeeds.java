@@ -153,7 +153,7 @@ final class MoreDeeds {
             boolean bought = SkillBook.buy(chosen, player.level().getServer());
             McFriend.LOGGER.info("Чат: навык {}.{} — {}", chosen.branch(), chosen.id(), bought ? "открыт" : "отказ");
             return bought ? Deeds.say(player, borya, "Ого! Теперь я и это умею.", "Открыт навык «" + chosen.name() + "»: " + chosen.gives())
-                : Deeds.refuse(player, borya, "Ой, не вышло.", "Навык не открыт: " + SkillBook.why(chosen));
+                : Deeds.refuse(player, borya, "Не открылся: " + SkillBook.why(chosen) + ".", "Навык не открыт: " + SkillBook.why(chosen));
         });
     }
 

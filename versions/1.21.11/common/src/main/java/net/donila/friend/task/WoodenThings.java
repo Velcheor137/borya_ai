@@ -634,6 +634,7 @@ public final class WoodenThings {
     public static BlockPos whereGettingUp(ServerLevel world3, BoryaEntity who, BlockPos craftingTable) {
         BlockPos best = null;
         double better = Double.MAX_VALUE;
+        boolean known = false;
 
         for (Direction sides : Plane.HORIZONTAL) {
             for (int dy = -1; dy <= 1; dy++) {
@@ -643,9 +644,12 @@ public final class WoodenThings {
                     && world3.getBlockState(p).getFluidState().isEmpty()
                     && world3.getBlockState(p.below()).isFaceSturdy(world3, p.below(), Direction.UP)) {
                     double d3 = p.distToCenterSqr(who.position());
-                    if (d3 < better) {
+                    boolean may = !who.noRoadTo(p);
+                    // A side he has just failed to get to is only for want of another.
+                    if (may == known ? d3 < better : may) {
                         better = d3;
                         best = p.immutable();
+                        known = may;
                     }
                 }
             }

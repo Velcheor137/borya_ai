@@ -4,6 +4,7 @@ import java.util.List;
 import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.craft.CraftOrder;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.task.CraftsForYou;
 import net.donila.friend.task.Foe;
 import net.donila.friend.task.Gear;
@@ -15,13 +16,24 @@ public final class Arms implements Part {
     private static final int OFTEN = 40;
     private static final int EVERY = 2;
     private static final String TOPIC = "меч";
+    private static final String FIGHT = "бой";
+    private static final int FIGHT_EVERY = 3;
     /** He has just fought without a sword. */
     public boolean fist;
+    /** He has just run away because he cannot fight at all. */
+    public boolean ran;
 
     @Override
     public void tick(BoryaEntity who, ServerLevel world, ServerPlayer you) {
         Life life = who.life();
-        if (!this.fist || who.tickCount % OFTEN != 0 || you == null || life.craft != null || who.errand() != null || who.isSleeping() || who.inFaint() || Foe.nearbyDangerous(who)) {
+        if (!this.fist && !this.ran || who.tickCount % OFTEN != 0 || you == null || life.craft != null || who.errand() != null || who.isSleeping() || who.inFaint() || Foe.nearbyDangerous(who)) {
+            return;
+        }
+        if (this.ran) {
+            this.ran = false;
+            if (!OpenSkills.fight() && life.offers(Life.day(world), FIGHT, FIGHT_EVERY)) {
+                BoryaChat.report(you, who, "Я от них бегаю, драться-то не умею. Научи: клавиша K, ветка боя.", "Боря убежал от врага: навык боя не открыт");
+            }
             return;
         }
         this.fist = false;

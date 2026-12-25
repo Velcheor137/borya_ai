@@ -25,6 +25,7 @@ public final class OwnLoading extends SavedData {
     public static final SavedDataType<OwnLoading> FACTORY = Mc.saved("mcfriend_own_loading", OwnLoading::new, OwnLoading::load, OwnLoading::save);
     public static final TicketType TICKET = ticket("borya", TicketType.NO_TIMEOUT);
     private static final int WAKE = 1200;
+    private static final int LOOK_WHO_WOKE = WAKE - 100;
     public static final TicketType ALARM = ticket("borya_wake", WAKE);
     private final Map<UUID, Long> where = new HashMap<>();
 
@@ -40,6 +41,38 @@ public final class OwnLoading extends SavedData {
 
     public static void register() {
         Platform.get().events().serverStarted(OwnLoading::wokeHim);
+        Platform.get().events().serverTickEnd(server -> {
+            if (server.getTickCount() == LOOK_WHO_WOKE) {
+                server.getAllLevels().forEach(OwnLoading::forgetsLost);
+            }
+        });
+    }
+
+    /** By now everybody woken is here: a record without its Borya only keeps an empty place loaded at every start. */
+    public static void forgetsLost(ServerLevel level) {
+        OwnLoading data = of(level);
+        boolean gone = data.where.entrySet().removeIf(e -> {
+            boolean lost = level.getEntity(e.getKey()) == null && level.areEntitiesLoaded(e.getValue());
+            if (lost) {
+                McFriend.LOGGER.warn("Своя прогрузка: Бори {} в куске {} нет, запись старая — забываю", e.getKey(), new ChunkPos(e.getValue()));
+            }
+            return lost;
+        });
+        if (gone) {
+            data.setDirty();
+        }
+        if (data.where.size() > 1) {
+            McFriend.LOGGER.warn("Своя прогрузка: в {} живут сразу {} Бори: {}", level.dimension().identifier(), data.where.size(), data.where.keySet());
+        }
+    }
+
+    public static boolean holds(ServerLevel level, UUID id) {
+        return of(level).where.containsKey(id);
+    }
+
+    /** Only for the tests: a record left by a Borya who is no more. */
+    public static void leavesRecord(ServerLevel level, UUID id, ChunkPos where) {
+        of(level).where.put(id, where.toLong());
     }
 
     private static void wokeHim(MinecraftServer server) {

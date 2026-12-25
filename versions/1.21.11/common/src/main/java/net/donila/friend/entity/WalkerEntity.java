@@ -199,6 +199,8 @@ public class WalkerEntity extends PathfinderMob {
     private BlockPos thinkingFrom;
     private BlockPos thinkingGoal;
     private Route next = Route.NONE;
+    /** The road from the end of which nothing leads nearer: no use to look again until he is there. */
+    private Route deadEnd;
     private static final double AIM_MS = 300.0;
     private static final int AIM_TICKS = 2;
     private static final int REFRESH_LOG_EVERY = 20;
@@ -221,6 +223,7 @@ public class WalkerEntity extends PathfinderMob {
     private static final int LEAVING = 20;
     private static final double STEP_AWAY = 1.3;
     private static final double DOOR_FORGETS = 8.0;
+    private static final int HELD_LONG = 10;
     private String label = "";
     private int getsOut2;
     private int gently;
@@ -735,6 +738,11 @@ public class WalkerEntity extends PathfinderMob {
     protected void roadNo(BlockPos whereTo) {
     }
 
+    /** Something other than the road keeps him where he is. */
+    protected boolean heldBack() {
+        return false;
+    }
+
     public WalkerEntity.Tally tally() {
         return this.tally;
     }
@@ -1098,11 +1106,7 @@ public class WalkerEntity extends PathfinderMob {
 
     private void begin(boolean run, String why, boolean trial, boolean keep, BlockPos from) {
         BlockPos target = this.standIn(this.goal);
-        if (!keep && target != this.goal && from.equals(target)) {
-            McFriend.LOGGER
-                .info(this.label() + "Ходок: в клетке цели {} не встать, стою у края в {} — дошёл", this.goal.toShortString(), target.toShortString());
-            this.stop();
-        } else if (this.withBeganOutward(from)) {
+        if (this.withBeganOutward(from)) {
             this.begin(run, why, trial, keep, from, this.exitUp != null ? this.exitUp : target);
         }
     }
@@ -1577,6 +1581,7 @@ public class WalkerEntity extends PathfinderMob {
                 found = withoutUnderOneself(found);
             }
 
+            boolean stale = false;
             if (found.reached() && this.goal != null && this.thinkingGoal != null && !this.thinkingGoal.equals(this.goal) && this.exitUp == null) {
                 McFriend.LOGGER
                     .info(
@@ -1584,9 +1589,11 @@ public class WalkerEntity extends PathfinderMob {
                         this.thinkingGoal.toShortString(),
                         this.goal.toShortString()
                     );
+                stale = found.isEmpty();
                 found = new Route(found.moves(), false, found.visited(), found.exhausted(), found.clipped());
             }
 
+            boolean aside = this.waitOwn || this.detourGo || this.fleeing;
             if (this.waitOwn) {
                 this.waitOwn = false;
                 if (!found.isEmpty() && this.goal != null) {
@@ -1607,7 +1614,12 @@ public class WalkerEntity extends PathfinderMob {
                 this.step = this.withCellUnderFeet(found);
                 this.stuck = 0;
                 this.traced = 0;
-                if (trial && this.mayRunInstead() && !walkFits(this.route, this.away(), this.body())) {
+                if (found.isEmpty() && found.reached()) {
+                    this.exitNo |= this.exitUp != null;
+                    this.arrived();
+                } else if (stale) {
+                    this.replan();
+                } else if (trial && this.mayRunInstead() && !walkFits(this.route, this.away(), this.body())) {
                     this.begin(true, "пешком не годится", false);
                 } else if (this.route.isEmpty()) {
                     if (this.tryHarder("дороги нет")) {
@@ -1640,6 +1652,12 @@ public class WalkerEntity extends PathfinderMob {
                 }
 
                 this.next = found;
+                if (found.isEmpty() && found.reached()) {
+                    this.route = new Route(this.route.moves(), true, this.route.visited(), this.route.exhausted(), this.route.clipped());
+                } else if (found.isEmpty() && !stale && !aside) {
+                    this.deadEnd = this.route;
+                    this.roadNo(this.goal);
+                }
             }
         }
     }
@@ -3327,7 +3345,12 @@ public class WalkerEntity extends PathfinderMob {
                 this.getJumpControl().jump();
             }
 
-            if (++this.stuck > 40) {
+            if (this.heldBack()) {
+                if (++this.stuck > HELD_LONG) {
+                    McFriend.LOGGER.info(this.label() + "Ходок: дальше дождь — стою, где сухо, дорога ни при чём");
+                    this.stop();
+                }
+            } else if (++this.stuck > 40) {
                 this.jammed(move);
                 this.blame(move, "застрял перед прыжком");
                 this.carryOn("застрял перед прыжком");
@@ -3483,7 +3506,7 @@ public class WalkerEntity extends PathfinderMob {
 
     private void lookAhead() {
         if (!this.route.isEmpty() && !this.route.reached()) {
-            if (this.thinking == null && this.next.isEmpty()) {
+            if (this.thinking == null && this.next.isEmpty() && this.route != this.deadEnd) {
                 McFriend.LOGGER
                     .info(
                         this.label() + "Ходок: кусок кончается ({} из {}) — считаю продолжение от {}",
@@ -4174,7 +4197,11 @@ public class WalkerEntity extends PathfinderMob {
                 Vec3 from = Vec3.atBottomCenterOf(move.from());
                 if (this.getY() < Terrain.footHeight(this.level(), move.from()) - 0.5) {
                     McFriend.LOGGER.info(this.label() + "Ходок: сорвался с {} перед прыжком, пересчитываю", move.from().toShortString());
-                    this.blame(move, "сорвался с кромки перед прыжком");
+                    if (this.step > 0) {
+                        // On the first move he has only slid away while the road was being looked for.
+                        this.blame(move, "сорвался с кромки перед прыжком");
+                    }
+
                     this.carryOn("сорвался с кромки перед прыжком");
                 } else {
                     double lineX = landing.x - from.x;

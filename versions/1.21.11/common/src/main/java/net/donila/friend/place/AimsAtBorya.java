@@ -16,6 +16,11 @@ public final class AimsAtBorya {
     public static void register() {
         Platform.get().events().useBlock((player, world3, hand, whereTo) -> {
             if (!world3.isClientSide() && world3 instanceof ServerLevel server && player.getItemInHand(hand).getItem() instanceof BlockItem) {
+                if (!player.isSecondaryUseActive() && server.getBlockState(whereTo.getBlockPos()).getMenuProvider(server, whereTo.getBlockPos()) != null) {
+                    // The player opens a chest or a workbench with a block in the hand and puts nothing down.
+                    return InteractionResult.PASS;
+                }
+
                 BlockPos cell = server.getBlockState(whereTo.getBlockPos()).canBeReplaced() ? whereTo.getBlockPos() : whereTo.getBlockPos().relative(whereTo.getDirection());
 
                 for (BoryaEntity borya : server.getEntitiesOfClass(BoryaEntity.class, new AABB(cell))) {

@@ -72,10 +72,12 @@ final class Deeds {
         "pingwheel_ore_yes", "pingwheel_ore_no", "это_тебе"
     );
 
+    private static final String TALKS = "Из прошлых разговоров: ";
     private static final Set<Deed> WORDLESS = EnumSet.of(Deed.TALK, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.SHOW_MEMORY, Deed.LOOK, Deed.GAME, Deed.NEXT);
 
     /** What is being done now, for the list of refusals. */
     private static Deed doing = Deed.TALK;
+    private static BoryaEntity doer;
 
     /**
      * @param said what Borya said about it, as far as it is known now
@@ -120,7 +122,7 @@ final class Deeds {
             return button == null ? absent(deed) : button.may() ? "" : button.whySo();
         }
         return switch (deed) {
-            case PLANT -> Errands.hasSapling(borya, "") ? "" : "у него нет саженцев";
+            case PLANT -> Errands.hasSapling(borya, "") ? "" : "у него нет саженцев, дай ему хоть один";
             case TO_CHEST, GIVE -> Box.has(borya.bag(), Errands.mayGive("")) ? "" : "мешок пустой";
             case FORGET_HOME -> borya.home().home() == null ? "дома и так нет" : "";
             case CLEARING -> borya.clearing() == null && borya.life().plan == null ? "участка сейчас нет" : "";
@@ -130,9 +132,9 @@ final class Deeds {
             case DREAM_DONE -> borya.life().dreams.words().isEmpty() ? "мечты ты ему ещё не рассказывал" : "";
             case FARM -> Farm.able() ? "" : "для своей фермы нужны навыки огорода и каменная мотыга, клавиша K";
             case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null && borya.life().trade == null && borya.life().sorts == null && borya.life().haul.isEmpty() ? "поручения сейчас нет" : "";
-            case SORT -> borya.home().home() == null ? "дома пока нет" : HomeChests.all(borya, (ServerLevel)borya.level()).isEmpty() ? "дома нет сундуков" : "";
+            case SORT -> borya.home().home() == null ? "дома пока нет: скажи «тут наш дом» там, где живёшь" : HomeChests.all(borya, (ServerLevel)borya.level()).isEmpty() ? "дома нет сундуков, поставь хотя бы один" : "";
             case EMPTY_HAND -> borya.getMainHandItem().isEmpty() ? "в лапе ничего нет" : "";
-            case STASH, CHECK_CHEST -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет" : "";
+            case STASH, CHECK_CHEST -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет: посмотри на сундук и скажи «это твой сундук»" : "";
             case LOOK -> AiSettings.canSee() ? "" : "Отсюда не разглядеть";
             default -> "";
         };
@@ -217,6 +219,10 @@ final class Deeds {
         for (Memories.Memory m : mine(player, borya)) {
             lines.add(line(m));
         }
+        String talks = borya.talks().of(player.getUUID()).summary;
+        if (!talks.isEmpty()) {
+            lines.add(TALKS + talks);
+        }
         return lines.isEmpty() ? "" : "Что Боря помнит:\n" + String.join("\n", lines);
     }
 
@@ -242,6 +248,7 @@ final class Deeds {
     private static Outcome performs(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply, Moment moment) {
         Reply.Call call = reply.call();
         doing = deed;
+        doer = borya;
         String denied = Rights.denied(player, borya, deed);
         if (!denied.isEmpty()) {
             ServerPlayer other = Rights.disturbs(player, borya);
@@ -279,8 +286,12 @@ final class Deeds {
                 return ban(player, borya, call);
             case SHOW_MEMORY:
                 List<Memories.Memory> all = mine(player, borya);
-                Outcome shown = say(player, borya, all.isEmpty() ? "Пока ничего такого не запомнил." : "Вот что помню.", deed.event);
+                String talks = borya.talks().of(player.getUUID()).summary;
+                Outcome shown = say(player, borya, all.isEmpty() && talks.isEmpty() ? "Пока ничего такого не запомнил." : "Вот что помню.", deed.event);
                 all.forEach(m -> BoryaChat.tell(player, line(m)));
+                if (!talks.isEmpty()) {
+                    BoryaChat.tell(player, TALKS + talks);
+                }
                 return shown;
             case FORGET_TALK:
             case BYE:
@@ -388,7 +399,7 @@ final class Deeds {
     }
 
     static String spoken(Reply reply, String usual) {
-        return reply.text().isEmpty() ? usual : reply.text();
+        return !reply.text().isEmpty() ? reply.text() : doer == null ? usual : doer.life().nature.tone(usual, doer.getRandom());
     }
 
     static Outcome noHome(ServerPlayer player, BoryaEntity borya) {
@@ -465,7 +476,7 @@ final class Deeds {
     static Outcome show(ServerPlayer player, BoryaEntity borya, String what) {
         BlockPos found = find(borya, what);
         if (found == null) {
-            return refuse(player, borya, "Не знаю, где это.", "Боря не знает, где это");
+            return refuse(player, borya, "Не знаю, где это. Посмотри туда или отведи меня.", "Боря не знает, где это: место надо показать взглядом или назвать запомненное");
         }
         Vec3 point = found.getCenter();
         borya.eyes().lookHead(point, POINTS);
@@ -588,7 +599,12 @@ final class Deeds {
             refused(borya, why.isEmpty() ? borya.bubble().lastAccepted() : why);
             return new Outcome(borya.bubble().lastAccepted(), event, false);
         }
-        return cannot(player, borya, why.isEmpty() ? "сейчас не получится" : why);
+        return cannot(player, borya, why.isEmpty() ? occupied(borya) : why);
+    }
+
+    /** For a refusal without a reason of its own: what keeps him now. */
+    private static String occupied(BoryaEntity borya) {
+        return borya.tasks().withoutDoes() ? "сейчас не получится, попроси ещё раз через минуту" : "сейчас он занят: " + borya.tasks().current().name() + ". Скажи «Боря, стоп» и попроси снова";
     }
 
     /** The wheel answers {@code true} for a refusal too, so the state decides. */
@@ -786,9 +802,10 @@ final class Deeds {
     private static Outcome forget(ServerPlayer player, BoryaEntity borya, Reply.Call call) {
         Memories.Memory gone = borya.memories().forget(call.number(), call.text().isEmpty() ? call.choice() : call.text(),
             m -> !Rights.guest(player) || m.player() == null || m.player().equals(player.getUUID()));
-        return gone == null
-            ? say(player, borya, "Не пойму, что забыть. Спроси, что я помню.", "Ничего не забыто")
-            : say(player, borya, "Забыл: " + gone.text(), "Запись удалена");
+        boolean talked = BoryaChat.forget(player, borya, call.text().isEmpty() ? call.choice() : call.text());
+        return gone != null ? say(player, borya, "Забыл: " + gone.text(), "Запись удалена")
+            : talked ? say(player, borya, "Всё, об этом больше не помню.", "Боря забыл, что об этом говорили")
+            : say(player, borya, "Не пойму, что забыть. Спроси, что я помню.", "Ничего не забыто");
     }
 
     private static Outcome ban(ServerPlayer player, BoryaEntity borya, Reply.Call call) {

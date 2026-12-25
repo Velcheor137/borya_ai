@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 
 public record Route(List<Move> moves, boolean reached, int visited, boolean exhausted, int clipped) {
     public static final Route NONE = new Route(List.of(), false, 0, false, 0);
+    /** He already stands where he was going. */
+    public static final Route HERE = new Route(List.of(), true, 0, false, 0);
 
     public String why() {
         if (this.reached) {

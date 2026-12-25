@@ -24,6 +24,15 @@ class HitchTest {
     }
 
     @Test
+    void tellsOfTheRainAndNotOfTheRoad() {
+        Hitch h = new Hitch();
+        h.met(Hitch.Reason.RAIN, "к игроку", 0L);
+        assertTrue(h.words(200L, 4, 0).contains("дождь"));
+        assertFalse(h.words(200L, 4, 0).contains("дороги"));
+        assertTrue(h.ready(0).contains("дождь"));
+    }
+
+    @Test
     void tellsOnceAboutEachTroubleAndNotTooOften() {
         Hitch h = new Hitch();
         assertFalse(h.timeToTell(0L));

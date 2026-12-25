@@ -105,27 +105,49 @@ public final class Life {
     /** The day he was at his own chest last. */
     public long treasureDay = -1L;
     /** When he has asked or offered something of the kind: he does not pester. */
+    private static final int A_DAY = 3;
+    private static final long PAUSE = 4800L;
+    private static final long LEAVES = 7L;
+    private static final int FIGHTS = 200;
     private final Map<String, Long> offered = new HashMap<>();
+    /** What the player has said no to, and till which day he does not ask again. */
+    private final Map<String, Long> refused = new HashMap<>();
+    private long offeredAt;
+    private long now;
     private final Map<String, String> finds = new HashMap<>();
 
-    /** One proposal a day at most, and the same one not before {@code every} days have passed. Counts as made. */
+    /** A few proposals a day with a pause between them, and the same one not before {@code every} days have passed. Counts as made. */
     public boolean offers(long day, String topic, int every) {
-        if (this.offered.containsValue(day) || !this.mayOffer(day, topic, every)) {
+        if (!this.may(day, topic, every)) {
             return false;
         }
         this.offered.put(topic, day);
+        this.offeredAt = this.now;
         return true;
     }
 
-    /** Nothing has been offered today, and this has not been offered lately. */
+    /** Not too much has been offered today, and this has not been offered lately. */
     public boolean may(long day, String topic, int every) {
-        return !this.offered.containsValue(day) && this.mayOffer(day, topic, every);
+        long today = this.offered.values().stream().filter(was -> was == day).count();
+        return today < A_DAY && (today == 0L || this.now - this.offeredAt >= PAUSE) && this.mayOffer(day, topic, every);
+    }
+
+    /** The player does not want it: he leaves it alone for long. */
+    void refused(long day, String topic, int every) {
+        this.refused.put(topic, day + Math.max(LEAVES, every * 3L));
+    }
+
+    /** In a fight, wounded, asleep or with a chest open: no time for his questions. */
+    private static boolean busy(ServerPlayer you) {
+        return you.containerMenu != you.inventoryMenu || you.isSleeping() || you.isFallFlying() || you.getHealth() < you.getMaxHealth() / 3.0F
+            || you.getLastHurtByMob() != null && you.tickCount - you.getLastHurtByMobTimestamp() < FIGHTS
+            || you.getLastHurtMob() != null && you.tickCount - you.getLastHurtMobTimestamp() < FIGHTS;
     }
 
     /** A question of his own, by the same rule. @return {@code false} when it is not the time for it */
     public boolean proposes(BoryaEntity who, ServerPlayer you, String topic, int every, String question, Supplier<String> yes) {
         long day = day(who.level());
-        return this.may(day, topic, every) && BoryaChat.offer(you, who, question, yes) && this.offers(day, topic, every);
+        return this.may(day, topic, every) && !busy(you) && BoryaChat.offer(you, who, question, yes, () -> this.refused(day(who.level()), topic, every)) && this.offers(day, topic, every);
     }
 
     public static long day(Level world) {
@@ -173,6 +195,7 @@ public final class Life {
     /** Something done together: the friendship grows, and at the next step he says so. */
     public void closer(BoryaEntity who, ServerPlayer you, String what, int points) {
         if (Friendship.grows(day(who.level()), what, points)) {
+            this.nature.moves(Nature.Trait.GRUMBLE, -0.1);
             int tier = SkillTiers.tier(Friendship.BRANCH);
             who.showLevelN();
             BoryaChat.tells(you, who, "Дружба Бори с игроком стала крепче, ступень " + tier + " из 5. Последнее, что помогло: " + what + ". Порадуйся одной короткой фразой.", "А мы с тобой теперь друзья покрепче!", () -> true);
@@ -187,7 +210,10 @@ public final class Life {
 
     public boolean mayOffer(long day, String topic, int every) {
         Long was = this.offered.get(topic);
-        return was == null || day - was >= every || day < was;
+        long until = this.refused.getOrDefault(topic, 0L);
+        // The clock of the world may be set back, then the old days mean nothing.
+        boolean leaves = day < until && until - day <= Math.max(LEAVES, every * 3L);
+        return !leaves && (was == null || day - was >= every || day < was);
     }
 
     /** Remembers where a treasure was found, for the story in his chest. */
@@ -206,6 +232,7 @@ public final class Life {
     public void tick(BoryaEntity who) {
         Teaching.tick(who);
         if (who.level() instanceof ServerLevel world) {
+            this.now = world.getGameTime();
             ServerPlayer you = world.getNearestPlayer(who.getX(), who.getY(), who.getZ(), SEES, one -> one.isAlive() && !one.isSpectator()) instanceof ServerPlayer near ? near : null;
             for (Part part : this.parts) {
                 part.tick(who, world, you);
@@ -315,6 +342,9 @@ public final class Life {
         CompoundTag asked = new CompoundTag();
         this.offered.forEach(asked::putLong);
         t.put("offered", asked);
+        CompoundTag no = new CompoundTag();
+        this.refused.forEach(no::putLong);
+        t.put("refused", no);
         CompoundTag found = new CompoundTag();
         this.finds.forEach(found::putString);
         t.put("finds", found);
@@ -344,6 +374,9 @@ public final class Life {
         this.offered.clear();
         CompoundTag asked = t.getCompoundOrEmpty("offered");
         new HashSet<>(asked.keySet()).forEach(topic -> this.offered.put(topic, asked.getLongOr(topic, 0L)));
+        this.refused.clear();
+        CompoundTag no = t.getCompoundOrEmpty("refused");
+        no.keySet().forEach(topic -> this.refused.put(topic, no.getLongOr(topic, 0L)));
         this.finds.clear();
         CompoundTag found = t.getCompoundOrEmpty("finds");
         found.keySet().forEach(what -> this.finds.put(what, found.getStringOr(what, "")));

@@ -7,6 +7,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 
 /** What he has become from the life together: brave, hard-working, grumpy. It changes slowly, half a point a day at most. */
 public final class Nature implements Part {
@@ -14,10 +15,18 @@ public final class Nature implements Part {
     static final double A_DAY = 0.5;
     private static final double SHIFT = 0.02;
     private static final int BUSY = 64;
+    private static final int WORKS = 3;
+    private static final double MUCH = 6.5;
+    private static final double LITTLE = 3.5;
+    private static final int REST = 1200;
+    private static final List<String> GRUMPY = List.of("Ох, лапы мои.", "Опять я.", "И кто бы сомневался.");
+    private static final List<String> KIND = List.of("Мне не трудно.", "С радостью.", "Для тебя — хоть сейчас.");
     private final double[] now = {MIDDLE, MIDDLE, MIDDLE};
     private final double[] morning = {MIDDLE, MIDDLE, MIDDLE};
     private long day = -1L;
     private int work;
+    /** Works finished today, whatever they were: a gardener is not lazy either. */
+    private int works;
     private boolean fell;
 
     public enum Trait {
@@ -52,6 +61,31 @@ public final class Nature implements Part {
         return 1.0 + (this.value(Trait.COURAGE) - MIDDLE) * SHIFT;
     }
 
+    public void worked() {
+        this.works++;
+    }
+
+    /** A lazy one has a rest between the works he thinks up himself, the others go straight on. */
+    public int rest() {
+        return (int)Math.round(Math.max(0.0, MIDDLE - this.value(Trait.WORK)) / MIDDLE * REST);
+    }
+
+    public boolean lazy() {
+        return this.value(Trait.WORK) <= LITTLE;
+    }
+
+    /** From how many things to do he gets up: a hard-working one goes for less. */
+    public int worth(int usual) {
+        return Math.max(1, (int)Math.round(usual * (1.0 - (this.value(Trait.WORK) - MIDDLE) * 0.1)));
+    }
+
+    /** A ready answer in his mood; mostly it stays as it is. */
+    public String tone(String line, RandomSource lot) {
+        double v = this.value(Trait.GRUMBLE);
+        List<String> more = v >= MUCH ? GRUMPY : v <= LITTLE ? KIND : List.of();
+        return more.isEmpty() || line.isEmpty() || lot.nextInt(3) != 0 ? line : line + " " + more.get(lot.nextInt(more.size()));
+    }
+
     void nextDay() {
         System.arraycopy(this.now, 0, this.morning, 0, this.now.length);
     }
@@ -61,9 +95,9 @@ public final class Nature implements Part {
         List<String> all = new ArrayList<>();
         for (Trait trait : Trait.values()) {
             double v = this.value(trait);
-            if (v >= 6.5) {
+            if (v >= MUCH) {
                 all.add(trait.much);
-            } else if (v <= 3.5) {
+            } else if (v <= LITTLE) {
                 all.add(trait.little);
             }
             double today = v - this.morning[trait.ordinal()];
@@ -83,11 +117,12 @@ public final class Nature implements Part {
         int done = tally.logs + tally.ores + tally.laid;
         if (Life.day(world) != this.day) {
             if (this.day >= 0L) {
-                this.moves(Trait.WORK, done - this.work >= BUSY ? 0.3 : -0.1);
+                this.moves(Trait.WORK, done - this.work >= BUSY || this.works >= WORKS ? 0.3 : -0.1);
                 this.moves(Trait.GRUMBLE, -0.1);
             }
             this.day = Life.day(world);
             this.work = done;
+            this.works = 0;
             this.nextDay();
         }
         boolean fallen = who.inFaint() || who.perished();
@@ -110,6 +145,7 @@ public final class Nature implements Part {
         }
         n.putLong("day", this.day);
         n.putInt("work", this.work);
+        n.putInt("works", this.works);
         t.put("nature", n);
     }
 
@@ -122,5 +158,6 @@ public final class Nature implements Part {
         }
         this.day = n.getLongOr("day", -1L);
         this.work = n.getIntOr("work", 0);
+        this.works = n.getIntOr("works", 0);
     }
 }

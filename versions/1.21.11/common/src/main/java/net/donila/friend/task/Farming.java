@@ -40,6 +40,10 @@ public final class Farming implements Task {
     static final int RANK = 2;
     private static final double TOOK_OUT = 6.25;
     private static final long LATER = 6000L;
+    /** For fewer beds than this he does not leave what he does, unless they have waited long. */
+    private static final int WORTH = 4;
+    private static final long SMALL_WAITS = 1200L;
+    private static final long LOOK_AGAIN = 100L;
 
     private static final Map<Item, Block> SOWING = Map.of(
         Items.WHEAT_SEEDS, Blocks.WHEAT,
@@ -93,6 +97,9 @@ public final class Farming implements Task {
     private final Map<BlockPos, Long> later = new HashMap<>();
     private int onPrepPoints;
     private long trackTimeN;
+    /** How many beds wait for him now, and since when even a few are worth the walk. */
+    private int waiting;
+    private long smallAfter;
     private long noChestTo;
     private long sayNoAfter;
     private boolean willSay;
@@ -142,6 +149,10 @@ public final class Farming implements Task {
                 who.resetRequestWordBed();
                 this.sayNotGrip(who, world3);
             }
+            return false;
+        }
+        if (!ask && this.waiting < who.life().nature.worth(WORTH) && world3.getGameTime() < this.smallAfter) {
+            this.trackTimeN = world3.getGameTime() + LOOK_AGAIN;
             return false;
         }
         this.goals2 = foundItem;
@@ -259,6 +270,7 @@ public final class Farming implements Task {
                 pause = (long)(pause * 0.9);
             }
             this.trackTimeN = world3.getGameTime() + pause;
+            this.smallAfter = world3.getGameTime() + SMALL_WAITS;
         }
         who.resetRequestWordBed();
         this.goals2 = null;
@@ -281,6 +293,7 @@ public final class Farming implements Task {
 
     private Goal foundGoals(ServerLevel world3, BoryaEntity who, BlockPos center, boolean ask) {
         this.later.values().removeIf(until -> world3.getGameTime() >= until);
+        this.waiting = 0;
         int r = 5 + SkillTiers.tier(OpenSkills.GARDEN);
         boolean existsSeeds = HouseholdChests.existsInSack(who, THIS_SEEDS);
         boolean canDig2 = BranchPerks.exists(OpenSkills.GARDEN, BranchPerks.HOE_STONE);
@@ -316,6 +329,7 @@ public final class Farming implements Task {
                 if (DelightModule.ripeTomato(st)) {
                     delight = new Goal(toward.immutable(), Task.PICK_TOMATO);
                     delightDistance = d;
+                    this.waiting++;
                 } else if (DelightModule.wild(st) && (!DelightModule.knifeRequired(st)
                         || HouseholdChests.existsInSack(who, DelightModule::knife))) {
                     delight = new Goal(toward.immutable(), Task.GATHER_WILD);
@@ -332,17 +346,23 @@ public final class Farming implements Task {
                 if (this.later.containsKey(above)) {
                     continue;
                 }
-                if (ripeHarvest(up) && d < dRipe) {
+                boolean ripens = ripeHarvest(up);
+                this.waiting += ripens || up.isAir() && existsSeeds ? 1 : 0;
+                if (ripens && d < dRipe) {
                     dRipe = d;
                     ripe = above.immutable();
                 } else if (up.isAir() && d < dEmpty && (!existsSeeds || !plantableSeed(who, world3, above).isEmpty())) {
                     dEmpty = d;
                     empty = above.immutable();
                 }
-            } else if ((st.is(Blocks.MELON) || st.is(Blocks.PUMPKIN)) && nearbyStem(world3, toward) && d < dFruit && !this.later.containsKey(toward)) {
-                dFruit = d;
-                FRUIT = toward.immutable();
+            } else if ((st.is(Blocks.MELON) || st.is(Blocks.PUMPKIN)) && nearbyStem(world3, toward) && !this.later.containsKey(toward)) {
+                this.waiting++;
+                if (d < dFruit) {
+                    dFruit = d;
+                    FRUIT = toward.immutable();
+                }
             } else if (st.is(Blocks.SUGAR_CANE) && world3.getBlockState(toward.below()).is(Blocks.SUGAR_CANE)) {
+                this.waiting++;
                 BlockPos top = topReeds(world3, toward);
                 double dv = who.distanceToSqr(Vec3.atCenterOf(top));
                 if (dv < dReeds && !this.later.containsKey(top)) {
@@ -593,7 +613,7 @@ public final class Farming implements Task {
     }
 
     private int limitBehindTimeN() {
-        return 3 + SkillTiers.tier(OpenSkills.GARDEN);
+        return 12 + 4 * SkillTiers.tier(OpenSkills.GARDEN);
     }
 
     private int pauseActions() {

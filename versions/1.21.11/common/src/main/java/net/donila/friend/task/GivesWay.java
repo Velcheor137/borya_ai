@@ -29,6 +29,7 @@ public final class GivesWay implements Task {
     static final int TIME_N_TO = 5;
     static final int ALONG_FAR = 8;
     static final int GO_TICK = 200;
+    static final int REST = 100;
     private GivesWay.Step step2 = GivesWay.Step.LOOK;
     private boolean ended;
     private int tick2;
@@ -79,7 +80,7 @@ public final class GivesWay implements Task {
                 return true;
             }
 
-            if (who.cramped()) {
+            if (who.cramped() || who.gaveWayLately(REST)) {
                 return false;
             }
 
@@ -223,6 +224,7 @@ public final class GivesWay implements Task {
 
         who.sneaks(false);
         who.eyes().release2();
+        who.gaveWay();
         this.ended = false;
         this.trip = -1;
     }

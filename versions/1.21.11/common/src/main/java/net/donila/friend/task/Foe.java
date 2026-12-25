@@ -18,6 +18,7 @@ import net.donila.friend.home.HomeMemory;
 import net.donila.friend.meter.Tiredness;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.perception.Ears;
+import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.minecraft.core.BlockPos;
@@ -1049,6 +1050,7 @@ public final class Foe implements Task {
     private void run(BoryaEntity who, Mob m, Identifier first) {
         this.mob = m;
         this.calmWith = -1L;
+        who.life().arms.ran |= !OpenSkills.fight();
         ServerLevel world3 = (ServerLevel)who.level();
         boolean homeMay = world3.getGameTime() >= this.homeNotTrustsTo;
         boolean say2 = true;

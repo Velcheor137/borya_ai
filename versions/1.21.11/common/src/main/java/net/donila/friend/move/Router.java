@@ -512,7 +512,7 @@ public final class Router {
 
         public Route route() {
             if (this.start.equals(this.goal)) {
-                return Route.NONE;
+                return Route.HERE;
             }
 
             BlockPos end = this.reached ? this.goal : (this.closest.equals(this.start) ? this.closestAny : this.closest);

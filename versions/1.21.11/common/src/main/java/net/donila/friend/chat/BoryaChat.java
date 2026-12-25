@@ -24,7 +24,6 @@ import net.donila.friend.mind.Settings;
 import net.donila.friend.platform.Platform;
 import net.donila.friend.settings.AiSettings;
 import net.donila.friend.talk.Lines;
-import net.donila.friend.talk.PlayerLanguage;
 import net.donila.friend.task.Foe;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.voice.Hearing;
@@ -55,6 +54,9 @@ public final class BoryaChat {
     private static final int PHOTO_PAUSE = 600;
     private static final int LONGEST_LINE = 256;
     private static final double HEARD = 24.0;
+    /** Away for so long in real time, he is glad to see the player again. */
+    private static final long AWAY = 3_600_000L;
+    private static final List<String> GLAD = List.of("О, ты! Рад тебя видеть.", "Привет! А я тут за всем присматривал.", "Пришёл! То есть я не ждал. Почти.", "Привет-привет. Всё на месте, я проверил.");
     /** He looks around for so long in one tick, in nanoseconds. */
     private static final long LOOK_BUDGET = 3_000_000L;
 
@@ -64,6 +66,10 @@ public final class BoryaChat {
     private static UUID talking;
     /** Everybody who has talked with him since the world was opened. */
     private static final Set<UUID> talked = new HashSet<>();
+    /** The end of their last talk is already in this one. */
+    private static final Set<UUID> recalled = new HashSet<>();
+    /** He has seen them since they came into the world. */
+    private static final Set<UUID> met = new HashSet<>();
     /** Whom he is thinking for now. */
     private static UUID thinker;
     private static final Quota quota = new Quota();
@@ -143,6 +149,9 @@ public final class BoryaChat {
         history.clear();
         talking = null;
         talked.clear();
+        recalled.clear();
+        met.clear();
+        Interpreter.clear();
         quota.clear();
         activeTo = 0;
         photoNotBefore = 0;
@@ -167,6 +176,8 @@ public final class BoryaChat {
             steps = null;
         }
         asked.remove(who);
+        met.remove(who);
+        Interpreter.clear(who);
         Confirm.clear(who);
     }
 
@@ -279,7 +290,7 @@ public final class BoryaChat {
             McFriend.LOGGER.warn("Голос: слова не разобраны — {}", cause instanceof Reply.Failed ? cause.getMessage() : cause.getClass().getSimpleName());
             if (!toldDeaf) {
                 toldDeaf = true;
-                tell(you, "Боря не расслышал: " + (cause instanceof Reply.Failed known ? known.trouble : Reply.Trouble.NETWORK).word);
+                untold(you, "Боря не расслышал: ", cause instanceof Reply.Failed known ? known.trouble : Reply.Trouble.NETWORK);
             }
         }));
     }
@@ -328,8 +339,101 @@ public final class BoryaChat {
 
     /** Into the talk; among friends with the name of the one he talks with. */
     private static void remember(ServerPlayer player, String line, String said, String event) {
-        String name = player == null || Rights.alone(player.level().getServer()) ? "" : player.getName().getString();
-        history.add(name.isEmpty() || line.isEmpty() ? line : name + ": " + line, said, name.isEmpty() || event.isEmpty() ? event : event + " (игрок " + name + ")");
+        if (player == null) {
+            history.add(line, said, event);
+            return;
+        }
+        String name = Rights.alone(player.level().getServer()) ? "" : player.getName().getString();
+        BoryaEntity borya = Wheel.nearest2(player);
+        recall(player, borya);
+        List<History.Pair> gone = history.add(player.getUUID(), name.isEmpty() || line.isEmpty() ? line : name + ": " + line, said,
+            name.isEmpty() || event.isEmpty() ? event : event + " (игрок " + name + ")");
+        if (borya != null) {
+            gone.stream().filter(pair -> pair.who() != null && !pair.mark()).collect(Collectors.groupingBy(History.Pair::who)).forEach((who, pairs) -> digest(player.level().getServer(), borya, who, pairs));
+            borya.talks().keeps(player.getUUID(), history.of(player.getUUID()));
+        }
+    }
+
+    /** The end of the last talk comes back once, before anything new is said. */
+    private static void recall(ServerPlayer player, BoryaEntity borya) {
+        if (borya != null && recalled.add(player.getUUID())) {
+            Talks.Talk talk = borya.talks().of(player.getUUID());
+            history.restore(player.getUUID(), talk.tail, Talks.ago(System.currentTimeMillis() - talk.seen));
+        }
+    }
+
+    /** What goes out of the talk stays as a few sentences: in the words of the model for the host, otherwise as it was said. */
+    private static void digest(MinecraftServer server, BoryaEntity borya, UUID who, List<History.Pair> gone) {
+        Talks.Talk talk = borya.talks().of(who);
+        String plain = Talks.plain(talk.summary, gone);
+        ServerPlayer player = server.getPlayerList().getPlayer(who);
+        String before = talk.summary;
+        // The world may be left before the model answers.
+        talk.summary = plain;
+        if (player == null || !asks(player)) {
+            return;
+        }
+        List<ChatApi.Message> messages = List.of(
+            new ChatApi.Message("system", "Ты ведёшь память кота Бори о разговорах с игроком. Сожми прежнюю память и новый кусок разговора в три-пять коротких предложений, вместе до 400 знаков."
+                + " Оставь то, что игрок рассказал о себе и что ему важно, о чём шутили, что задумали и не закончили. Мелкие поручения, пароли, адреса и телефоны не пиши. Ответь только этими предложениями, на языке игрока."),
+            new ChatApi.Message("user", (before.isEmpty() ? "" : "Прежняя память: " + before + "\n\n") + "Разговор:\n" + Talks.lines(gone)));
+        ChatApi.ask(AiSettings.access(), messages, null).whenComplete((reply, error) -> server.execute(() -> {
+            if (error != null) {
+                McFriend.LOGGER.warn("Чат: разговор не пересказан — {}", error.getClass().getSimpleName());
+            } else if (!reply.text().isEmpty()) {
+                // If the player has asked to forget meanwhile, this talk is no longer kept.
+                talk.summary = ChatText.shorten(reply.text(), Talks.SUMMARY);
+            }
+        }));
+    }
+
+    /** Whether the model may be asked for this player without a request of his. */
+    private static boolean asks(ServerPlayer player) {
+        return Settings.get().chat && Rights.host(player) && AI_OK.equals(status());
+    }
+
+    /** The talk is forgotten, also what was kept of the earlier ones. */
+    private static void forget(ServerPlayer player, BoryaEntity borya) {
+        history.forget(player.getUUID());
+        borya.talks().forget(player.getUUID());
+    }
+
+    /** Only what was said about this. */
+    static boolean forget(ServerPlayer player, BoryaEntity borya, String words) {
+        return history.forget(player.getUUID(), words) | borya.talks().forget(player.getUUID(), words);
+    }
+
+    /** They meet after a while: he is glad, and remembers what they have not finished. */
+    private static void meet(ServerPlayer player, BoryaEntity borya) {
+        Talks.Talk talk = borya.talks().of(player.getUUID());
+        long now = System.currentTimeMillis();
+        if (met.contains(player.getUUID())) {
+            talk.seen = now;
+            talk.left = steps != null && steps.player().equals(player.getUUID()) ? steps.left() : "";
+            return;
+        }
+        if (!hears(player, borya) || thinks() || Foe.nearbyDangerous(borya)) {
+            return;
+        }
+        met.add(player.getUUID());
+        long away = now - talk.seen;
+        String left = talk.left;
+        boolean known = talk.seen > 0L;
+        recall(player, borya);
+        talk.seen = now;
+        if (!known || away < AWAY && left.isEmpty()) {
+            return;
+        }
+        if (!left.isEmpty() && asks(player) && offer(player, borya, "Привет! Мы в прошлый раз не закончили: " + left + ". Продолжить?", () -> {
+            steps = new Steps(player.getUUID(), left, 0, player.level().getServer().getTickCount() + Steps.TICKS);
+            return "Тогда продолжаю.";
+        })) {
+            return;
+        }
+        tells(player, borya, "Игрок вернулся в мир, вы виделись " + Talks.ago(away) + ". Поздоровайся тепло, одной-двумя короткими фразами."
+            + (talk.summary.isEmpty() ? "" : " Из прошлых разговоров ты помнишь: " + talk.summary + " Можешь к слову вспомнить что-то одно хорошее.")
+            + (left.isEmpty() ? "" : " Вы не закончили: " + left + ".") + " Не спрашивай, где игрок был, и не упрекай, что его долго не было.",
+            GLAD.get(borya.getRandom().nextInt(GLAD.size())), () -> true);
     }
 
     private static boolean thinks() {
@@ -443,6 +547,7 @@ public final class BoryaChat {
         if (borya == null || !silent(borya).isEmpty() || !Rights.host(player) && !Rights.guest(player)) {
             return;
         }
+        meet(player, borya);
         Reminders.One due = borya.reminders().due(player.getUUID(), borya.level().getGameTime());
         if (due != null) {
             report(player, borya, "Ты просил напомнить: " + due.text(), "Боря напомнил: " + due.text());
@@ -455,8 +560,8 @@ public final class BoryaChat {
             asked.put(player.getUUID(), question);
             if (!answers.isEmpty()) {
                 MutableComponent line = Component.empty();
-                answers.forEach(answer -> line.append(button(PlayerLanguage.tr(player, answer.text()), answer.id())).append(" "));
-                player.sendSystemMessage(line);
+                answers.forEach(answer -> line.append(button(Interpreter.ready(player, answer.text()), answer.id())).append(" "));
+                Interpreter.send(player, line);
             }
         }
     }
@@ -464,7 +569,7 @@ public final class BoryaChat {
     static void buttons(ServerPlayer player, String... words) {
         MutableComponent line = Component.empty();
         for (String word : words) {
-            line.append(button(PlayerLanguage.tr(player, switch (word) {
+            line.append(button(Interpreter.ready(player, switch (word) {
                 case STOP -> "Стоп";
                 case WHERE -> "Покажи где";
                 case Confirm.YES -> "Да";
@@ -472,7 +577,7 @@ public final class BoryaChat {
                 default -> word;
             }), word)).append(" ");
         }
-        player.sendSystemMessage(line);
+        Interpreter.send(player, line);
     }
 
     private static Component button(String text, String word) {
@@ -502,6 +607,12 @@ public final class BoryaChat {
      * @param yes does it and returns what he says then, or an empty string when he could not and has said why
      */
     public static boolean offer(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes) {
+        return offer(player, borya, question, yes, () -> {
+        });
+    }
+
+    /** @param no what follows from the refusal, besides that nothing is done */
+    public static boolean offer(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes, Runnable no) {
         if (thinks() || steps != null || !silent(borya).isEmpty() || Wheel.waitAnswer(borya) || Confirm.now(player.getUUID(), player.level().getServer().getTickCount()) != null) {
             return false;
         }
@@ -509,6 +620,9 @@ public final class BoryaChat {
             String said = yes.get();
             return said.isEmpty() ? new Deeds.Outcome("", "Игрок согласился, но Боря сейчас не может и не делает: " + question, false)
                 : Deeds.say(player, borya, said, "Игрок согласился, Боря делает: " + question);
+        }, () -> {
+            no.run();
+            return Deeds.say(player, borya, "Ладно, не буду.", "Игрок отказался, ничего не сделано");
         });
         if (talked.contains(player.getUUID())) {
             remember(player, "", asked.said(), asked.event());
@@ -550,10 +664,11 @@ public final class BoryaChat {
         }
 
         voiced = false;
+        recall(player, borya);
         List<ChatApi.Message> messages = new ArrayList<>();
         messages.add(new ChatApi.Message("system", persona));
-        history.into(messages);
-        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + Surroundings.self(borya, player, (ServerLevel)borya.level())
+        history.into(messages, player.getUUID());
+        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + Surroundings.self(borya, player, (ServerLevel)borya.level()) + tongue(player)
             + "\n\n[Что случилось]\n" + fact + "\nИгрок этого ещё не знает и ничего сейчас не говорил. Скажи ему об этом сам, action — просто_сказать."));
         ask(player, messages, reply -> {
             if (Wheel.nearest2(player) == borya && silent(borya).isEmpty() && still.getAsBoolean()) {
@@ -605,8 +720,9 @@ public final class BoryaChat {
         if (!meant(player, borya, line)) {
             return;
         }
+        Interpreter.heard(player.getUUID(), line);
         if (aloud) {
-            tell(player, "Ты сказал: " + line);
+            Interpreter.send(player, Component.literal(Interpreter.ready(player, "Ты сказал: ") + line).withStyle(ChatFormatting.GRAY));
         }
 
         String silent = silent(borya);
@@ -699,19 +815,26 @@ public final class BoryaChat {
     }
 
     private static void send(ServerPlayer player, BoryaEntity borya, String line, LookAround look, boolean goesOn) {
-        String now = look.words() + "\n" + Deeds.possible(player, borya) + who(player);
+        String now = look.words() + "\n" + Deeds.possible(player, borya) + tongue(player) + who(player);
         List<ChatApi.Message> messages = new ArrayList<>();
         messages.add(new ChatApi.Message("system", persona));
         String remembered = Deeds.remembered(player, borya);
         if (!remembered.isEmpty()) {
             messages.add(new ChatApi.Message("system", remembered));
         }
-        history.into(messages);
+        recall(player, borya);
+        history.into(messages, player.getUUID());
         messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + (goesOn ? "\n\n[Продолжение просьбы]\n" : voiced ? "\n\n[Игрок говорит вслух]\n" : "\n\n[Игрок говорит]\n") + line));
         if (look.longestMicros() > LOOK_BUDGET / 1000L) {
             McFriend.LOGGER.info("Чат: осмотр держал тик {} мкс, это «{}»", look.longestMicros(), look.slowest());
         }
         ask(player, messages, reply -> answered(player, goesOn ? "" : line, messages, reply));
+    }
+
+    /** For what he says himself; to a line he answers in the language of the line. */
+    private static String tongue(ServerPlayer player) {
+        String locale = Interpreter.locale(player);
+        return locale.startsWith("ru") ? "" : "\nЯзык игры у игрока: " + locale + ".";
     }
 
     /** Among friends the model has to know who is talking to him now. */
@@ -727,7 +850,7 @@ public final class BoryaChat {
     }
 
     private static void ask(ServerPlayer player, List<ChatApi.Message> messages, java.util.function.Consumer<Reply> then) {
-        ask(player, messages, then, trouble -> tell(player, "Боря не ответил: " + trouble.word));
+        ask(player, messages, then, trouble -> untold(player, "Боря не ответил: ", trouble));
     }
 
     private static void ask(ServerPlayer player, List<ChatApi.Message> messages, java.util.function.Consumer<Reply> then, java.util.function.Consumer<Reply.Trouble> failed) {
@@ -798,7 +921,7 @@ public final class BoryaChat {
                 giveUpSteps(player);
             }
             if (deed == Deed.FORGET_TALK) {
-                history.clear();
+                forget(player, borya);
             } else {
                 remember(player, line, outcome.said(), outcome.event());
             }
@@ -890,11 +1013,12 @@ public final class BoryaChat {
         if (!text.isEmpty()) {
             for (ServerPlayer near : player.level().players()) {
                 if (near == player || hears(near, borya)) {
-                    write(near, borya, text);
+                    CompletableFuture<String> words = Interpreter.words(near, text, asks(near));
+                    write(near, borya, words);
+                    if (aloud && near == player) {
+                        voice(near, borya, words);
+                    }
                 }
-            }
-            if (aloud) {
-                Voice.say(borya, text, PlayerLanguage.code(player));
             }
             borya.bubble().talk(text);
         }
@@ -905,7 +1029,7 @@ public final class BoryaChat {
         if (borya.level() instanceof ServerLevel world) {
             for (ServerPlayer player : world.players()) {
                 if (hears(player, borya) || active(player) && Wheel.nearest2(player) == borya) {
-                    String text = phrase.textFor(PlayerLanguage.code(player));
+                    String text = phrase.textFor(Interpreter.locale(player));
                     if (!text.isEmpty()) {
                         write(player, borya, text);
                     }
@@ -919,12 +1043,31 @@ public final class BoryaChat {
     }
 
     public static void write(ServerPlayer player, BoryaEntity borya, String text) {
-        player.sendSystemMessage(Component.literal("<" + borya.getName().getString() + "> " + text));
+        write(player, borya, CompletableFuture.completedFuture(text));
+    }
+
+    private static void write(ServerPlayer player, BoryaEntity borya, CompletableFuture<String> words) {
+        String name = borya.getName().getString();
+        Interpreter.send(player, words, text -> Component.literal("<" + name + "> " + text));
+    }
+
+    private static void voice(ServerPlayer player, BoryaEntity borya, CompletableFuture<String> words) {
+        String locale = Interpreter.locale(player);
+        if (words.isDone()) {
+            Voice.say(borya, words.join(), locale);
+        } else {
+            words.thenAccept(text -> player.level().getServer().execute(() -> Voice.say(borya, text, locale)));
+        }
     }
 
     static void tell(ServerPlayer player, String text) {
         if (player != null) {
-            player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.GRAY));
+            Interpreter.send(player, Interpreter.words(player, text, asks(player)), said -> Component.literal(said).withStyle(ChatFormatting.GRAY));
         }
+    }
+
+    /** The model itself does not answer, so it is not asked for the words either. */
+    private static void untold(ServerPlayer player, String what, Reply.Trouble trouble) {
+        Interpreter.send(player, Component.literal(Interpreter.ready(player, what) + Interpreter.ready(player, trouble.word)).withStyle(ChatFormatting.GRAY));
     }
 }

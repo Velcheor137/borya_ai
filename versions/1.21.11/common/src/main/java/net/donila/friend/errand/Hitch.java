@@ -7,7 +7,8 @@ public final class Hitch {
 
     public enum Reason {
         NO_ROAD,
-        DANGER
+        DANGER,
+        RAIN
     }
 
     private Reason reason;
@@ -57,6 +58,9 @@ public final class Hitch {
         if (this.reason == Reason.DANGER) {
             return "рядом лава или огонь, Боря отходит от жара и ближе " + this.whereTo + " не подойдёт";
         }
+        if (this.reason == Reason.RAIN) {
+            return "идёт дождь, Боря под крышей и " + this.whereTo + " пойдёт, когда он кончится";
+        }
         long seconds = (now - this.since) / 20L;
         return "нет дороги " + this.whereTo + (seconds >= 5L ? " уже " + seconds + " с" : "")
             + (Math.abs(higher) >= 2 ? ", игрок " + (higher > 0 ? "выше" : "ниже") + " на " + Math.abs(higher) : "")
@@ -65,7 +69,8 @@ public final class Hitch {
 
     /** The same in a ready line, for when there is no model to ask. */
     public String ready(int bricks) {
-        return this.reason == Reason.DANGER ? "Ближе не подойду. Там горячо."
+        return this.reason == Reason.RAIN ? "Там дождь! Я тут, под крышей. Кончится — догоню."
+            : this.reason == Reason.DANGER ? "Ближе не подойду. Там горячо."
             : bricks > 0 ? "Не могу дойти. Дороги нет." : "Не могу дойти, и блоков на мостик нет. Кинь булыжника, штук десять, и я приду. Дашь?";
     }
 }

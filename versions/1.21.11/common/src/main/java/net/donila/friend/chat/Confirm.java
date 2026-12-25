@@ -15,9 +15,10 @@ final class Confirm {
     static final String NO = "нет";
     static final int TICKS = 1200;
     private static final Set<String> AGREES = Set.of("да", "ага", "угу", "давай", "конечно", "можно", "делай", "хорошо", "ок", "окей", "согласен", "согласна", "разрешаю", "yes",
-        "спорим", "спорю", "поспорим", "рукам", "идет", "пошли", "пойдем", "идем", "погнали", "поехали", "го");
-    private static final Set<String> REFUSES = Set.of("нет", "не", "неа", "нельзя", "отмена", "передумал", "передумала", "no");
-    private static final Set<String> FILLER = Set.of("ну", "надо", "да", "а", "пожалуйста", "ладно", "боря", "борь", "спасибо", "по", "тогда");
+        "спорим", "спорю", "поспорим", "рукам", "идет", "пошли", "пойдем", "идем", "погнали", "поехали", "го",
+        "y", "yeah", "yep", "sure", "ok", "okay", "oui", "ja", "sim", "はい", "うん", "是", "好", "好的");
+    private static final Set<String> REFUSES = Set.of("нет", "не", "неа", "нельзя", "отмена", "передумал", "передумала", "no", "n", "nope", "non", "nein", "não", "nao", "いいえ", "不", "不要");
+    private static final Set<String> FILLER = Set.of("ну", "надо", "да", "а", "пожалуйста", "ладно", "боря", "борь", "спасибо", "по", "тогда", "borya", "please", "thanks");
     private static final Map<UUID, Ask> asked = new HashMap<>();
 
     record Ask(UUID player, String question, Supplier<Deeds.Outcome> yes, Supplier<Deeds.Outcome> no, int until) {

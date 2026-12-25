@@ -31,6 +31,7 @@ import net.donila.friend.debug.WeatherPanel;
 import net.donila.friend.debug.FromWhere;
 import net.donila.friend.chat.Memories;
 import net.donila.friend.chat.MemoryTag;
+import net.donila.friend.chat.Talks;
 import net.donila.friend.chat.Notice;
 import net.donila.friend.diary.Diary;
 import net.donila.friend.diary.When;
@@ -399,6 +400,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     private final RainTalk aboutRain = new RainTalk();
     private final Diary diary = new Diary();
     private final Memories memories = new Memories();
+    private final Talks talks = new Talks();
     private long restTo;
     private static final int GATHER_EVERY = 10;
     private int sinceGathered;
@@ -697,6 +699,8 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         return light(this.getMainHandItem()) ? this.getMainHandItem() : this.entityData.get(HAND_LIGHT);
     }
 
+    private static final long NO_ROAD_FOR = 1200L;
+
     public static boolean light(ItemStack stack) {
         return stack.is(Items.TORCH) || stack.is(Items.SOUL_TORCH) || stack.is(Items.LANTERN) || stack.is(Items.SOUL_LANTERN);
     }
@@ -733,9 +737,20 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
             } else {
                 motion = new Vec3(0.0, motion.y, 0.0);
                 this.setDeltaMovement(0.0, velocity.y, 0.0);
+                this.rainHeldAt = this.tickCount;
             }
         }
         super.move(type, motion);
+    }
+
+    @Override
+    protected boolean heldBack() {
+        return this.tickCount - this.rainHeldAt <= 2;
+    }
+
+    /** He is where it is dry, and it rains there: he does not go. */
+    public boolean rainKeepsFrom(BlockPos there) {
+        return this.staysDry() && this.inRain(there, there.above());
     }
 
     private boolean staysDry() {
@@ -763,6 +778,10 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     }
 
     private float headBeforeBoatPosition;
+    private int rainHeldAt = -1000;
+    private int gaveWayAt = -1000;
+    /** Places he has found no road to, and till when he does not try them. */
+    private final Map<BlockPos, Long> noRoad = new HashMap<>();
 
     @Override
     public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
@@ -932,6 +951,23 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     @Override
     protected void roadNo(BlockPos whereTo) {
         ActionLog.roadNo(this, whereTo);
+        long now = this.level().getGameTime();
+        this.noRoad.values().removeIf(till -> now >= till);
+        this.noRoad.put(whereTo.immutable(), now + NO_ROAD_FOR);
+    }
+
+    /** There was no road there a minute ago. */
+    public boolean noRoadTo(BlockPos there) {
+        return this.level().getGameTime() < this.noRoad.getOrDefault(there, 0L);
+    }
+
+    public void gaveWay() {
+        this.gaveWayAt = this.tickCount;
+    }
+
+    /** He has just stepped back from where the player builds. */
+    public boolean gaveWayLately(int ticks) {
+        return this.tickCount - this.gaveWayAt < ticks;
     }
 
     @Override
@@ -2576,6 +2612,10 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         return this.memories;
     }
 
+    public Talks talks() {
+        return this.talks;
+    }
+
     /** The player told him to stop: he drops the work he thought up himself and begins none for a day. */
     public void rest() {
         this.restTo = this.level().getGameTime() + 24000L;
@@ -4064,6 +4104,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.notes.load(nbt);
         this.diary.load(nbt);
         MemoryTag.load(this.memories, nbt);
+        this.talks.load(nbt);
         this.life.load(nbt, this.registryAccess());
         this.restTo = nbt.getLongOr("RestTo", 0L);
         this.home.load(nbt);
@@ -4166,6 +4207,7 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         this.notes.save(nbt);
         this.diary.save(nbt);
         MemoryTag.save(this.memories, nbt);
+        this.talks.save(nbt);
         this.life.save(nbt, this.registryAccess());
         nbt.putLong("RestTo", this.restTo);
         this.home.save(nbt);

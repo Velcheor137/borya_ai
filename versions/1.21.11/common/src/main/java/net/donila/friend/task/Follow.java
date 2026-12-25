@@ -56,6 +56,8 @@ final class Follow implements Task {
     static final int NOT_WILL_REACH_LOOK = 20;
     static final int IN_VAIN = 3;
     static final int TELL_AFTER = 100;
+    /** Having stepped back from the building he does not come close again at once. */
+    static final int GAVE_WAY = 200;
     private int inVain;
     private Vec3 cameTo;
     private long notWillReachWith = -1L;
@@ -355,6 +357,11 @@ final class Follow implements Task {
             return false;
         }
 
+        if (this.rainKeeps(who)) {
+            this.tellsRain(who);
+            return false;
+        }
+
         if (this.behindByYou(who)) {
             if (Blocks.digNearbyWithYou(who) && !Blocks.youLeave(who)) {
                 return false;
@@ -415,6 +422,9 @@ final class Follow implements Task {
     public boolean done(BoryaEntity who) {
         if (this.player == null || who.refusesHelp(this.player) || who.mine().cannotBehindByYou()) {
             return true;
+        } else if (this.rainKeeps(who)) {
+            this.tellsRain(who);
+            return true;
         } else if (this.behindByYou(who)) {
             return Sleep.timeToSleep(who)
                 || who.stockBlock().mayNearby()
@@ -425,6 +435,21 @@ final class Follow implements Task {
             return this.swimWithYou(who) && !Sleep.timeToSleep(who)
                 ? false
                 : !this.caughtUp || who.life().works(who) || who.distanceTo(this.player) <= (this.underGround && !this.inTunnel(who) ? 7.0 : 4.5) || Sleep.timeToSleep(who);
+        }
+    }
+
+    /** The player walks in the rain, and he is where it is dry: he waits there and does not push against the door. */
+    private boolean rainKeeps(BoryaEntity who) {
+        return who.distanceTo(this.player) > CLOSE && who.rainKeepsFrom(this.player.blockPosition());
+    }
+
+    private void tellsRain(BoryaEntity who) {
+        if (this.player instanceof ServerPlayer you && who.switched("ходить за мной")) {
+            long now = who.level().getGameTime();
+            who.hitch().met(Hitch.Reason.RAIN, "к игроку", now);
+            if (who.hitch().timeToTell(now)) {
+                BoryaChat.trouble(you, who);
+            }
         }
     }
 
@@ -916,7 +941,7 @@ final class Follow implements Task {
     }
 
     private boolean nearby(BoryaEntity who, double away) {
-        if (away > (this.inTunnel(who) ? 3.5 : (this.underGround ? 7.0 : 4.5))) {
+        if (away > (this.inTunnel(who) ? 3.5 : (this.underGround || who.gaveWayLately(GAVE_WAY) ? 7.0 : 4.5))) {
             return false;
         } else {
             return who.existsThanBuilding() && !flies(this.player) ? who.onGround() && this.levelWith(who).test(who.blockPosition()) : true;

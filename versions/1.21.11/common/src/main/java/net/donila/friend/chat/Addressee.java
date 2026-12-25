@@ -11,18 +11,22 @@ import java.util.regex.Pattern;
 public final class Addressee {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+");
     private static final Set<String> NAMES = Set.of(
-        "боря", "борь", "бори", "боре", "борю", "борей", "борька", "борьку", "боренька", "борис", "борян"
+        "боря", "борь", "бори", "боре", "борю", "борей", "борька", "борьку", "боренька", "борис", "борян",
+        "borya", "borja", "boria", "borka"
     );
-    private static final Set<String> STOP = Set.of("стоп", "стой", "хватит", "остановись", "прекрати", "перестань");
-    private static final Set<String> FILLER = Set.of("а", "ну", "всё", "все", "ладно", "пожалуйста", "уже");
-    private static final Set<String> LOOK = Set.of("смотри", "посмотри", "глянь", "взгляни", "погляди", "гляди", "видишь", "зацени");
+    /** Chinese and Japanese are written without spaces, so the name is looked for in the line. */
+    private static final List<String> JOINED = List.of("鲍里亚", "ボーリャ", "ボリャ");
+    private static final Set<String> STOP = Set.of("стоп", "стой", "хватит", "остановись", "прекрати", "перестань",
+        "stop", "arrête", "stopp", "halt", "pare", "para", "停", "停下", "やめて", "止まって");
+    private static final Set<String> FILLER = Set.of("а", "ну", "всё", "все", "ладно", "пожалуйста", "уже", "please", "now", "ok", "okay");
+    private static final Set<String> LOOK = Set.of("смотри", "посмотри", "глянь", "взгляни", "погляди", "гляди", "видишь", "зацени", "look", "regarde", "schau", "olha", "看", "見て");
 
     private Addressee() {
     }
 
     public static boolean named(String line, String customName) {
         List<String> words = words(line);
-        if (words.stream().anyMatch(NAMES::contains)) {
+        if (words.stream().anyMatch(NAMES::contains) || line != null && JOINED.stream().anyMatch(line::contains)) {
             return true;
         }
         List<String> custom = words(customName);
@@ -44,7 +48,11 @@ public final class Addressee {
 
     private static List<String> words(String line) {
         List<String> words = new ArrayList<>();
-        Matcher found = WORD.matcher(line == null ? "" : line.toLowerCase(Locale.ROOT));
+        String text = line == null ? "" : line.toLowerCase(Locale.ROOT);
+        for (String name : JOINED) {
+            text = text.replace(name, " ");
+        }
+        Matcher found = WORD.matcher(text);
         while (found.find()) {
             words.add(found.group());
         }

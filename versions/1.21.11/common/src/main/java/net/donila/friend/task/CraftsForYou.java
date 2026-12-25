@@ -463,7 +463,7 @@ public final class CraftsForYou implements Task {
             Gaze.eye3(who, centre);
             return true;
         }
-        if (who.tickCount - this.since > WALK_LONG) {
+        if (who.tickCount - this.since > WALK_LONG || this.feet.hopeless()) {
             this.bad.add(this.at);
             if (this.act == Act.TAKE) {
                 this.order.furnace = null;

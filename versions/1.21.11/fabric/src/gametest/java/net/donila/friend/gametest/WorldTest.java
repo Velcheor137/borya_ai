@@ -49,6 +49,7 @@ import net.donila.friend.task.Fight;
 import net.donila.friend.task.FarmSite;
 import net.donila.friend.task.OwnFarm;
 import net.donila.friend.box.Box;
+import net.donila.friend.chat.Talks;
 import net.donila.friend.home.Placed;
 import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -100,10 +101,14 @@ import net.donila.friend.life.DigOrder;
 import net.donila.friend.life.HuntOrder;
 import net.donila.friend.life.Fence;
 import net.donila.friend.craft.Recipes;
+import net.donila.friend.entity.OwnLoading;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import net.donila.friend.errand.Errands;
+import net.donila.friend.errand.Hitch;
+import net.donila.friend.task.GivesWay;
 import net.minecraft.world.InteractionHand;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -2403,6 +2408,191 @@ public final class WorldTest {
             check(h, holes.size() == 3 && left == 0, "ям на ферме осталось " + left + " из " + holes.size() + ", " + busy(borya) + ", " + about(borya, work) + ", " + bag(borya));
             check(h, work.dug <= 1, "землю фермы унёс на участок: " + work.dug);
             leaves(spot);
+        });
+    }
+
+    /** He is told to go where he already stands: he has come, and does not count the place as one without a road. */
+    @GameTest(maxTicks = 200, environment = "mcfriend-gametest:nature")
+    public void standsWhereHeIsSent(GameTestHelper h) {
+        batch(h, "nature");
+        Spot spot = new Spot(h, 73);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        h.runAfterDelay(40, () -> {
+            BlockPos at = borya.blockPosition();
+            BlockState under = h.getLevel().getBlockState(at.below());
+            borya.sendTo(at);
+            h.runAfterDelay(60, () -> {
+                check(h, !borya.noRoadTo(at), "своя клетка считается местом без дороги");
+                check(h, borya.goalsMove() == null || !borya.goalsMove().equals(at), "всё ещё идёт туда, где стоит");
+                check(h, h.getLevel().getBlockState(at.below()) == under, "изменил землю под собой");
+                succeed(spot);
+            });
+        });
+    }
+
+    /** In the rain he waits under the roof and knows why; when it ends he comes. */
+    @GameTest(maxTicks = 2400, environment = "mcfriend-gametest:rain")
+    public void waitsForTheEndOfTheRain(GameTestHelper h) {
+        batch(h, "rain");
+        Spot spot = new Spot(h, 74);
+        spot.hill();
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                spot.put(x, HILL + 3, z, Blocks.OAK_PLANKS);
+            }
+        }
+        ServerPlayer you = player(spot, 9, HILL, 0);
+        boolean[] knows = new boolean[1];
+        int[] wet = new int[1];
+        h.onEachTick(() -> {
+            long now = h.getTick();
+            h.getLevel().setDayTime(1000L);
+            if (now == 1) {
+                h.getLevel().setWeatherParameters(0, 24000, true, false);
+            } else if (now == 160) {
+                borya.flip(Wheel.FOLLOWS, true);
+            } else if (now > 160 && now < 700) {
+                wet[0] += h.getLevel().isRainingAt(borya.blockPosition()) ? 1 : 0;
+                knows[0] |= borya.hitch().reason(h.getLevel().getGameTime()) == Hitch.Reason.RAIN;
+            } else if (now == 700) {
+                h.getLevel().setWeatherParameters(24000, 0, false, false);
+                check(h, wet[0] < 40, "мок под дождём тиков " + wet[0] + ", " + busy(borya));
+                check(h, knows[0], "не знает, что его держит дождь, " + busy(borya));
+            } else if (now > 800 && borya.distanceTo(you) < 6.0F) {
+                succeed(spot);
+            } else if (now == 2390) {
+                h.fail(Component.literal("дождь кончился, а он не пришёл: до игрока " + borya.distanceTo(you) + ", " + busy(borya)));
+            }
+        });
+    }
+
+    /** The record of a Borya who is no longer there goes, the living one keeps his. */
+    @GameTest(maxTicks = 200, environment = "mcfriend-gametest:nature")
+    public void forgetsTheRecordOfTheLostBorya(GameTestHelper h) {
+        batch(h, "nature");
+        Spot spot = new Spot(h, 75);
+        spot.hill();
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        UUID lost = UUID.randomUUID();
+        h.runAfterDelay(60, () -> {
+            OwnLoading.leavesRecord(h.getLevel(), lost, borya.chunkPosition());
+            OwnLoading.leavesRecord(h.getLevel(), borya.getUUID(), borya.chunkPosition());
+            OwnLoading.forgetsLost(h.getLevel());
+            check(h, !OwnLoading.holds(h.getLevel(), lost), "запись о пропавшем осталась");
+            check(h, OwnLoading.holds(h.getLevel(), borya.getUUID()) && borya.isAlive(), "потерял живого");
+            succeed(spot);
+        });
+    }
+
+    /** Somebody works beside him: he steps aside, but not at every block. */
+    @GameTest(maxTicks = 500, environment = "mcfriend-gametest:nature")
+    public void doesNotStepAsideAtEveryBlock(GameTestHelper h) {
+        batch(h, "nature");
+        Spot spot = new Spot(h, 76);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        borya.flip(Wheel.FOLLOWS, true);
+        int[] times = new int[1];
+        boolean[] was = new boolean[1];
+        h.onEachTick(() -> {
+            if (h.getTick() > 60 && h.getTick() % 10 == 0) {
+                borya.brokeNearby(borya.blockPosition().relative(Direction.EAST));
+            }
+            boolean gives = borya.tasks().current() instanceof GivesWay;
+            times[0] += gives && !was[0] ? 1 : 0;
+            was[0] = gives;
+            if (h.getTick() == 460) {
+                check(h, times[0] <= 4, "за 20 секунд отступил раз: " + times[0]);
+                check(h, borya.distanceTo(you) < 12.0F, "ушёл от игрока на " + borya.distanceTo(you));
+                succeed(spot);
+            }
+        });
+    }
+
+    /** He gathers the beds that are ripe, and does not run back for a single one. */
+    @GameTest(maxTicks = 2400, environment = "mcfriend-gametest:nature")
+    public void doesNotRunForASingleBed(GameTestHelper h) {
+        batch(h, "nature");
+        Spot spot = new Spot(h, 77);
+        spot.hill();
+        day(h);
+        borya(spot, spot.at(0, HILL, 0));
+        player(spot, 0, HILL, 4);
+        for (int x = 3; x < 7; x++) {
+            crop(spot, x, HILL - 1, 6);
+        }
+        long[] done = new long[1];
+        h.onEachTick(() -> {
+            if (done[0] == 0L) {
+                if (IntStream.range(3, 7).noneMatch(x -> ripe(spot, x, HILL, 6))) {
+                    done[0] = h.getTick();
+                } else if (h.getTick() == 1700) {
+                    h.fail(Component.literal("не собрал и четырёх грядок"));
+                }
+            } else if (h.getTick() == done[0] + 100L) {
+                crop(spot, 4, HILL - 1, 6);
+            } else if (h.getTick() == done[0] + 500L) {
+                check(h, ripe(spot, 4, HILL, 6), "побежал за одной грядкой");
+                succeed(spot);
+            }
+        });
+    }
+
+    /** What the player has told him goes into his save, and the one who only listened has nothing there. */
+    @GameTest(maxTicks = 2000, environment = "mcfriend-gametest:talk")
+    public void keepsTheTalkForTheNextTime(GameTestHelper h) {
+        batch(h, "talk");
+        Spot spot = new Spot(h, 78);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer model = model(asked, new AtomicInteger(), new AtomicInteger());
+        Settings settings = Settings.get();
+        Settings before = new Gson().fromJson(new Gson().toJson(settings), Settings.class);
+        settings.provider = "";
+        settings.enabled = true;
+        settings.chat = true;
+        settings.wordsOnlyModel = "";
+        settings.url = "http://127.0.0.1:" + model.getAddress().getPort() + "/v1/chat/completions";
+        Rights.testHost = you.getUUID();
+        Runnable end = () -> {
+            Rights.testHost = null;
+            settings.chat = before.chat;
+            settings.enabled = before.enabled;
+            settings.provider = before.provider;
+            settings.wordsOnlyModel = before.wordsOnlyModel;
+            settings.url = before.url;
+            model.stop(0);
+        };
+        h.runAfterDelay(80, () -> says(you, "Боря, я люблю лошадей"));
+        boolean[] again = new boolean[1];
+        h.onEachTick(() -> {
+            CompoundTag saved = new CompoundTag();
+            borya.talks().save(saved);
+            String words = saved.toString();
+            if (h.getTick() == 1990) {
+                end.run();
+                h.fail(Component.literal("запросов " + asked.size() + ", сохранено " + words));
+            } else if (!again[0] && words.contains("я люблю лошадей")) {
+                again[0] = true;
+                says(you, "Боря, а ты?");
+            } else if (again[0] && words.contains("а ты?")) {
+                end.run();
+                check(h, asked.size() == 2 && asked.get(1).contains("я люблю лошадей"), "запросов " + asked.size() + ", в последнем нет прошлой реплики");
+                Talks next = new Talks();
+                next.load(saved);
+                CompoundTag twice = new CompoundTag();
+                next.save(twice);
+                check(h, twice.equals(saved), "после загрузки разговор другой: " + twice);
+                succeed(spot);
+            }
         });
     }
 }

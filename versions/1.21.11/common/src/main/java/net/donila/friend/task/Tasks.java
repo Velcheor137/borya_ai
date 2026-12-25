@@ -31,6 +31,7 @@ public final class Tasks {
         Gestures.class, Follow.class, Boom.class, Ashore.class, WaitsHere.class, Fear.class, Pickup.class, Grumble.class, Tell.class, Hide.class, Dismantle.class, ClearsArea.class, BuildsPlan.class,
         NothingToDo.class);
     private final DeliverCarcass carcasses = new DeliverCarcass();
+    private final Task rod;
     private Task current;
     private Task pushesOut;
     private int broken;
@@ -39,8 +40,16 @@ public final class Tasks {
     private static final int ASIDE = 80;
     /** A short stop of the big work is not a reason to run to his own garden. */
     private static final int GIVEN_FOR = 60;
+    /** From this rank on a task finds its way back by itself: orders, errands and dangers come first anyway. */
+    private static final int ERRANDS = 10;
+    private static final int TORN_FOR = 2400;
     private static final int ASIDE_TRIES = 24;
     private final StuckGuard stuck = new StuckGuard();
+    /** The work something more important has torn him away from, and when. */
+    private Task torn;
+    private int tornAt;
+    /** Till then he thinks up no new work: he has just finished one and is lazy. */
+    private int restsTo;
     private final Idle boatIdle = new Idle(true, 50.0F);
     private int boatTalkIn = -1;
 
@@ -48,6 +57,7 @@ public final class Tasks {
         this.all = new ArrayList<>(tasks);
         this.all.add(0, this.carcasses);
         this.all.sort(Comparator.comparingInt(Task::rank).reversed());
+        this.rod = tasks.stream().filter(task -> task instanceof Fishing && task.rank() == Treasures.RANK).findFirst().orElseThrow();
     }
 
     public static void registerIntegrations() {
@@ -317,19 +327,26 @@ public final class Tasks {
             Task ended = null;
             if (this.current != null && this.current.done(who)) {
                 ended = this.current;
+                boolean own = ended.ownWork(who);
                 this.drop(who, "кончилось само", false);
                 who.freed();
+                if (own || ended instanceof DoesErrand || ended instanceof CraftsForYou || ended instanceof DigsForYou) {
+                    who.life().nature.worked();
+                }
+                if (own) {
+                    this.restsTo = who.tickCount + who.life().nature.rest();
+                }
             }
             if (this.current != null && this.current.ownWork(who) && !this.current.hold2(who) && this.given(who)) {
                 this.drop(who, "ждёт работа от игрока", true);
             }
 
-            for (Task task : this.all) {
+            for (Task task : this.inOrder(who)) {
                 if (this.current != null && task.rank() <= this.current.rank()) {
                     break;
                 }
 
-                if (task != ended && mayHere(who, task) && !(task.ownWork(who) && (who.resting() || this.given(who))) && task.claims(who)) {
+                if (task != ended && mayHere(who, task) && !(task.ownWork(who) && (who.resting() || who.tickCount < this.restsTo || this.given(who))) && task.claims(who)) {
                     if (this.current != null && this.current.hold2(who) && task.rank() < 60) {
                         break;
                     }
@@ -343,6 +360,9 @@ public final class Tasks {
                     }
 
                     this.current = task;
+                    if (task == this.torn) {
+                        this.torn = null;
+                    }
                     McFriend.LOGGER.info("Боря: взялся за «{}»", task.name());
                     who.life().log.add(who.level().getGameTime(), "взялся за «" + task.name() + "» у " + who.blockPosition().toShortString());
                     task.begin(who);
@@ -366,6 +386,31 @@ public final class Tasks {
         return who.tickCount - this.givenAt < GIVEN_FOR;
     }
 
+    /** The tasks in their order, but the work he was torn away from goes before the others of the same weight. */
+    private List<Task> inOrder(BoryaEntity who) {
+        // A lazy one would rather sit with a rod than carry stone.
+        List<Task> usual = who.life().nature.lazy() ? resumed(this.all, this.rod) : this.all;
+        if (this.torn == null || this.torn == this.current) {
+            return usual;
+        }
+        if (who.tickCount - this.tornAt > TORN_FOR) {
+            this.torn = null;
+            return usual;
+        }
+        return resumed(usual, this.torn);
+    }
+
+    static List<Task> resumed(List<Task> all, Task torn) {
+        List<Task> order = new ArrayList<>(all);
+        order.remove(torn);
+        int i = 0;
+        while (i < order.size() && order.get(i).rank() > torn.rank()) {
+            i++;
+        }
+        order.add(i, torn);
+        return order;
+    }
+
     public void interrupted(BoryaEntity who, String why) {
         try {
             this.drop(who, why, true);
@@ -378,6 +423,10 @@ public final class Tasks {
         if (this.current != null) {
             Task was = this.current;
             this.current = null;
+            if (interrupted && was.rank() > 0 && was.rank() < ERRANDS) {
+                this.torn = was;
+                this.tornAt = who.tickCount;
+            }
             McFriend.LOGGER.info("Боря: бросил «{}» — {}", was.name(), why);
             who.life().log.add(who.level().getGameTime(), "бросил «" + was.name() + "» — " + why);
             if (interrupted && (!(was instanceof Foe) || !(this.pushesOut instanceof Fight))) {
