@@ -631,11 +631,12 @@ public final class ModSettingsScreen extends Screen {
         return Component.translatable("mcfriend.settings.behavior.hearing", BoryaPreferences.hearingText());
     }
 
-    /** The voice is on, and what it still lacks. */
+    /** The talk by voice is on, and what it still lacks. */
     private static Component voiceLine() {
         Component name = Component.translatable("mcfriend.settings.behavior.voice");
         if (!BoryaPreferences.voice()) return Component.translatable("mcfriend.settings.line", name, onOff(false));
-        Component state = !Voice.possible() ? Component.translatable("mcfriend.settings.behavior.voice.nomod") : switch (VoiceModel.state()) {
+        Component state = !Voice.possible() ? Component.translatable("mcfriend.settings.behavior.voice.nomod")
+            : !AiSettings.hears() ? Component.translatable("mcfriend.settings.behavior.voice.model") : switch (VoiceModel.state()) {
             case FETCHES -> Component.translatable("mcfriend.settings.behavior.voice.fetches", VoiceModel.percent());
             case FAILED -> Component.translatable("mcfriend.settings.behavior.voice.failed");
             default -> onOff(true);

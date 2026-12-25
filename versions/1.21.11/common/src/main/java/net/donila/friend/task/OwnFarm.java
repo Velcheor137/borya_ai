@@ -565,6 +565,7 @@ public final class OwnFarm implements Task {
         }
         if (best.containsKey(Act.FILL)) {
             boolean has = Box.has(who.bag(), s -> s.is(Items.DIRT));
+            farm.earth = has ? farm.earth : 0;
             this.earth = has ? this.earth : Math.max(this.earth, Math.min(holes, EARTH_AT_ONCE));
             Step dig = this.earth > 0 ? this.earth(who, world, farm) : null;
             if (dig != null) {
@@ -1033,7 +1034,10 @@ public final class OwnFarm implements Task {
                     return false;
                 }
                 world.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(1.0)).forEach(e -> takes(who, e));
-                this.earth -= now.act() == Act.EARTH ? 1 : 0;
+                if (now.act() == Act.EARTH) {
+                    this.earth--;
+                    who.life().farm.earth++;
+                }
             }
             case PICK -> world.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(1.5)).forEach(e -> {
                 if (!takes(who, e)) {
@@ -1051,6 +1055,7 @@ public final class OwnFarm implements Task {
             }
             case FILL -> {
                 if (s.canBeReplaced() && !stands(who, world, at) && spends(who, i -> i.is(Items.DIRT)) != null) {
+                    who.life().farm.earth = Math.max(0, who.life().farm.earth - 1);
                     puts(who, world, at, Blocks.DIRT.defaultBlockState(), SoundEvents.GRASS_PLACE);
                 }
             }

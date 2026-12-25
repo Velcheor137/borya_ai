@@ -122,6 +122,11 @@ public final class AiSettings {
         return new ChatApi.Access(url(), model(), apiKey(), settings.temperature, settings.maxTokens, displayed() == AiProvider.DEEPSEEK);
     }
 
+    /** Only DeepSeek makes words out of speech here. */
+    public static boolean hears() {
+        return displayed() == AiProvider.DEEPSEEK && !apiKey().isBlank();
+    }
+
     public static void forgetKey() {
         setApiKey("");
     }

@@ -43,9 +43,11 @@ public final class VoiceModel {
     private static final long SIZE = 145295768L;
     /** Of the languages of the mod only Chinese is missing. */
     private static final Set<String> LANGUAGES = Set.of("ru", "en", "de", "fr", "pt", "ja");
-    /** A young man's voice. */
-    private static final int SPEAKER = 5;
-    private static final int STEPS = 5;
+    /** The voice the player has chosen for him: a man's one, spoken slower and then played faster, so it comes out high like a kitten's. */
+    private static final int SPEAKER = 6;
+    private static final int STEPS = 10;
+    private static final float PITCH = 1.35F;
+    private static final float SPEED = 1.05F;
     private static final int THREADS = 2;
 
     public enum State { NONE, FETCHES, READY, FAILED }
@@ -175,9 +177,10 @@ public final class VoiceModel {
             GenerationConfig config = new GenerationConfig();
             config.setSid(SPEAKER);
             config.setNumSteps(STEPS);
+            config.setSpeed(SPEED / PITCH);
             config.setExtra(Map.of("lang", language));
             GeneratedAudio audio = tts.generateWithConfig(words, config);
-            return Voice.sound(audio.getSamples(), audio.getSampleRate());
+            return Voice.sound(audio.getSamples(), Math.round(audio.getSampleRate() * PITCH));
         } catch (RuntimeException | LinkageError e) {
             state = State.FAILED;
             McFriend.LOGGER.warn("Голос: не работает на этом компьютере", e);

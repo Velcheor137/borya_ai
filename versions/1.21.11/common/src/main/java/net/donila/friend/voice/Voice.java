@@ -16,13 +16,15 @@ import net.donila.friend.mind.Settings;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Says aloud what he writes in the chat, through the voice chat mod that the player has. */
+/** Says aloud what he answers to a voice, through the voice chat mod that the player has. */
 public final class Voice {
     public static final int RATE = 48000;
     public static final float DISTANCE = 32.0F;
     private static final int LONGEST = 300;
     private static final float LOUD = 0.8F;
     private static final float GAIN_MOST = 4.0F;
+    /** The sound reaches the speakers a little later than it is sent, in milliseconds. */
+    private static final long TAIL = 500L;
     private static final List<VoiceBridge> BRIDGES = new CopyOnWriteArrayList<>();
     /** One line after another; when he cannot keep up, the oldest one stays in the chat only. */
     private static final ThreadPoolExecutor MOUTH = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(3), task -> {
@@ -30,6 +32,8 @@ public final class Voice {
         thread.setDaemon(true);
         return thread;
     }, new ThreadPoolExecutor.DiscardOldestPolicy());
+
+    private static volatile long speaksTo;
 
     private Voice() {
     }
@@ -41,6 +45,11 @@ public final class Voice {
 
     public static boolean possible() {
         return !BRIDGES.isEmpty();
+    }
+
+    /** His voice is sounding right now. */
+    static boolean speaking() {
+        return System.currentTimeMillis() < speaksTo;
     }
 
     public static void say(BoryaEntity borya, String text, String locale) {
@@ -71,6 +80,7 @@ public final class Voice {
         if (borya.isRemoved() || !(borya.level() instanceof ServerLevel world)) {
             return;
         }
+        speaksTo = System.currentTimeMillis() + sound.length * 1000L / RATE + TAIL;
         listeners(borya, world).forEach((bridge, who) -> {
             try {
                 bridge.play(borya, sound, who::contains);

@@ -209,7 +209,7 @@ public final class ClearsArea implements Task {
             if (!now.tidy && blocks(who, now.fill) == 0 && (who.hasBagOverflow() || who.bag() instanceof BoryaSack sack && !sack.canAddItem(new ItemStack(now.fill)))) {
                 return "Нет места в сумке";
             }
-            if (this.noBlocks && !now.tidy && blocks(who, now.fill) == 0 && this.blockChest(who, world) == null && this.dropped(who, world) == null) {
+            if (this.noBlocks && !now.tidy && blocks(who, now.fill) <= (now.fill == Items.DIRT ? who.life().farm.earth : 0) && this.blockChest(who, world) == null && this.dropped(who, world) == null) {
                 if (makes(who, now.whose, now.fill, now.total - now.dug)) {
                     return "Мастерит блоки";
                 }
@@ -421,6 +421,7 @@ public final class ClearsArea implements Task {
             this.gift = this.chest == null ? this.dropped(who, world) : null;
             if (this.chest == null && this.gift == null) {
                 this.noBlocks = true;
+                who.life().farm.earth = 0;
                 this.may = false;
                 this.lookIn = -1L;
                 this.ended = true;

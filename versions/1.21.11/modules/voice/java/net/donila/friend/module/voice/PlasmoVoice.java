@@ -3,17 +3,23 @@ package net.donila.friend.module.voice;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.voice.Hearing;
 import net.donila.friend.voice.Voice;
 import net.donila.friend.voice.VoiceBridge;
 import net.minecraft.server.level.ServerPlayer;
 import su.plo.voice.api.addon.AddonInitializer;
 import su.plo.voice.api.addon.InjectPlasmoVoice;
 import su.plo.voice.api.addon.annotation.Addon;
+import su.plo.voice.api.audio.codec.AudioDecoder;
+import su.plo.voice.api.audio.codec.CodecException;
+import su.plo.voice.api.encryption.EncryptionException;
+import su.plo.voice.api.event.EventPriority;
 import su.plo.voice.api.server.PlasmoVoiceServer;
 import su.plo.voice.api.server.audio.line.ServerSourceLine;
 import su.plo.voice.api.server.audio.provider.ArrayAudioFrameProvider;
 import su.plo.voice.api.server.audio.source.AudioSender;
 import su.plo.voice.api.server.audio.source.ServerEntitySource;
+import su.plo.voice.api.server.event.audio.source.PlayerSpeakEvent;
 import su.plo.voice.api.server.player.VoicePlayer;
 
 /** Plasmo Voice. His voice has its own line there, with its own loudness slider. */
@@ -22,6 +28,7 @@ public final class PlasmoVoice implements AddonInitializer, VoiceBridge {
     @InjectPlasmoVoice
     private PlasmoVoiceServer server;
     private volatile ServerSourceLine line;
+    private AudioDecoder decoder;
 
     /** Only when the mod is here. */
     public static void register() {
@@ -34,11 +41,32 @@ public final class PlasmoVoice implements AddonInitializer, VoiceBridge {
     public void onAddonInitialize() {
         this.line = this.server.getSourceLineManager()
             .createBuilder(this, "mcfriend_borya", "mcfriend.voice.borya", "plasmovoice:textures/icons/speaker_priority.png", 15).build();
+        this.server.getEventBus().register(this, PlayerSpeakEvent.class, EventPriority.NORMAL, this::hears);
     }
 
     @Override
-    public void onAddonShutdown() {
+    public synchronized void onAddonShutdown() {
         this.line = null;
+        if (this.decoder != null) {
+            this.decoder.close();
+            this.decoder = null;
+        }
+    }
+
+    /** Comes from the thread of the mod. */
+    private synchronized void hears(PlayerSpeakEvent event) {
+        UUID who = event.getPlayer().getInstance().getUuid();
+        if (this.line == null || !Hearing.listensTo(who)) {
+            return;
+        }
+        try {
+            if (this.decoder == null) {
+                this.decoder = this.server.createOpusDecoder(false);
+            }
+            Hearing.hears(who, this.decoder.decode(this.server.getDefaultEncryption().decrypt(event.getPacket().getData())));
+        } catch (EncryptionException | CodecException | RuntimeException | LinkageError e) {
+            Hearing.failed(this, e);
+        }
     }
 
     @Override

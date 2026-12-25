@@ -23,7 +23,7 @@ public final class ChatApi {
     public static final String FUNCTION = "borya_act";
     static final int LEAST_TOKENS = 300;
     private static final int SECONDS = 20;
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     private ChatApi() {
     }
@@ -194,7 +194,7 @@ public final class ChatApi {
         return new Reply.Failed(what, "код " + code);
     }
 
-    private static Reply.Failed trouble(Throwable error) {
+    static Reply.Failed trouble(Throwable error) {
         Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
         boolean late = cause instanceof HttpTimeoutException || cause instanceof TimeoutException;
         return new Reply.Failed(late ? Reply.Trouble.TIMEOUT : Reply.Trouble.NETWORK, cause instanceof IOException || late ? cause.getClass().getSimpleName() : "сбой запроса");

@@ -69,6 +69,8 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.donila.friend.voice.Voice;
+import net.donila.friend.voice.VoiceBridge;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.errand.Errand;
 import net.minecraft.tags.BlockTags;
@@ -2319,6 +2321,88 @@ public final class WorldTest {
                 end.run();
                 h.fail(Component.literal("спор не начался, предложил " + said[0] + ", кнопки " + Wheel.answer(you, borya, null) + ", время " + h.getLevel().getDayTime() + ", " + busy(borya) + ", говорит «" + borya.bubble().lastAccepted() + "»"));
             }
+        });
+    }
+
+    /** His voice sounds only when he was spoken to with a voice. */
+    @GameTest(maxTicks = 200, environment = "mcfriend-gametest:voice")
+    public void answersAloudOnlyToAVoice(GameTestHelper h) {
+        batch(h, "voice");
+        Spot spot = new Spot(h, 71);
+        spot.hill();
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        AtomicInteger voices = new AtomicInteger();
+        // Nobody is connected to it, so nothing is downloaded and played: it only counts how often he wants to speak.
+        Voice.join(new VoiceBridge() {
+            @Override
+            public String name() {
+                return "test";
+            }
+
+            @Override
+            public boolean connected(ServerPlayer player) {
+                if (player == you) {
+                    voices.incrementAndGet();
+                }
+                return false;
+            }
+
+            @Override
+            public void play(BoryaEntity who, short[] sound, Predicate<UUID> hears) {
+            }
+        });
+        Settings settings = Settings.get();
+        boolean chat = settings.chat;
+        boolean voice = settings.voice;
+        settings.chat = true;
+        settings.voice = true;
+        Rights.testHost = you.getUUID();
+        int[] typed = new int[1];
+        h.runAfterDelay(20, () -> says(you, "Боря, стоп"));
+        h.runAfterDelay(40, () -> {
+            typed[0] = voices.get();
+            BoryaChat.report(you, borya, "Я тут сам кое-что сделал.", "");
+        });
+        h.runAfterDelay(60, () -> {
+            typed[0] = voices.get();
+            BoryaChat.said(you, "Боря, стоп");
+        });
+        h.runAfterDelay(80, () -> {
+            settings.chat = chat;
+            settings.voice = voice;
+            Rights.testHost = null;
+            check(h, typed[0] == 0, "говорит вслух, хотя его голосом не спрашивали: " + typed[0]);
+            check(h, voices.get() == 1, "на голос не ответил вслух: " + voices.get() + ", сказал «" + borya.bubble().lastAccepted() + "»");
+            succeed(spot);
+        });
+    }
+
+    /** The earth he digs for his farm goes into the farm, though the area he fills waits for earth too. */
+    @GameTest(maxTicks = 1500, environment = "mcfriend-gametest:work")
+    public void keepsTheEarthOfTheFarmForTheFarm(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 72);
+        spot.hill();
+        day(h);
+        for (BlockPos p : BlockPos.betweenClosed(-16, HILL - 3, -16, 24, HILL - 1, 24)) {
+            spot.put(p.getX(), p.getY(), p.getZ(), p.getY() == HILL - 1 ? Blocks.DIRT : Blocks.STONE);
+        }
+        ServerLevel world = h.getLevel();
+        Farm.Plot plot = new Farm.Plot(spot.at(4, HILL - 1, 4), Direction.NORTH, 1);
+        readyFarm(world, plot);
+        List<BlockPos> holes = plot.cells().stream().filter(g -> plot.lane(plot.x(g), plot.z(g)) && !plot.spring(plot.x(g), plot.z(g))).limit(3).toList();
+        holes.forEach(g -> world.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState()));
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, -1), new ItemStack(Items.STONE_SHOVEL));
+        player(spot, 1, HILL, -2);
+        borya.life().farm.begin(world, plot, plot.frame());
+        Clearing work = work(h, new Area(List.of(Area.Part.of(spot.at(-3, HILL, -4), spot.at(-1, HILL, -2)))), Items.DIRT);
+        borya.clearing(work);
+        h.succeedWhen(() -> {
+            long left = holes.stream().filter(g -> world.getBlockState(g).canBeReplaced()).count();
+            check(h, holes.size() == 3 && left == 0, "ям на ферме осталось " + left + " из " + holes.size() + ", " + busy(borya) + ", " + about(borya, work) + ", " + bag(borya));
+            check(h, work.dug <= 1, "землю фермы унёс на участок: " + work.dug);
+            leaves(spot);
         });
     }
 }

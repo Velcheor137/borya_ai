@@ -409,6 +409,8 @@ public final class Farm implements Part {
     public long grownDay;
     /** What keeps the work back, in Russian, with {@link #AND} between; not saved. */
     public String lacks = "";
+    /** The earth he has dug for the farm himself, no other work may take it; not saved. */
+    public int earth;
     /** Everything is sown, there are seeds to spare and nowhere to grow; not saved. */
     public boolean full;
     /** The ornaments he has put up. What the player takes away stays away. */

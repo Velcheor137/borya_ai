@@ -40,9 +40,13 @@ The key, the address and the model cannot be changed from the chat.
 
 ## Borya's voice
 
-Borya can speak aloud. Install [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) or [Plasmo Voice](https://modrinth.com/mod/plasmo-voice),
-whichever you like: the mod finds out by itself which one is there. Then open the mod settings → **“Behavior”** → **“Speaks aloud”**.
+You can talk to Borya with your voice, and he answers aloud. Install [Simple Voice Chat](https://modrinth.com/mod/simple-voice-chat) or [Plasmo Voice](https://modrinth.com/mod/plasmo-voice),
+whichever you like: the mod finds out by itself which one is there. Then open the mod settings → **“Behavior”** → **“Talk by voice”**.
 
+- Stand within 24 blocks of him and call him by name: “Боря, что ты делаешь?”. What he has made out appears in the chat in grey. He is not listening while he speaks.
+- He answers aloud only what you have asked aloud. Everything else he says stays in the chat.
+- **Everything you say near him goes to DeepSeek** to be turned into text, so it works only with a DeepSeek key. By their price list it costs about $0.12 for an hour of speech.
+  Only the voice of the host is sent, never the voices of friends. The mod tells you about it before the first phrase is sent.
 - The sound comes from Borya himself and is heard up to 32 blocks away, quieter with distance. His voice has its own volume slider in the voice mod.
 - The voice is downloaded the first time you turn it on, about 145 MB. After that it runs on your computer, offline.
   The text of his lines is not sent anywhere to be voiced.
@@ -164,7 +168,7 @@ is made for Russian.
 
 - He has no special tactics against blazes, ghasts and the dragon. In the Nether and the End he goes with you, fights as usual and does what you ask.
 - Chat on a dedicated server: it works only in a world opened from your own computer.
-- Borya speaks aloud but does not hear your voice yet: write to him in the chat.
+- Borya does not hear the voices of your friends: they write to him in the chat.
 - Borya cannot enchant or build redstone machines, nor repair or upgrade enchanted things.
 - Part of what is new in 1.5.0 and 1.6.0 has been checked by tests and in a world without a player, but not by hand in the game. The
   fishing line, the windows and the look of buildings are worth a look of your own.
