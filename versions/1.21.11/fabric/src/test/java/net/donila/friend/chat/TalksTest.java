@@ -52,6 +52,15 @@ class TalksTest {
     }
 
     @Test
+    void theHighestPriceIsReadFromTheWords() {
+        assertEquals(30, HomeDeeds.most("30"));
+        assertEquals(30, HomeDeeds.most("не дороже 30 изумрудов"));
+        assertEquals(0, HomeDeeds.most(""));
+        assertEquals(0, HomeDeeds.most("подешевле"));
+        assertEquals(0, HomeDeeds.most("99999999999"));
+    }
+
+    @Test
     void theEndOfTheTalkOutlivesTheWorld() {
         Talks talks = new Talks();
         History history = new History();

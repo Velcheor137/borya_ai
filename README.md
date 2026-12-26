@@ -152,8 +152,9 @@ A board with a sheet of paper: planks, a feather and paper in any order. It help
 
 1. Put a lectern right beside a jobless villager and better fence them in. Take away other job blocks (barrels, composters,
    furnaces): a villager takes any free one within 48 blocks.
-2. Put Borya beside it and click the lectern with the clipboard. Choose the book and the level: the list comes from the game, with how
-   often the book turns up and what it costs.
+2. Put Borya beside it and click the lectern with the clipboard. Choose the book, the level and the price: the list comes from the game,
+   with how often such a book turns up. The highest price is inclusive: with a limit of 30 a book for 30 emeralds will do, and for 31
+   Borya goes on searching. In the chat: “выбей починку не дороже 30” (get mending for no more than 30).
 3. **“Let Borya search”**: he breaks the lectern, waits until the villager forgets the job, places it again and looks at the goods. When
    he finds the book, he stops and calls you. Buy something from the villager at once, then the goods stay.
 

@@ -2699,6 +2699,48 @@ public final class WorldTest {
         });
     }
 
+    /** The right book for one emerald more than he was told is not taken, for exactly as much it is. */
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void leavesTheBookThatIsTooDear(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 93);
+        spot.hill();
+        day(h);
+        Villager one = jobless(spot, 4, 4);
+        spot.put(5, HILL, 4, Blocks.LECTERN);
+        BoryaEntity borya = borya(spot, spot.at(7, HILL, 4), new ItemStack(Items.IRON_AXE));
+        ServerPlayer you = player(spot, 8, HILL, 6);
+        BookOrder never = new BookOrder(you.getUUID(), h.getLevel().dimension().identifier().toString(), spot.at(5, HILL, 4), "minecraft:mending", 9);
+        borya.life().book = never;
+        BookOrder[] dear = {null};
+        BookOrder[] right = {null};
+        h.onEachTick(() -> {
+            BookOrder now = borya.life().book;
+            BookOrder.Offer book = sells(one);
+            boolean stands = now != null && now.taken == null && h.getLevel().getBlockState(never.lectern).is(Blocks.LECTERN);
+            int price = book == null ? 0 : one.getOffers().stream().filter(o -> o.getResult().is(Items.ENCHANTED_BOOK)).findFirst().orElseThrow().getBaseCostA().getCount();
+            if (now == never && never.tries >= 1 && stands && book != null) {
+                dear[0] = new BookOrder(you.getUUID(), never.world, never.lectern, book.spell(), 1);
+                dear[0].most = price - 1;
+                borya.life().book = dear[0];
+            } else if (now == dear[0] && dear[0] != null) {
+                check(h, now.found == null || now.found.price() <= now.most, "взял дороже, чем велено");
+                if (now.tries >= 2 && stands && book != null) {
+                    right[0] = new BookOrder(you.getUUID(), never.world, never.lectern, book.spell(), 1);
+                    right[0].most = price;
+                    borya.life().book = right[0];
+                }
+            } else if (right[0] != null && right[0].found != null) {
+                check(h, right[0].found.price() == right[0].most && dear[0].seen.stream().anyMatch(o -> o.spell().equals(dear[0].spell) && o.price() == dear[0].most + 1),
+                    "нашёл за " + right[0].found.price() + " при пределе " + right[0].most + ", раньше видел " + dear[0].seen);
+                succeed(spot);
+            }
+            if (h.getTick() == 8990) {
+                h.fail(Component.literal("попыток " + never.tries + ", шаг «" + now.step + "», беда «" + now.trouble + "», " + busy(borya)));
+            }
+        });
+    }
+
     /** Whoever has traded keeps his goods, and another place of work is taken as gladly as the lectern: he says so and breaks nothing for nothing. */
     @GameTest(maxTicks = 3000, environment = WORK)
     public void saysWhyThereWillBeNoBook(GameTestHelper h) {

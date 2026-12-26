@@ -122,8 +122,15 @@ final class HomeDeeds {
             return Deeds.refuse(player, borya, "Кафедры не вижу. Поставь её возле жителя без работы.", "Не сделано: рядом с игроком нет кафедры, её ставят вплотную к жителю без работы");
         }
         int level = reply.call().number() > 0 ? reply.call().number() : spell.value().getMaxLevel();
-        String wrong = TabletServer.begin(player, borya, lectern, spell.getRegisteredName(), level);
-        return wrong.isEmpty() ? Deeds.say(player, borya, Deeds.spoken(reply, "Ладно, буду мучить кафедру, пока не выйдет."), "Боря встал у кафедры выбивать книгу: " + Enchantment.getFullname(spell, borya.life().book.level).getString())
+        String wrong = TabletServer.begin(player, borya, lectern, spell.getRegisteredName(), level, most(reply.call().text()));
+        return wrong.isEmpty() ? Deeds.say(player, borya, Deeds.spoken(reply, "Ладно, буду мучить кафедру, пока не выйдет."), "Боря встал у кафедры выбивать книгу: " + Enchantment.getFullname(spell, borya.life().book.level).getString()
+                + (borya.life().book.most > 0 ? ", цена до " + borya.life().book.most + " изумр. включительно" : ", цена любая"))
             : Deeds.refuse(player, borya, wrong + ".", "Не сделано: " + wrong);
+    }
+
+    /** The highest price out of «не дороже 30», 0 when none is named. */
+    static int most(String words) {
+        String number = words.replaceFirst("^\\D*", "").replaceFirst("\\D.*$", "");
+        return number.isEmpty() || number.length() > 4 ? 0 : Integer.parseInt(number);
     }
 }

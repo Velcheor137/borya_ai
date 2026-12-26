@@ -65,7 +65,7 @@ public final class TabletServer {
         BookOrder now = borya.life().book;
         String wrong = "";
         switch (t.getStringOr("action", "")) {
-            case START -> wrong = begin(player, borya, BlockPos.of(t.getLongOr("lectern", 0L)), t.getStringOr("spell", ""), t.getIntOr("level", 1));
+            case START -> wrong = begin(player, borya, BlockPos.of(t.getLongOr("lectern", 0L)), t.getStringOr("spell", ""), t.getIntOr("level", 1), t.getIntOr("most", 0));
             case RESUME -> {
                 if (now != null && yours(player, now)) {
                     goesOn(borya, now);
@@ -118,8 +118,11 @@ public final class TabletServer {
             .or(() -> all.stream().filter(one -> one.value().description().getString().toLowerCase(Locale.ROOT).contains(clean)).findFirst()).orElse(null);
     }
 
-    /** @return why not, in Russian for the translation, or an empty string when he has set to it */
-    public static String begin(ServerPlayer player, BoryaEntity borya, BlockPos lectern, String spell, int level) {
+    /**
+     * @param most the highest price that will do, this one included, 0 for any
+     * @return why not, in Russian for the translation, or an empty string when he has set to it
+     */
+    public static String begin(ServerPlayer player, BoryaEntity borya, BlockPos lectern, String spell, int level, int most) {
         ServerLevel world = (ServerLevel)borya.level();
         Holder<Enchantment> book = spell(world, spell);
         BookOrder now = borya.life().book;
@@ -145,7 +148,12 @@ public final class TabletServer {
         if (state.getValue(LecternBlock.HAS_BOOK)) {
             return RollsBooks.HAS_BOOK;
         }
-        BookOrder order = new BookOrder(player.getUUID(), world.dimension().identifier().toString(), lectern, book.getRegisteredName(), Math.clamp(level, book.value().getMinLevel(), book.value().getMaxLevel()));
+        int least = Math.clamp(level, book.value().getMinLevel(), book.value().getMaxLevel());
+        if (most > 0 && most < BookOrder.price(least, book.is(EnchantmentTags.DOUBLE_TRADE_PRICE))[0]) {
+            return "Так дёшево эта книга не бывает";
+        }
+        BookOrder order = new BookOrder(player.getUUID(), world.dimension().identifier().toString(), lectern, book.getRegisteredName(), least);
+        order.most = Math.max(0, most);
         borya.life().book = order;
         goesOn(borya, order);
         return "";
@@ -174,6 +182,7 @@ public final class TabletServer {
             CompoundTag o = new CompoundTag();
             o.putString("spell", order.spell);
             o.putInt("level", order.level);
+            o.putInt("most", order.most);
             o.putInt("tries", order.tries);
             o.putString("status", status(borya, order));
             o.putString("trouble", order.trouble);

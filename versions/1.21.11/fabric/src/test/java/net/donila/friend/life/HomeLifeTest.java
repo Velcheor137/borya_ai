@@ -66,6 +66,33 @@ class HomeLifeTest {
     }
 
     @Test
+    void theHighestPriceIsIncluded() {
+        BookOrder order = new BookOrder(new UUID(1L, 2L), "", BlockPos.ZERO, "minecraft:mending", 1);
+        assertTrue(order.fits(new BookOrder.Offer("minecraft:mending", 1, 64)));
+        order.most = 30;
+        assertTrue(order.fits(new BookOrder.Offer("minecraft:mending", 1, 30)));
+        assertFalse(order.fits(new BookOrder.Offer("minecraft:mending", 1, 31)));
+        assertFalse(order.fits(new BookOrder.Offer("minecraft:thorns", 1, 10)));
+        assertTrue(order.words().contains("не дороже 30"));
+        CompoundTag saved = order.save();
+        assertEquals(30, BookOrder.load(saved).most);
+        // An order from before there was a price.
+        saved.remove("most");
+        assertTrue(BookOrder.load(saved).fits(new BookOrder.Offer("minecraft:mending", 1, 64)));
+    }
+
+    @Test
+    void theLowerThePriceTheRarerTheBook() {
+        assertEquals(1.0, BookOrder.share(1, 1, 19, false), 1.0E-9);
+        assertEquals(1.0 / 15.0, BookOrder.share(1, 1, 5, false), 1.0E-9);
+        assertEquals(0.0, BookOrder.share(1, 1, 4, false), 1.0E-9);
+        // Doubled: 11 buys what 10 does.
+        assertEquals(1.0 / 15.0, BookOrder.share(1, 1, 11, true), 1.0E-9);
+        assertEquals(1.0, BookOrder.share(5, 5, 64, true), 1.0E-9);
+        assertEquals((1.0 + 13.0 / 25.0) / 2.0, BookOrder.share(1, 2, 20, false), 1.0E-9);
+    }
+
+    @Test
     void theChanceAndThePriceAreThoseOfTheGame() {
         assertEquals(1.0 / 60.0, BookOrder.chance(40, 1, 1, 1), 1.0E-9);
         assertEquals(1.0 / 300.0, BookOrder.chance(40, 1, 5, 5), 1.0E-9);

@@ -22,6 +22,8 @@ public final class BookOrder {
     /** The id of the enchantment and the lowest level that will do. */
     public final String spell;
     public final int level;
+    /** The highest price that will do, in emeralds, this one included; 0 for any. */
+    public int most;
     public int tries;
     /** So many times running nobody has taken the lectern. */
     public int stuck;
@@ -69,7 +71,7 @@ public final class BookOrder {
     }
 
     public boolean fits(Offer offer) {
-        return offer.spell().equals(this.spell) && offer.level() >= this.level;
+        return offer.spell().equals(this.spell) && offer.level() >= this.level && (this.most == 0 || offer.price() <= this.most);
     }
 
     /** One more villager with a book that is not the right one, or with none ({@code null}). */
@@ -94,8 +96,18 @@ public final class BookOrder {
         return new int[] {Math.min(64, (2 + 3 * level) * times), Math.min(64, (6 + 13 * level) * times)};
     }
 
+    /** Which part of the books from this level up costs no more than that, from 0 to 1. */
+    public static double share(int level, int max, int most, boolean dear) {
+        double sum = 0.0;
+        for (int n = level; n <= max; n++) {
+            // The game throws 2 + 3n and up to 4 + 10n more, doubles it for the dear ones and cuts it at 64.
+            sum += most >= 64 ? 1.0 : Math.clamp((double)(most / (dear ? 2 : 1) - 1 - 3 * n) / (5 + 10 * n), 0.0, 1.0);
+        }
+        return sum / (max - level + 1);
+    }
+
     public String words() {
-        return "По просьбе игрока Боря выбивает у библиотекаря книгу " + this.spell + " " + this.level + ", попыток " + this.tries
+        return "По просьбе игрока Боря выбивает у библиотекаря книгу " + this.spell + " " + this.level + (this.most > 0 ? " не дороже " + this.most + " изумр." : "") + ", попыток " + this.tries
             + (this.found != null ? ", нашёл за " + this.found.price() + " изумр." : this.paused ? ", остановился: " + this.trouble : "");
     }
 
@@ -106,6 +118,7 @@ public final class BookOrder {
         t.putLong("lectern", this.lectern.asLong());
         t.putString("spell", this.spell);
         t.putInt("level", this.level);
+        t.putInt("most", this.most);
         t.putInt("tries", this.tries);
         t.putBoolean("ends", this.ends);
         t.putBoolean("skips", this.skips);
@@ -130,6 +143,7 @@ public final class BookOrder {
             return null;
         }
         BookOrder order = new BookOrder(UUIDUtil.uuidFromIntArray(whose), t.getStringOr("world", ""), BlockPos.of(t.getLongOr("lectern", 0L)), t.getStringOr("spell", ""), t.getIntOr("level", 1));
+        order.most = t.getIntOr("most", 0);
         order.tries = t.getIntOr("tries", 0);
         order.ends = t.getBooleanOr("ends", false);
         order.skips = t.getBooleanOr("skips", false);
