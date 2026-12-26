@@ -59,16 +59,6 @@ public final class BoryaPreferences {
         settings.save();
     }
 
-    public static boolean voice() {
-        return Settings.get().voice;
-    }
-
-    public static void toggleVoice() {
-        Settings settings = Settings.get();
-        settings.voice = !settings.voice;
-        settings.save();
-    }
-
     public static boolean lay() {
         return Settings.get().lay;
     }

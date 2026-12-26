@@ -36,7 +36,6 @@ permitir. A chave fica em texto simples em `config/mcfriend.json`: não comparti
 - lembrar lugares, seguir um acordo antes da luta, pescar com você, apostar;
 - trazer blocos dos arredores, procurar animais e caçar a seu pedido;
 - dizer por que recusou e qual habilidade melhorar;
-- falar em voz alta, se o Simple Voice Chat ou o Plasmo Voice estiver instalado (configurações do mod, comportamento);
 - por conta própria: recolher suas coisas depois da sua morte, inspecionar a casa, contar o dia, dar presentes, cuidar da própria fazenda, ir pescar.
 
 Ele espera um "да" (sim) antes de um trabalho grande e antes do que não dá para desfazer.

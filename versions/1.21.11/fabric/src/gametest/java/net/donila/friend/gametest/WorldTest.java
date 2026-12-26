@@ -70,8 +70,6 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
-import net.donila.friend.voice.Voice;
-import net.donila.friend.voice.VoiceBridge;
 import net.donila.friend.wheel.Wheel;
 import net.donila.friend.errand.Errand;
 import net.minecraft.tags.BlockTags;
@@ -139,6 +137,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Borya in a real world without a player: he digs, builds, makes things, and the test compares the blocks. The tests of one
@@ -917,6 +916,44 @@ public final class WorldTest {
         }, new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.NETHERITE_INGOT), new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), new ItemStack(Items.SMITHING_TABLE)},
             s -> s.is(Items.NETHERITE_SWORD), (spot, chest) -> {
             });
+    }
+
+    /** He stands on the floor beside a thin block of his own cell, and the road starts from there and not from the top of the block. */
+    @GameTest(maxTicks = 300, environment = "mcfriend-gametest:home")
+    public void stepsOffBesideFence(GameTestHelper h) {
+        stepsOff(h, 80, Blocks.OAK_FENCE.defaultBlockState(), 0.05);
+    }
+
+    @GameTest(maxTicks = 300, environment = "mcfriend-gametest:home")
+    public void stepsOffBesideTrapdoor(GameTestHelper h) {
+        stepsOff(h, 81, Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.NORTH).setValue(TrapDoorBlock.OPEN, true), 0.45);
+    }
+
+    private static void stepsOff(GameTestHelper h, int number, BlockState thin, double z) {
+        batch(h, "home");
+        Spot spot = new Spot(h, number);
+        spot.hill();
+        day(h);
+        BlockPos at = spot.at(0, HILL, 0);
+        h.getLevel().setBlockAndUpdate(at, thin);
+        BoryaEntity borya = borya(spot, at);
+        borya.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + z, 0.0F, 0.0F);
+        ServerPlayer you = h.makeMockServerPlayerInLevel();
+        BlockPos goal = spot.at(6, HILL, 3);
+        h.runAfterDelay(20, () -> {
+            check(h, borya.blockPosition().equals(at) && borya.getY() == at.getY(), "сдвинулся раньше времени: " + borya.position().subtract(Vec3.atLowerCornerOf(at)));
+            Errands.walk(you, borya, Errand.Kind.COME, goal, "Иду.");
+        });
+        h.onEachTick(() -> {
+            you.snapTo(goal.getX() + 0.5, goal.getY(), goal.getZ() + 0.5);
+            // While the player looks at him he is not carried over.
+            you.lookAt(EntityAnchorArgument.Anchor.EYES, borya.getEyePosition());
+            if (borya.distanceTo(you) < 3.0) {
+                succeed(spot);
+            } else if (h.getTick() == 290) {
+                h.fail(Component.literal("не вышел, стоит " + borya.position().subtract(Vec3.atLowerCornerOf(at)) + ", дорогу ведёт от " + borya.whereStands().subtract(at).toShortString()));
+            }
+        });
     }
 
     /** The player is up on a ledge, he has nothing to build with: he gives it up, and with blocks sets off by himself. */
@@ -2326,60 +2363,6 @@ public final class WorldTest {
                 end.run();
                 h.fail(Component.literal("спор не начался, предложил " + said[0] + ", кнопки " + Wheel.answer(you, borya, null) + ", время " + h.getLevel().getDayTime() + ", " + busy(borya) + ", говорит «" + borya.bubble().lastAccepted() + "»"));
             }
-        });
-    }
-
-    /** His voice sounds only when he was spoken to with a voice. */
-    @GameTest(maxTicks = 200, environment = "mcfriend-gametest:voice")
-    public void answersAloudOnlyToAVoice(GameTestHelper h) {
-        batch(h, "voice");
-        Spot spot = new Spot(h, 71);
-        spot.hill();
-        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
-        ServerPlayer you = player(spot, 2, HILL, 2);
-        AtomicInteger voices = new AtomicInteger();
-        // Nobody is connected to it, so nothing is downloaded and played: it only counts how often he wants to speak.
-        Voice.join(new VoiceBridge() {
-            @Override
-            public String name() {
-                return "test";
-            }
-
-            @Override
-            public boolean connected(ServerPlayer player) {
-                if (player == you) {
-                    voices.incrementAndGet();
-                }
-                return false;
-            }
-
-            @Override
-            public void play(BoryaEntity who, short[] sound, Predicate<UUID> hears) {
-            }
-        });
-        Settings settings = Settings.get();
-        boolean chat = settings.chat;
-        boolean voice = settings.voice;
-        settings.chat = true;
-        settings.voice = true;
-        Rights.testHost = you.getUUID();
-        int[] typed = new int[1];
-        h.runAfterDelay(20, () -> says(you, "Боря, стоп"));
-        h.runAfterDelay(40, () -> {
-            typed[0] = voices.get();
-            BoryaChat.report(you, borya, "Я тут сам кое-что сделал.", "");
-        });
-        h.runAfterDelay(60, () -> {
-            typed[0] = voices.get();
-            BoryaChat.said(you, "Боря, стоп");
-        });
-        h.runAfterDelay(80, () -> {
-            settings.chat = chat;
-            settings.voice = voice;
-            Rights.testHost = null;
-            check(h, typed[0] == 0, "говорит вслух, хотя его голосом не спрашивали: " + typed[0]);
-            check(h, voices.get() == 1, "на голос не ответил вслух: " + voices.get() + ", сказал «" + borya.bubble().lastAccepted() + "»");
-            succeed(spot);
         });
     }
 

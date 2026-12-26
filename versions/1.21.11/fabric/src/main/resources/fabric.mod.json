@@ -16,9 +16,6 @@
 		],
 		"client": [
 			"net.donila.friend.fabric.McFriendClientFabric"
-		],
-		"voicechat": [
-			"net.donila.friend.module.voice.SimpleVoice"
 		]
 	},
 	"mixins": [

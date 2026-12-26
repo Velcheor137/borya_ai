@@ -27,10 +27,6 @@ import net.donila.friend.settings.AiSettings;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.task.Foe;
 import net.donila.friend.wheel.Wheel;
-import net.donila.friend.voice.Ears;
-import net.donila.friend.voice.Hearing;
-import net.donila.friend.voice.ModelFiles;
-import net.donila.friend.voice.Voice;
 import net.donila.friend.wheel.WheelShow;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
@@ -41,8 +37,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
@@ -94,20 +88,13 @@ public final class BoryaChat {
     private static int learned;
     /** Told once in a world that the talk is off: without it he only seems deaf. */
     private static final Set<UUID> toldOff = new HashSet<>();
-    /** The line he is thinking about was said with the voice. */
-    private static boolean voiced;
-    /** What he says this moment answers such a line: only then his voice sounds. */
-    private static boolean aloud;
     /** When each player has last said something to him. */
     private static final Map<UUID, Integer> spoken = new HashMap<>();
     /** He has been told not to chatter: till then he does not begin a talk himself. */
     private static int hushTo;
     private static final int HUSH_TICKS = 72000;
-    /** The words of the player do not come through: told once until they do. */
-    private static boolean toldDeaf;
 
-    /** @param aloud said with the voice, not typed */
-    private record Heard(UUID player, String line, boolean aloud) {
+    private record Heard(UUID player, String line) {
     }
 
     /** He turns to what the player shows first, and only then looks. */
@@ -130,7 +117,7 @@ public final class BoryaChat {
     }
 
     public static void register() {
-        Platform.get().events().playerChat((player, line) -> heard.add(new Heard(player.getUUID(), line, false)));
+        Platform.get().events().playerChat((player, line) -> heard.add(new Heard(player.getUUID(), line)));
         Platform.get().events().registerCommands((dispatcher, registry, environment) -> dispatcher.register(
             Commands.literal(COMMAND).then(Commands.argument("words", StringArgumentType.greedyString()).executes(context -> {
                 ServerPlayer player = context.getSource().getPlayerOrException();
@@ -168,8 +155,6 @@ public final class BoryaChat {
         hushTo = 0;
         photoNotBefore = 0;
         toldOff.clear();
-        toldDeaf = false;
-        Hearing.open(null);
         moment = null;
         asked.clear();
         steps = null;
@@ -217,30 +202,13 @@ public final class BoryaChat {
             if (player != null && waitsTurn(player, one.line())) {
                 heard.add(one);
             } else if (player != null) {
-                aloud = one.aloud();
-                try {
-                    hear(player, one.line());
-                } finally {
-                    aloud = false;
-                }
+                hear(player, one.line());
             }
         }
 
         if (server.getTickCount() % 10 == 0) {
             server.getPlayerList().getPlayers().forEach(BoryaChat::remindAndAsk);
             goOn(server);
-            Hearing.open(server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).map(ServerPlayer::getUUID).findFirst().orElse(null));
-            if (Hearing.sounds()) {
-                server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).findFirst().ifPresent(BoryaChat::getsReady);
-            }
-        }
-        short[] guess = Hearing.guess(System.currentTimeMillis());
-        if (guess != null && server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).anyMatch(BoryaChat::ownEars)) {
-            Ears.words(guess);
-        }
-        short[] phrase = Hearing.take(System.currentTimeMillis());
-        if (phrase != null) {
-            server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).findFirst().ifPresent(player -> understand(player, phrase));
         }
 
         if (turn != null) {
@@ -274,81 +242,6 @@ public final class BoryaChat {
 
         if (photo != null && server.getTickCount() >= photo.until()) {
             blind(server.getPlayerList().getPlayer(photo.player()), photo, "кадр не пришёл вовремя");
-        }
-    }
-
-    /** His ears are open only for the host beside him, and only when the words can be made out. */
-    private static boolean listensTo(ServerPlayer player) {
-        if (!Settings.get().voice || !Settings.get().chat || !Rights.host(player) || !AI_OK.equals(status()) || !AiSettings.hears() && !Ears.knows(Interpreter.locale(player))) {
-            return false;
-        }
-        BoryaEntity borya = Wheel.nearest2(player);
-        return borya != null && hears(player, borya) && silent(borya).isEmpty();
-    }
-
-    /** The voice and the ears are fetched and loaded as soon as the player speaks near him. */
-    private static void getsReady(ServerPlayer player) {
-        Voice.want();
-        if (Ears.knows(Interpreter.locale(player))) {
-            boolean had = Ears.state() != ModelFiles.State.NONE;
-            Ears.want();
-            if (!had && Ears.state() == ModelFiles.State.FETCHES) {
-                tell(player, "Скачиваю Боре распознавание речи, около 230 МБ, один раз. Потом он будет понимать тебя быстрее, и твой голос не будет уходить в интернет.");
-            }
-        }
-    }
-
-    /** The words are made out on this computer. */
-    private static boolean ownEars(ServerPlayer player) {
-        return Ears.ready() && Ears.knows(Interpreter.locale(player));
-    }
-
-    private static CompletableFuture<String> words(ServerPlayer player, short[] phrase) {
-        if (!ownEars(player)) {
-            return SpeechApi.words(AiSettings.apiKey(), Hearing.wav(phrase));
-        }
-        return Ears.words(phrase);
-    }
-
-    private static void understand(ServerPlayer player, short[] phrase) {
-        if (!ownEars(player) && !AiSettings.hears()) {
-            // The ears are not here yet, and there is nobody else to ask.
-            return;
-        }
-        Settings settings = Settings.get();
-        if (!settings.voiceTold && !ownEars(player)) {
-            settings.voiceTold = true;
-            settings.save();
-            tell(player, "Боря слышит твой голос, когда ты рядом. Чтобы разобрать слова, сказанное уходит в DeepSeek" + (Ears.state() == ModelFiles.State.FETCHES ? ", пока не скачается распознавание" : "") + ". Выключить: Настройки Бори → Поведение → Разговор голосом. Эту фразу я никуда не отправил, скажи её ещё раз.");
-            return;
-        }
-        MinecraftServer server = player.level().getServer();
-        UUID who = player.getUUID();
-        long began = System.currentTimeMillis();
-        words(player, phrase).whenComplete((words, error) -> server.execute(() -> {
-            ServerPlayer you = server.getPlayerList().getPlayer(who);
-            if (you == null) {
-                return;
-            }
-            if (error == null) {
-                toldDeaf = false;
-                McFriend.LOGGER.info("Голос: фраза {} мс, разобрал за {} мс, знаков {}", phrase.length * 1000L / Voice.RATE, System.currentTimeMillis() - began, words.length());
-                said(you, words);
-                return;
-            }
-            Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-            McFriend.LOGGER.warn("Голос: слова не разобраны — {}", cause instanceof Reply.Failed ? cause.getMessage() : cause.getClass().getSimpleName());
-            if (!toldDeaf) {
-                toldDeaf = true;
-                untold(you, "Боря не расслышал: ", cause instanceof Reply.Failed known ? known.trouble : Reply.Trouble.NETWORK);
-            }
-        }));
-    }
-
-    /** A line said with the voice: he answers it aloud too. */
-    public static void said(ServerPlayer player, String words) {
-        if (!words.isBlank()) {
-            heard.add(new Heard(player.getUUID(), words, true));
         }
     }
 
@@ -503,7 +396,6 @@ public final class BoryaChat {
             && !Wheel.waitAnswer(borya) && AI_OK.equals(status()) && Settings.get().chat) {
             learned = 0;
             moment = Moment.of(player);
-            voiced = false;
             thinker = player.getUUID();
             String line = steps.line();
             LookAround look = Surroundings.begin(borya, player, false);
@@ -570,7 +462,7 @@ public final class BoryaChat {
         } else if (Deeds.answers(player, borya).stream().anyMatch(answer -> answer.id().equals(words))) {
             Wheel.choice(player, borya, words, null);
         } else {
-            heard.add(new Heard(player.getUUID(), borya.getName().getString() + ", " + words, false));
+            heard.add(new Heard(player.getUUID(), borya.getName().getString() + ", " + words));
         }
     }
 
@@ -725,7 +617,6 @@ public final class BoryaChat {
 
     /** Nobody has spoken: the model gets what he sees and what he is to speak about. */
     private static void starts(ServerPlayer player, BoryaEntity borya, String around, String what, java.util.function.Consumer<Reply> then, java.util.function.Consumer<Reply.Trouble> failed) {
-        voiced = false;
         recall(player, borya);
         List<ChatApi.Message> messages = new ArrayList<>();
         messages.add(new ChatApi.Message("system", persona));
@@ -749,7 +640,7 @@ public final class BoryaChat {
         LookAround look = Surroundings.begin(borya, player, false);
         looking = new Looking(player.getUUID(), borya.getUUID(), look, (you, he) -> starts(you, he, look.words(),
             "[Тебе захотелось поболтать]\nНичего не случилось, игрок ничего не говорил, ты сам начинаешь разговор. " + idea
-                + " Одна-три фразы, без приветствия и отчёта о делах, action — просто_сказать.", reply -> {
+                + " Одно предложение, без приветствия и отчёта о делах, action — просто_сказать.", reply -> {
             if (!reply.text().isEmpty() && Wheel.nearest2(you) == he && silent(he).isEmpty()) {
                 begin(you);
                 report(you, he, reply.text(), "Боря сам начал разговор");
@@ -769,7 +660,6 @@ public final class BoryaChat {
             speak(player, borya, "Не разглядел.");
             return;
         }
-        voiced = false;
         List<ChatApi.Message> messages = new ArrayList<>();
         messages.add(new ChatApi.Message("system", persona));
         messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + Surroundings.self(borya, player, (ServerLevel)borya.level()) + "\n\n[Игрок говорит]\n" + line));
@@ -808,9 +698,6 @@ public final class BoryaChat {
         }
         spoken.put(player.getUUID(), player.level().getServer().getTickCount());
         Interpreter.heard(player.getUUID(), line);
-        if (aloud) {
-            Interpreter.send(player, Component.literal(Interpreter.ready(player, "Ты сказал: ") + line).withStyle(ChatFormatting.GRAY));
-        }
 
         String silent = silent(borya);
         if (!silent.isEmpty()) {
@@ -859,11 +746,6 @@ public final class BoryaChat {
 
         cancel();
         begin(player);
-        if (aloud) {
-            // At once, while he thinks: the player knows he has been heard.
-            borya.level().playSound(null, borya.getX(), borya.getY(), borya.getZ(), SoundEvents.CAT_PURREOW, SoundSource.NEUTRAL, 0.7F, 1.1F + borya.getRandom().nextFloat() * 0.2F);
-        }
-        voiced = aloud;
         learned = 0;
         moment = Moment.of(player);
         if (Addressee.look(line)) {
@@ -916,7 +798,7 @@ public final class BoryaChat {
         }
         recall(player, borya);
         history.into(messages, player.getUUID());
-        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + (goesOn ? "\n\n[Продолжение просьбы]\n" : voiced ? "\n\n[Игрок говорит вслух]\n" : "\n\n[Игрок говорит]\n") + line));
+        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + (goesOn ? "\n\n[Продолжение просьбы]\n" : "\n\n[Игрок говорит]\n") + line));
         ask(player, messages, reply -> answered(player, goesOn ? "" : line, messages, reply));
     }
 
@@ -958,12 +840,7 @@ public final class BoryaChat {
             if (error == null) {
                 McFriend.LOGGER.info("Чат: ответ за {} мс, вход {} токенов (из кэша {}), выход {}",
                     System.currentTimeMillis() - began, reply.promptTokens(), reply.cachedTokens(), reply.answerTokens());
-                aloud = voiced;
-                try {
-                    then.accept(reply);
-                } finally {
-                    aloud = false;
-                }
+                then.accept(reply);
                 return;
             }
             Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
@@ -1098,16 +975,12 @@ public final class BoryaChat {
         }
     }
 
-    /** A line of the talk: at once in the chat, with the face in its turn, and aloud when the player has asked aloud. */
+    /** A line of the talk: at once in the chat, with the face in its turn. */
     static void speak(ServerPlayer player, BoryaEntity borya, String text) {
         if (!text.isEmpty()) {
             for (ServerPlayer near : player.level().players()) {
                 if (near == player || hears(near, borya)) {
-                    CompletableFuture<String> words = Interpreter.words(near, text, asks(near));
-                    write(near, borya, words);
-                    if (aloud && near == player) {
-                        voice(near, borya, words);
-                    }
+                    write(near, borya, Interpreter.words(near, text, asks(near)));
                 }
             }
             borya.bubble().talk(text);
@@ -1139,15 +1012,6 @@ public final class BoryaChat {
     private static void write(ServerPlayer player, BoryaEntity borya, CompletableFuture<String> words) {
         String name = borya.getName().getString();
         Interpreter.send(player, words, text -> Component.literal("<" + name + "> " + text));
-    }
-
-    private static void voice(ServerPlayer player, BoryaEntity borya, CompletableFuture<String> words) {
-        String locale = Interpreter.locale(player);
-        if (words.isDone()) {
-            Voice.say(borya, words.join(), locale);
-        } else {
-            words.thenAccept(text -> player.level().getServer().execute(() -> Voice.say(borya, text, locale)));
-        }
     }
 
     static void tell(ServerPlayer player, String text) {

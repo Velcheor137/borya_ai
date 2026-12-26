@@ -151,7 +151,7 @@ public enum Deed {
         properties.add("place", place);
         properties.add("then", property("string",
             "Если игрок попросил несколько дел сразу: что останется сделать после этого дела, коротко и по порядку, словами игрока. Дело одно — не указывай."));
-        properties.add("say", property("string", "Что Боря говорит вслух: живо, со своим характером, обычно две-три фразы. Заполняй всегда."));
+        properties.add("say", property("string", "Что Боря говорит: живо, со своим характером, обычно одно короткое предложение. Заполняй всегда."));
         JsonArray required = new JsonArray();
         required.add("action");
         required.add("say");

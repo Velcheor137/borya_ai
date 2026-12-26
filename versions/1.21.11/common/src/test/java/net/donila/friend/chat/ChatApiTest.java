@@ -8,7 +8,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class ChatApiTest {
@@ -93,5 +103,55 @@ class ChatApiTest {
         assertFalse(Deed.schema(false).toString().contains(Deed.LOOK.id));
         assertNull(Deed.of("взорвать"));
         assertNotNull(Deed.of("запомнить"));
+    }
+
+    /** The first request is held, or refused when told so; the second is answered at once with the given code. */
+    private static HttpResponse<String> asks(int firstCode, long hold, int secondCode, long again, AtomicInteger asked) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ExecutorService threads = Executors.newCachedThreadPool();
+        server.setExecutor(threads);
+        server.createContext("/", exchange -> {
+            int number = asked.incrementAndGet();
+            try {
+                Thread.sleep(number == 1 ? hold : 0L);
+                byte[] answer = ("ответ " + number).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(number == 1 ? firstCode : secondCode, answer.length);
+                exchange.getResponseBody().write(answer);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/")).POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+            return ChatApi.send(request, again).get(10L, TimeUnit.SECONDS);
+        } finally {
+            server.stop(0);
+            threads.shutdownNow();
+        }
+    }
+
+    @Test
+    void asksOnceMoreWhenTheAnswerIsLate() throws Exception {
+        AtomicInteger asked = new AtomicInteger();
+        assertEquals("ответ 2", asks(200, 5000L, 200, 200L, asked).body());
+        assertEquals(2, asked.get());
+    }
+
+    @Test
+    void asksOnceWhenTheAnswerIsInTime() throws Exception {
+        AtomicInteger asked = new AtomicInteger();
+        assertEquals("ответ 1", asks(200, 0L, 200, 300L, asked).body());
+        Thread.sleep(500L);
+        assertEquals(1, asked.get());
+    }
+
+    @Test
+    void aRefusalOfTheSecondDoesNotSpoilTheFirst() throws Exception {
+        assertEquals("ответ 1", asks(200, 1000L, 429, 200L, new AtomicInteger()).body());
+        assertEquals(500, asks(500, 1000L, 429, 200L, new AtomicInteger()).statusCode());
+        assertEquals(401, asks(401, 0L, 200, 200L, new AtomicInteger()).statusCode());
     }
 }

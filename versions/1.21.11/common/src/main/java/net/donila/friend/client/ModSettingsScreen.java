@@ -14,10 +14,6 @@ import net.donila.friend.settings.HitReactions;
 import net.donila.friend.settings.IntegrationOptions;
 import net.donila.friend.settings.Onboarding;
 import net.donila.friend.settings.Secrets;
-import net.donila.friend.voice.Ears;
-import net.donila.friend.voice.ModelFiles;
-import net.donila.friend.voice.Voice;
-import net.donila.friend.voice.VoiceModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -63,7 +59,6 @@ public final class ModSettingsScreen extends Screen {
     private int noteY = -1;
     private String statusKey = "mcfriend.settings.ai.ok";
     private String checkKey = "mcfriend.settings.ai.ok";
-    private Button voiceButton;
 
     public ModSettingsScreen(Screen parent) {
         this(parent, false, View.HUB);
@@ -123,7 +118,6 @@ public final class ModSettingsScreen extends Screen {
     @Override
     protected void init() {
         captions.clear();
-        voiceButton = null;
         modelBox = null;
         urlBox = null;
         keyBox = null;
@@ -196,7 +190,7 @@ public final class ModSettingsScreen extends Screen {
     }
 
     private void initBehavior() {
-        place(7 * row, true);
+        place(6 * row, true);
         int x = innerX();
         int w = innerW();
         int y = contentY;
@@ -213,15 +207,6 @@ public final class ModSettingsScreen extends Screen {
             BoryaPreferences::lay, BoryaPreferences::toggleLay);
         y = toggle(x, y, w, "mcfriend.settings.behavior.goals", "mcfriend.settings.behavior.goals.hint",
             BoryaPreferences::goals, BoryaPreferences::toggleGoals);
-        voiceButton = Button.builder(voiceLine(), button -> {
-            BoryaPreferences.toggleVoice();
-            if (BoryaPreferences.voice() && Voice.possible()) {
-                VoiceModel.again();
-                Ears.again();
-            }
-        }).bounds(x, y, w, 20).tooltip(Tooltip.create(Component.translatable("mcfriend.settings.behavior.voice.hint"))).build();
-        addRenderableWidget(voiceButton);
-        y += row;
         toggle(x, y, w, "mcfriend.settings.behavior.hits", "mcfriend.settings.behavior.hits.hint",
             HitReactions::enabled, HitReactions::toggle);
         nav(true, onboarding, false);
@@ -527,7 +512,6 @@ public final class ModSettingsScreen extends Screen {
             Paint.fill(graphics, innerX(), ruleY, innerX() + innerW(), ruleY + 1, 0xFF5A4520);
         }
         drawHeader(graphics);
-        if (voiceButton != null) voiceButton.setMessage(voiceLine());
         super.render(graphics, mouseX, mouseY, delta);
         for (Caption caption : captions) {
             Paint.drawString(graphics, this.font, caption.text, caption.x, caption.y, 0xFFC8B48A);
@@ -634,20 +618,6 @@ public final class ModSettingsScreen extends Screen {
 
     private static Component hearingLine() {
         return Component.translatable("mcfriend.settings.behavior.hearing", BoryaPreferences.hearingText());
-    }
-
-    /** The talk by voice is on, and what it still lacks. */
-    private static Component voiceLine() {
-        Component name = Component.translatable("mcfriend.settings.behavior.voice");
-        if (!BoryaPreferences.voice()) return Component.translatable("mcfriend.settings.line", name, onOff(false));
-        boolean ears = VoiceModel.state() == ModelFiles.State.READY && Ears.state() != ModelFiles.State.NONE;
-        Component state = !Voice.possible() ? Component.translatable("mcfriend.settings.behavior.voice.nomod")
-            : !AiSettings.hears() && Ears.state() == ModelFiles.State.NONE ? Component.translatable("mcfriend.settings.behavior.voice.model") : switch (ears ? Ears.state() : VoiceModel.state()) {
-            case FETCHES -> Component.translatable("mcfriend.settings.behavior.voice.fetches", ears ? Ears.percent() : VoiceModel.percent());
-            case FAILED -> Component.translatable("mcfriend.settings.behavior.voice.failed");
-            default -> onOff(true);
-        };
-        return Component.translatable("mcfriend.settings.line", name, state);
     }
 
     private static Component line(String nameKey, boolean on) {

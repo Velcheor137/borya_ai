@@ -1081,7 +1081,8 @@ public class WalkerEntity extends PathfinderMob {
     private BlockPos standingCell() {
         if (this.startNOffFromFeet) {
             this.startNOffFromFeet = false;
-            return this.blockPosition();
+            BlockPos support = this.cellSupport();
+            return support != null ? support : this.blockPosition();
         } else {
             return this.whereStands();
         }
@@ -1091,7 +1092,10 @@ public class WalkerEntity extends PathfinderMob {
         BlockPos feet = this.blockPosition();
         double height = this.body().height();
         if (!Terrain.standable(this.level(), feet, height) && Terrain.standable(this.level(), feet.above(), height)) {
-            return feet.above();
+            // Beside a fence he may be in its cell and still stand on the floor of the next one, not on its top.
+            boolean low = this.onGround() && this.getY() < Terrain.footHeight(this.level(), feet.above()) - 0.5;
+            BlockPos beside = low ? this.cellSupport() : null;
+            return beside != null ? beside : feet.above();
         }
 
         if (this.onGround() && !this.isInWater() && !Terrain.standable(this.level(), feet, height)) {
@@ -4071,9 +4075,10 @@ public class WalkerEntity extends PathfinderMob {
         AABB box = this.getBoundingBox().inflate(0.02, 0.0, 0.02);
         List<BlockPos> touched = new ArrayList<>(2);
 
-        for (BlockPos cell : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+        // A fence is higher than its cell, so the cells under the feet count too.
+        for (BlockPos cell : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY - 1.0, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
             BlockState state = this.level().getBlockState(cell);
-            VoxelShape shape = state.getCollisionShape(this.level(), cell);
+            VoxelShape shape = state.getCollisionShape(this.level(), cell, CollisionContext.of(this));
             if (!shape.isEmpty()) {
                 for (AABB part : shape.toAabbs()) {
                     if (part.move(cell).intersects(box)) {

@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.donila.friend.McFriend;
+import net.donila.friend.platform.Platform;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -25,20 +26,34 @@ import net.minecraft.world.phys.Vec3;
 /** Пометки поверх мира: заливка, линии и подписи. Координаты уже относительно камеры, их сдвигает стопка матриц. */
 @ClientOnly
 final class WorldDraw {
+    private static final RenderPipeline LINES_THROUGH = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+        .withLocation(McFriend.id("pipeline/lines_through"))
+        .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+        .withDepthWrite(false)
+        .build();
     /** Линии, видимые сквозь блоки. */
-    static final RenderType THROUGH = RenderType.create(
-        "mcfriend_lines_through",
-        RenderSetup.builder(
-                RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
-                    .withLocation(McFriend.id("pipeline/lines_through"))
-                    .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                    .withDepthWrite(false)
-                    .build()
-            )
-            .createRenderSetup()
-    );
+    static final RenderType THROUGH = RenderType.create("mcfriend_lines_through", RenderSetup.builder(LINES_THROUGH).createRenderSetup());
+
+    static {
+        if (Platform.get().isModLoaded("iris")) {
+            irisDraws(RenderPipelines.DEBUG_FILLED_BOX, "BASIC");
+            irisDraws(LINES_THROUGH, "LINES");
+        }
+    }
 
     private WorldDraw() {
+    }
+
+    /** С шейдерами Iris рисует только то, чему назначена его программа, а этим двум он сам её не назначает. */
+    private static void irisDraws(RenderPipeline what, String program) {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Class<?> programs = Class.forName("net.irisshaders.iris.api.v0.IrisProgram");
+            api.getMethod("assignPipeline", RenderPipeline.class, programs)
+                .invoke(api.getMethod("getInstance").invoke(null), what, programs.getField(program).get(null));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            McFriend.LOGGER.warn("Iris: не назначить программу для {}", what.getLocation(), e);
+        }
     }
 
     static void fill(PoseStack stack, MultiBufferSource consumers, AABB box, float r, float g, float b, float a) {

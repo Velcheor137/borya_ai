@@ -36,7 +36,6 @@ l'autorises. La clé est stockée en clair dans `config/mcfriend.json` : ne part
 - retenir des lieux, suivre un accord avant le combat, pêcher avec toi, faire des paris ;
 - rapporter des blocs des environs, chercher des animaux et chasser à ta demande ;
 - dire pourquoi il refuse et quelle compétence améliorer ;
-- parler à voix haute si Simple Voice Chat ou Plasmo Voice est installé (réglages du mod, comportement) ;
 - de lui-même : récupérer tes affaires après ta mort, inspecter la maison, raconter la journée, offrir des cadeaux, tenir sa propre ferme, aller pêcher.
 
 Il demande un « да » (oui) avant un gros travail et avant ce qu'on ne peut pas annuler.

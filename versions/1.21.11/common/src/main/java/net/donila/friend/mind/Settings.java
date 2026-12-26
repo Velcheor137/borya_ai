@@ -33,10 +33,6 @@ public class Settings {
     public boolean notices = true;
     /** He speaks of the next goal in the game himself. */
     public boolean goals = true;
-    /** He hears the player through a voice chat mod and answers aloud. */
-    public boolean voice = false;
-    /** The player knows that what is said near him goes to DeepSeek when it is not made out on this computer. */
-    public boolean voiceTold = false;
     /** Models that refused a function or a picture when they were checked. */
     public String wordsOnlyModel = "";
     public String blindModel = "";

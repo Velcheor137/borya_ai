@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -23,7 +24,9 @@ public final class ChatApi {
     public static final String FUNCTION = "borya_act";
     static final int LEAST_TOKENS = 500;
     private static final int SECONDS = 20;
-    static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    /** Most answers come in one to four seconds, so after so many milliseconds the same is asked once more. */
+    private static final long AGAIN = 6000L;
+    private static final HttpClient HTTP = client();
 
     private ChatApi() {
     }
@@ -58,7 +61,7 @@ public final class ChatApi {
             return CompletableFuture.failedFuture(new Reply.Failed(Reply.Trouble.SETTINGS, "адрес или ключ с недопустимыми знаками"));
         }
 
-        CompletableFuture<HttpResponse<String>> sent = HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        CompletableFuture<HttpResponse<String>> sent = send(request, AGAIN);
         CompletableFuture<Reply> answer = sent.orTimeout(SECONDS, TimeUnit.SECONDS).handle((response, error) -> {
             if (error != null) {
                 throw trouble(error);
@@ -74,6 +77,39 @@ public final class ChatApi {
             }
         });
         return answer;
+    }
+
+    /** Now and then a server holds one request for a long time while the next is answered at once: whichever answer is first is taken. */
+    static CompletableFuture<HttpResponse<String>> send(HttpRequest request, long again) {
+        CompletableFuture<HttpResponse<String>> first = new CompletableFuture<>();
+        List<CompletableFuture<?>> tries = new CopyOnWriteArrayList<>();
+        attempt(HTTP, request, first, tries);
+        CompletableFuture.delayedExecutor(again, TimeUnit.MILLISECONDS).execute(() -> {
+            if (!first.isDone()) {
+                // A connection of its own, because the old one may be what is stuck.
+                attempt(client(), request, first, tries);
+            }
+        });
+        first.whenComplete((response, error) -> tries.forEach(one -> one.cancel(true)));
+        return first;
+    }
+
+    /** A refusal counts only when there is nothing more to wait for. */
+    private static void attempt(HttpClient client, HttpRequest request, CompletableFuture<HttpResponse<String>> first, List<CompletableFuture<?>> tries) {
+        CompletableFuture<HttpResponse<String>> sent = client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        tries.add(sent);
+        sent.whenComplete((response, error) -> {
+            boolean last = tries.stream().allMatch(CompletableFuture::isDone);
+            if (error == null && (last || response.statusCode() == 200)) {
+                first.complete(response);
+            } else if (error != null && last) {
+                first.completeExceptionally(error);
+            }
+        });
+    }
+
+    private static HttpClient client() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     static JsonObject body(Access access, List<Message> messages, JsonArray tools) {
@@ -194,7 +230,7 @@ public final class ChatApi {
         return new Reply.Failed(what, "код " + code);
     }
 
-    static Reply.Failed trouble(Throwable error) {
+    private static Reply.Failed trouble(Throwable error) {
         Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
         boolean late = cause instanceof HttpTimeoutException || cause instanceof TimeoutException;
         return new Reply.Failed(late ? Reply.Trouble.TIMEOUT : Reply.Trouble.NETWORK, cause instanceof IOException || late ? cause.getClass().getSimpleName() : "сбой запроса");

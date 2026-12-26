@@ -16,9 +16,5 @@ public final class McFriendFabric implements ModInitializer {
         Platform.install(new FabricPlatform());
         McFriend.init(EmotecraftBridge::register);
         net.donila.friend.module.exposure.ExposureModule.register(null, "fabric");
-        // The class itself is made of classes of that mod, so it may not even be touched without it.
-        if (Platform.get().isModLoaded("plasmovoice")) {
-            net.donila.friend.module.voice.PlasmoVoice.register();
-        }
     }
 }
