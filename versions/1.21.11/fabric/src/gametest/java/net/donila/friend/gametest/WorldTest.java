@@ -1,5 +1,16 @@
 package net.donila.friend.gametest;
 
+import net.minecraft.world.entity.vehicle.boat.Boat;
+import net.donila.friend.talk.PlayerLanguage;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.animal.bee.Bee;
+import net.minecraft.world.level.block.BeehiveBlock;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.donila.friend.life.BookOrder;
+import net.donila.friend.task.RollsBooks;
 import java.util.Optional;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.resources.Identifier;
@@ -2580,9 +2591,9 @@ public final class WorldTest {
     }
 
     /** He begins a talk himself, is answered without his name, and does not interrupt a talk that goes on. */
-    @GameTest(maxTicks = 2000, environment = "mcfriend-gametest:talk")
+    @GameTest(maxTicks = 2000, environment = "mcfriend-gametest:begins")
     public void startsTalkingHimself(GameTestHelper h) {
-        batch(h, "talk");
+        batch(h, "begins");
         Spot spot = new Spot(h, 79);
         spot.hill();
         day(h);
@@ -2636,6 +2647,469 @@ public final class WorldTest {
                 check(h, own.size() == 1 && own.get(0).contains("Про коров.") && own.get(0).contains("У игрока в руке"), "сам начинал разговор " + own.size() + ", запросов " + asked.size()
                     + asked.stream().map(one -> "; " + one.substring(Math.max(0, one.indexOf("\"tools\"") - 160), Math.max(0, one.indexOf("\"tools\"")))).toList());
                 check(h, BoryaChat.spokeAt(you) > 0, "ответ игрока не замечен");
+                succeed(spot);
+            }
+        });
+    }
+
+    /** A grown-up without work, as he is when a lectern is put beside him. */
+    private static Villager jobless(Spot spot, int x, int z) {
+        Villager one = villager(spot, x, z, VillagerProfession.NONE);
+        one.setVillagerData(one.getVillagerData().withLevel(1));
+        one.setVillagerXp(0);
+        one.setOffers(null);
+        return one;
+    }
+
+    private static BookOrder.Offer sells(Villager one) {
+        return one.getVillagerData().profession().is(VillagerProfession.LIBRARIAN) ? one.getOffers().stream().map(MerchantOffer::getResult).filter(s -> s.is(Items.ENCHANTED_BOOK))
+            .flatMap(s -> EnchantmentHelper.getEnchantmentsForCrafting(s).entrySet().stream()).map(e -> new BookOrder.Offer(e.getKey().getRegisteredName(), e.getIntValue(), 0)).findFirst().orElse(null) : null;
+    }
+
+    /** The lectern is broken and put back until the right book is on sale, and then it stays. */
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void findsTheBookOfTheLibrarian(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 82);
+        spot.hill();
+        day(h);
+        Villager one = jobless(spot, 4, 4);
+        spot.put(5, HILL, 4, Blocks.LECTERN);
+        BoryaEntity borya = borya(spot, spot.at(7, HILL, 4), new ItemStack(Items.IRON_AXE));
+        ServerPlayer you = player(spot, 8, HILL, 6);
+        // No such level is ever sold, so he goes on and on.
+        BookOrder never = new BookOrder(you.getUUID(), h.getLevel().dimension().identifier().toString(), spot.at(5, HILL, 4), "minecraft:mending", 9);
+        borya.life().book = never;
+        long[] found = {0L};
+        h.onEachTick(() -> {
+            BookOrder now = borya.life().book;
+            BookOrder.Offer book = sells(one);
+            if (now == never && never.tries >= 3 && never.taken == null && book != null && h.getLevel().getBlockState(never.lectern).is(Blocks.LECTERN)) {
+                borya.life().book = new BookOrder(you.getUUID(), never.world, never.lectern, book.spell(), 1);
+            } else if (now != null && now != never && now.found != null) {
+                found[0]++;
+            }
+            if (found[0] > 200) {
+                check(h, h.getLevel().getBlockState(never.lectern).is(Blocks.LECTERN) && now.fits(sells(one)), "нашёл, а книги уже нет");
+                check(h, Box.count(borya.bag(), s -> s.is(Items.LECTERN)) == 0, "лишняя кафедра: " + bag(borya));
+                succeed(spot);
+            } else if (h.getTick() == 8990) {
+                h.fail(Component.literal("попыток " + never.tries + ", шаг «" + now.step + "», беда «" + now.trouble + "», " + busy(borya) + ", житель " + one.getVillagerData().profession().getRegisteredName() + " " + one.blockPosition().toShortString()));
+            }
+        });
+    }
+
+    /** Whoever has traded keeps his goods, and another place of work is taken as gladly as the lectern: he says so and breaks nothing for nothing. */
+    @GameTest(maxTicks = 3000, environment = WORK)
+    public void saysWhyThereWillBeNoBook(GameTestHelper h) {
+        batch(h, "work");
+        Spot old = new Spot(h, 83);
+        Spot other = new Spot(h, 84);
+        List<BoryaEntity> all = new ArrayList<>();
+        for (Spot spot : List.of(old, other)) {
+            spot.hill();
+            spot.put(5, HILL, 4, Blocks.LECTERN);
+            BoryaEntity borya = borya(spot, spot.at(7, HILL, 4), new ItemStack(Items.IRON_AXE));
+            borya.life().book = new BookOrder(player(spot, 8, HILL, 6).getUUID(), h.getLevel().dimension().identifier().toString(), spot.at(5, HILL, 4), "minecraft:mending", 1);
+            all.add(borya);
+        }
+        day(h);
+        MerchantOffer paper = new MerchantOffer(new ItemCost(Items.PAPER, 24), new ItemStack(Items.EMERALD), 12, 1, 0.2F);
+        Villager trader = villager(old, 4, 4, VillagerProfession.LIBRARIAN, paper);
+        trader.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(h.getLevel().dimension(), old.at(5, HILL, 4)));
+        other.put(3, HILL, 4, Blocks.COMPOSTER);
+        boolean[] came = {false};
+        h.onEachTick(() -> {
+            // The game notes a place of work a moment after the block is there.
+            if (came[0] || h.getTick() < 10 || !h.getLevel().getPoiManager().existsAtPosition(PoiTypes.FARMER, other.at(3, HILL, 4))) {
+                return;
+            }
+            came[0] = true;
+            Villager farmer = villager(other, 4, 4, VillagerProfession.FARMER, paper);
+            farmer.setVillagerXp(0);
+            farmer.setVillagerData(farmer.getVillagerData().withLevel(1));
+            farmer.getBrain().setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(h.getLevel().dimension(), other.at(3, HILL, 4)));
+        });
+        h.succeedWhen(() -> {
+            BookOrder first = all.get(0).life().book;
+            BookOrder second = all.get(1).life().book;
+            check(h, first.trouble.equals(RollsBooks.TRADED) && first.tries == 0, "опытный житель: «" + first.trouble + "», " + first.step + ", " + busy(all.get(0)));
+            check(h, second.trouble.contains("другое рабочее место") && second.tries == 0, "занятый житель: «" + second.trouble + "», " + second.step + ", " + busy(all.get(1)));
+            check(h, h.getLevel().getBlockState(first.lectern).is(Blocks.LECTERN) && h.getLevel().getBlockState(second.lectern).is(Blocks.LECTERN), "кафедру сломал зря");
+            leaves(old);
+            leaves(other);
+        });
+    }
+
+    private static void asks(ServerPlayer you, String what, String choice) {
+        BoryaChat.order(you, new Reply.Call(what, 0, choice, "", ""), Moment.of(you));
+    }
+
+    /** What he waits for a «да» to; his bubble may already show something else. */
+    private static String question(ServerPlayer you) {
+        try {
+            var now = Class.forName("net.donila.friend.chat.Confirm").getDeclaredMethod("now", UUID.class, int.class);
+            now.setAccessible(true);
+            Object ask = now.invoke(null, you.getUUID(), you.level().getServer().getTickCount());
+            if (ask == null) {
+                return "";
+            }
+            var question = ask.getClass().getDeclaredMethod("question");
+            question.setAccessible(true);
+            return (String)question.invoke(ask);
+        } catch (ReflectiveOperationException wrong) {
+            throw new IllegalStateException(wrong);
+        }
+    }
+
+    private static List<String> written(ServerLevel world, BlockPos at) {
+        return world.getBlockEntity(at) instanceof SignBlockEntity sign ? java.util.Arrays.stream(sign.getFrontText().getMessages(false)).map(Component::getString).filter(line -> !line.isEmpty()).toList() : List.of();
+    }
+
+    /** Every chest gets a sign with what lies in it, his own one too; the sign of the player stays as it is, and a click on a sign opens the chest. */
+    @GameTest(maxTicks = 3000, environment = WORK)
+    public void signsTheChestsByHome(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 85);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        for (int x : new int[] {-5, -3, -1}) {
+            spot.put(x, HILL, -4, Blocks.CHEST);
+        }
+        for (int slot = 0; slot < 5; slot++) {
+            Box.at(world, spot.at(-5, HILL, -4)).setItem(slot, new ItemStack(Items.RAW_IRON, 5));
+            Box.at(world, spot.at(-3, HILL, -4)).setItem(slot, new ItemStack(slot % 2 == 0 ? Items.BREAD : Items.APPLE, 5));
+        }
+        Box.at(world, spot.at(-3, HILL, -4)).setItem(8, new ItemStack(Items.SPRUCE_LOG, 3));
+        spot.put(-1, HILL, -5, Blocks.OAK_WALL_SIGN);
+        spot.put(-5, HILL, -1, Blocks.CHEST);
+        OwnChests.of(world).add(spot.at(-5, HILL, -1));
+        BoryaEntity borya = borya(spot, spot.at(-2, HILL, -2));
+        ServerPlayer you = player(spot, 3, HILL, 3);
+        home(spot, borya);
+        h.runAfterDelay(20, () -> asks(you, "подписать_сундуки", ""));
+        h.succeedWhen(() -> {
+            String now = busy(borya) + ", " + bag(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»";
+            check(h, written(world, spot.at(-5, HILL, -5)).equals(List.of(PlayerLanguage.tr(you, "Руда"))), "руда: " + written(world, spot.at(-5, HILL, -5)) + ", " + now);
+            check(h, written(world, spot.at(-3, HILL, -5)).equals(List.of(PlayerLanguage.tr(you, "Еда"))), "еда: " + written(world, spot.at(-3, HILL, -5)) + ", " + now);
+            check(h, written(world, spot.at(-5, HILL, -2)).equals(List.of(PlayerLanguage.tr(you, "Сундук Бори"), PlayerLanguage.tr(you, "Не трогать!"))), "свой: " + written(world, spot.at(-5, HILL, -2)) + ", " + now);
+            check(h, written(world, spot.at(-1, HILL, -5)).isEmpty(), "тронул табличку игрока");
+            BlockPos sign = spot.at(-5, HILL, -5);
+            check(h, world.getBlockState(sign).is(Blocks.SPRUCE_WALL_SIGN), "табличка не из той ели");
+            you.gameMode.useItemOn(you, world, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new BlockHitResult(sign.getCenter(), Direction.NORTH, sign, false));
+            check(h, you.containerMenu != you.inventoryMenu, "клик по табличке не открыл сундук");
+            leaves(spot);
+        });
+    }
+
+    /** A creeper blows up the wall: he offers to mend it and puts back the same blocks, with the torch that has fallen off. */
+    @GameTest(maxTicks = 6000, environment = WORK)
+    public void mendsAfterACreeperByHome(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 86);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        for (int x = -5; x <= 0; x++) {
+            for (int y = 0; y < 3; y++) {
+                spot.put(x, HILL + y, -4, Blocks.COBBLESTONE);
+            }
+        }
+        BlockPos torch = spot.at(-3, HILL + 1, -5);
+        world.setBlockAndUpdate(torch, Blocks.WALL_TORCH.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        Map<BlockPos, BlockState> was = new HashMap<>();
+        BlockPos.betweenClosed(spot.at(-5, HILL - 4, -5), spot.at(6, HILL + 3, 4)).forEach(p -> was.put(p.immutable(), world.getBlockState(p)));
+        BoryaEntity borya = borya(spot, spot.at(4, HILL, 8), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIRT, 64), new ItemStack(Items.TORCH, 4), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_SHOVEL));
+        ServerPlayer you = player(spot, 6, HILL, 10);
+        home(spot, borya);
+        int[] hole = {0};
+        h.runAfterDelay(20, () -> {
+            Creeper creeper = EntityType.CREEPER.create(world, EntitySpawnReason.COMMAND);
+            BlockPos at = spot.at(-3, HILL, -3);
+            world.explode(creeper, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 3.0F, Level.ExplosionInteraction.MOB);
+        });
+        h.runAfterDelay(40, () -> {
+            hole[0] = borya.life().repair.hole(world);
+            check(h, hole[0] > 5 && world.getBlockState(torch).isAir(), "запомнил блоков " + hole[0] + ", факел " + world.getBlockState(torch));
+        });
+        // He asks himself; the answer is the player's.
+        boolean[] asked = {false};
+        h.onEachTick(() -> {
+            if (!asked[0]) {
+                asked[0] = question(you).contains("Заделать");
+                if (asked[0]) {
+                    asks(you, "подтвердить", "да");
+                }
+                check(h, asked[0] || h.getTick() < 2000, "сам не предложил: " + borya.bubble().lastAccepted() + ", " + busy(borya));
+                return;
+            }
+            List<String> wrong = was.entrySet().stream().filter(e -> !e.getValue().isAir() && !Blueprint.same(world.getBlockState(e.getKey()), e.getValue()) && !(e.getValue().is(Blocks.STONE) && world.getBlockState(e.getKey()).is(Blocks.COBBLESTONE)))
+                .map(e -> e.getKey().subtract(spot.at(0, HILL, 0)).toShortString() + " " + world.getBlockState(e.getKey()).getBlock()).toList();
+            if (wrong.isEmpty()) {
+                check(h, world.getBlockState(torch).is(Blocks.WALL_TORCH), "факел не вернул");
+                succeed(spot);
+            } else if (h.getTick() == 5990) {
+                h.fail(Component.literal("из " + hole[0] + " осталось " + wrong + ", " + busy(borya) + ", " + bag(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»"));
+            }
+        });
+    }
+
+    /** He builds a table under a roof, then cooks, calls, and gives the player a portion. */
+    @GameTest(maxTicks = 12000, environment = WORK)
+    public void callsToSupperByHome(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 87);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        BoryaEntity borya = borya(spot, spot.at(1, HILL, 1), new ItemStack(Items.OAK_LOG, 32), new ItemStack(Items.COAL, 2), new ItemStack(Items.COOKED_BEEF, 3), new ItemStack(Items.IRON_AXE));
+        ServerPlayer you = player(spot, 1, HILL, 4);
+        home(spot, borya);
+        int[] step = {0};
+        BlockPos[] table = {null};
+        h.runAfterDelay(20, () -> asks(you, "ужин", ""));
+        h.runAfterDelay(30, () -> asks(you, "подтвердить", "да"));
+        h.onEachTick(() -> {
+            String now = "шаг " + step[0] + ", " + busy(borya) + ", " + bag(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»" + (borya.life().plan == null ? "" : ", " + about(borya, borya.life().plan));
+            if (h.getTick() == 11990) {
+                h.fail(Component.literal(now));
+            } else if (step[0] == 0 && h.getTick() > 100 && borya.life().plan == null) {
+                table[0] = BlockPos.betweenClosedStream(spot.at(-5, HILL, -5), spot.at(13, HILL + 2, 13)).filter(p -> world.getBlockState(p).is(Blocks.OAK_PRESSURE_PLATE)).map(p -> p.below().immutable()).findFirst().orElse(null);
+                check(h, table[0] != null, "стола нет: " + now);
+                long roof = BlockPos.betweenClosedStream(spot.at(-5, HILL, -5), spot.at(13, HILL + 4, 13)).filter(p -> world.getBlockState(p).is(Blocks.OAK_SLAB)).count();
+                check(h, roof == 25, "в крыше плит " + roof + ", " + now);
+                asks(you, "ужин", "cooked_beef");
+                step[0] = 1;
+            } else if (step[0] == 1 && borya.bubble().lastAccepted().contains("готов")) {
+                you.snapTo(table[0].getX() + 0.5, table[0].getY(), table[0].getZ() + 2.5);
+                step[0] = 2;
+            } else if (step[0] == 2 && has(you, Items.COOKED_BEEF) == 1) {
+                check(h, Box.count(borya.bag(), s -> s.is(Items.COOKED_BEEF)) == 1, "сам не поел: " + now);
+                step[0] = 3;
+            } else if (step[0] == 3 && question(you).contains("вкусно")) {
+                asks(you, "подтвердить", "да");
+                check(h, borya.life().supper.loved(you.getUUID()).equals("cooked_beef"), "не запомнил, что понравилось");
+                succeed(spot);
+            }
+        });
+    }
+
+    /** A campfire goes under the hive before the honey is taken; out of the combs he builds one more hive. */
+    @GameTest(maxTicks = 9000, environment = WORK)
+    public void keepsTheBeesByHome(GameTestHelper h) {
+        batch(h, "work");
+        Spot spot = new Spot(h, 88);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        BlockPos hive = spot.at(4, HILL, 4);
+        world.setBlockAndUpdate(hive, Blocks.BEEHIVE.defaultBlockState().setValue(BeehiveBlock.HONEY_LEVEL, 5));
+        Bee bee = EntityType.BEE.create(world, EntitySpawnReason.COMMAND);
+        bee.snapTo(hive.getX() + 0.5, hive.getY() + 1.5, hive.getZ() + 0.5);
+        world.addFreshEntity(bee);
+        BoryaEntity borya = borya(spot, spot.at(1, HILL, 1), new ItemStack(Items.CAMPFIRE, 2), new ItemStack(Items.SHEARS), new ItemStack(Items.POPPY, 4), new ItemStack(Items.OAK_LOG, 6), new ItemStack(Items.IRON_SHOVEL));
+        ServerPlayer you = player(spot, 1, HILL, 7);
+        home(spot, borya);
+        int[] step = {0};
+        h.runAfterDelay(40, () -> asks(you, "пасека", ""));
+        h.onEachTick(() -> {
+            boolean smoke = CampfireBlock.isSmokeyPos(world, hive);
+            String now = "шаг " + step[0] + ", костёр " + smoke + ", " + busy(borya) + ", " + bag(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»";
+            if (h.getTick() == 8990) {
+                h.fail(Component.literal(now));
+            } else if (step[0] == 0 && world.getBlockState(hive).getValue(BeehiveBlock.HONEY_LEVEL) == 0) {
+                check(h, smoke && !bee.isAngry(), "взял мёд без дыма: " + now);
+                check(h, Box.count(borya.bag(), s -> s.is(Items.HONEYCOMB)) == 3, "сот нет: " + now);
+                step[0] = 1;
+            } else if (step[0] == 1 && borya.life().chores.isEmpty()) {
+                check(h, BlockPos.betweenClosedStream(hive.offset(-3, 0, -3), hive.offset(3, 0, 3)).anyMatch(p -> world.getBlockState(p).is(Blocks.POPPY)), "цветка нет: " + now);
+                asks(you, "пасека", "");
+                asks(you, "подтвердить", "да");
+                step[0] = 2;
+            } else if (step[0] == 2 && borya.life().plan == null && h.getTick() % 20 == 0) {
+                List<BlockPos> all = BlockPos.betweenClosedStream(spot.at(-5, HILL, -5), spot.at(13, HILL, 13)).filter(p -> world.getBlockState(p).is(Blocks.BEEHIVE)).map(BlockPos::immutable).toList();
+                check(h, all.size() == 2 && all.stream().allMatch(p -> CampfireBlock.isSmokeyPos(world, p)), "ульев " + all.size() + ", " + now);
+                succeed(spot);
+            }
+        });
+    }
+
+    /** An empty boat does not catch him; he gets out when asked and stays out, and he does not sit there alone. */
+    @GameTest(maxTicks = 1500, environment = "mcfriend-gametest:first")
+    public void getsOutOfTheBoat(GameTestHelper h) {
+        batch(h, "first");
+        Spot spot = new Spot(h, 89);
+        spot.hill();
+        day(h);
+        ServerLevel world = h.getLevel();
+        BlockPos.betweenClosedStream(spot.at(4, HILL - 1, 0), spot.at(9, HILL - 1, 5)).forEach(p -> world.setBlockAndUpdate(p, Blocks.WATER.defaultBlockState()));
+        Boat boat = EntityType.OAK_BOAT.create(world, EntitySpawnReason.COMMAND);
+        BlockPos at = spot.at(5, HILL, 3);
+        boat.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        world.addFreshEntity(boat);
+        BoryaEntity borya = borya(spot, spot.at(3, HILL, 3));
+        ServerPlayer you = player(spot, 3, HILL, 5);
+        check(h, !borya.startRiding(boat), "пустая лодка его забрала");
+        borya.called(you);
+        borya.flip(Wheel.FOLLOWS, true);
+        int[] step = {0};
+        long[] since = {0L};
+        h.runAfterDelay(20, () -> check(h, you.startRiding(boat), "игрок не сел в лодку"));
+        h.onEachTick(() -> {
+            boolean in = borya.getVehicle() == boat;
+            String now = "шаг " + step[0] + ", в лодке " + in + ", " + busy(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»";
+            if (h.getTick() == 1490) {
+                h.fail(Component.literal(now));
+            } else if (step[0] == 0 && in) {
+                asks(you, "выйти_из_лодки", "");
+                check(h, !borya.isPassenger() && world.getFluidState(borya.blockPosition()).isEmpty(), "не вылез на берег: " + now);
+                since[0] = h.getTick();
+                step[0] = 1;
+            } else if (step[0] == 1 && in) {
+                h.fail(Component.literal("сразу залез обратно: " + now));
+            } else if (step[0] == 1 && h.getTick() - since[0] == 200) {
+                you.stopRiding();
+                BlockPos shore = spot.at(3, HILL, 4);
+                you.snapTo(shore.getX() + 0.5, shore.getY(), shore.getZ() + 0.5);
+                step[0] = 2;
+            } else if (step[0] == 2 && h.getTick() - since[0] == 260) {
+                you.startRiding(boat);
+                step[0] = 3;
+            } else if (step[0] == 3 && in) {
+                you.stopRiding();
+                BlockPos shore = spot.at(3, HILL, 4);
+                you.snapTo(shore.getX() + 0.5, shore.getY(), shore.getZ() + 0.5);
+                since[0] = h.getTick();
+                step[0] = 4;
+            } else if (step[0] == 4 && !in) {
+                check(h, h.getTick() - since[0] >= 90, "вылез сразу, а игрок мог выйти на минутку");
+                succeed(spot);
+            }
+        });
+    }
+
+    /** A ready line of his is in the talk when the player answers it, and the model knows who has begun. */
+    @GameTest(maxTicks = 600, environment = "mcfriend-gametest:first")
+    public void remembersThatHeSpokeFirst(GameTestHelper h) {
+        batch(h, "first");
+        Spot spot = new Spot(h, 90);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer model = model(asked, new AtomicInteger(), new AtomicInteger());
+        Settings settings = Settings.get();
+        Settings before = new Gson().fromJson(new Gson().toJson(settings), Settings.class);
+        settings.provider = "";
+        settings.enabled = true;
+        settings.chat = true;
+        settings.wordsOnlyModel = "";
+        settings.url = "http://127.0.0.1:" + model.getAddress().getPort() + "/v1/chat/completions";
+        Rights.testHost = you.getUUID();
+        h.runAfterDelay(40, () -> borya.bubble().say2("Кстати, у меня лежит очко навыка."));
+        h.runAfterDelay(60, () -> says(you, "Боря, а зачем оно?"));
+        h.onEachTick(() -> {
+            String body = asked.stream().filter(one -> one.contains("а зачем оно?")).findFirst().orElse("");
+            if (!body.isEmpty() || h.getTick() == 590) {
+                Rights.testHost = null;
+                settings.chat = before.chat;
+                settings.enabled = before.enabled;
+                settings.provider = before.provider;
+                settings.wordsOnlyModel = before.wordsOnlyModel;
+                settings.url = before.url;
+                model.stop(0);
+                check(h, body.contains("Ты сам заговорил первым") && body.contains("Боря сам сказал это первым") && body.contains("\"assistant\""), "модель не знает, кто начал разговор: "
+                    + (body.isEmpty() ? "запроса нет" : body.substring(Math.max(0, body.indexOf("\"tools\"") - 400), Math.max(0, body.indexOf("\"tools\"")))));
+                succeed(spot);
+            }
+        });
+    }
+
+    /** «Сходи сам» to «пойдём в шахту?»: he goes down without the player and without the skill for it. */
+    @GameTest(maxTicks = 1500, environment = "mcfriend-gametest:first")
+    public void goesIntoTheMineAloneWhenTold(GameTestHelper h) {
+        batch(h, "first");
+        Spot spot = new Spot(h, 91);
+        spot.hill();
+        day(h);
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.TORCH, 32), new ItemStack(Items.BREAD, 8));
+        ServerPlayer you = player(spot, 3, HILL, 3);
+        OpenSkills.closesBranch("mine");
+        h.runAfterDelay(45, () -> {
+            check(h, Wheel.answer(you, borya, null).stream().noneMatch(one -> one.id().startsWith("в_шахту") || one.id().equals("шахта_сам")), "без навыка и без вопроса его уже можно послать");
+            borya.mine().self().lot(borya, true);
+        });
+        h.onEachTick(() -> {
+            if (h.getTick() == 1490) {
+                SkillBook.ALL.forEach(node -> OpenSkills.opens2(node.branch(), node.id()));
+                h.fail(Component.literal("не спросил: " + busy(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»"));
+            } else if (h.getTick() > 45 && borya.mine().waitAnswer()) {
+                BoryaChat.pressed(you, "шахта_сам");
+                SkillBook.ALL.forEach(node -> OpenSkills.opens2(node.branch(), node.id()));
+                check(h, !borya.mine().waitAnswer() && borya.ownMine().inTrip() && !borya.switched(Wheel.FOLLOWS), "не пошёл один: " + busy(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»");
+                succeed(spot);
+            }
+        });
+    }
+
+    /** «Сходи сам» at night: he finds the monster without the player beside him and comes home at dawn. */
+    @GameTest(maxTicks = 2400, environment = "mcfriend-gametest:alone")
+    public void trainsAloneAtNight(GameTestHelper h) {
+        batch(h, "alone");
+        Spot spot = new Spot(h, 92);
+        spot.hill();
+        ServerLevel world = h.getLevel();
+        BoryaEntity borya = borya(spot, spot.at(0, HILL, 0), new ItemStack(Items.IRON_SWORD));
+        ServerPlayer you = player(spot, 2, HILL, 2);
+        home(spot, borya);
+        OpenSkills.closesBranch("fight");
+        Settings settings = Settings.get();
+        boolean chat = settings.chat;
+        settings.chat = true;
+        world.getServer().setDifficulty(Difficulty.NORMAL, true);
+        Mob zombie = EntityType.ZOMBIE.create(world, EntitySpawnReason.COMMAND);
+        zombie.setNoAi(true);
+        zombie.setPersistenceRequired();
+        BlockPos on = spot.at(12, HILL, 11);
+        zombie.snapTo(on.getX() + 0.5, on.getY(), on.getZ() + 0.5, 90.0F, 0.0F);
+        Runnable end = () -> {
+            settings.chat = chat;
+            world.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+            SkillBook.ALL.forEach(node -> OpenSkills.opens2(node.branch(), node.id()));
+        };
+        int[] step = {0};
+        h.onEachTick(() -> {
+            String now = "шаг " + step[0] + ", " + busy(borya) + ", у зомби " + zombie.getHealth() + ", " + Fight.words(borya) + ", сказал «" + borya.bubble().lastAccepted() + "»";
+            if (h.getTick() == 2390) {
+                end.run();
+                h.fail(Component.literal(now));
+            } else if (step[0] == 0 && h.getTick() == 45) {
+                asks(you, "тренироваться_одному", "");
+                if (borya.mine().self().alone(borya)) {
+                    end.run();
+                    h.fail(Component.literal("ушёл драться днём: " + now));
+                }
+                world.setDayTime(14000L);
+                borya.mine().self().lotNights(borya, true);
+                step[0] = 1;
+            } else if (step[0] == 1 && !question(you).isEmpty()) {
+                BoryaChat.pressed(you, "сам");
+                if (!borya.mine().self().alone(borya) || borya.switched(Wheel.FOLLOWS)) {
+                    end.run();
+                    h.fail(Component.literal("не ушёл один: " + now));
+                }
+                BlockPos far = spot.at(-28, HILL, -28);
+                world.setBlockAndUpdate(far.below(), Blocks.STONE.defaultBlockState());
+                you.snapTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5);
+                world.addFreshEntity(zombie);
+                step[0] = 2;
+            } else if (step[0] == 2 && !zombie.isAlive()) {
+                world.setDayTime(23600L);
+                step[0] = 3;
+            } else if (step[0] == 3 && !borya.mine().self().alone(borya) && borya.bubble().lastAccepted().contains("Побил монстров: 1")) {
+                end.run();
                 succeed(spot);
             }
         });

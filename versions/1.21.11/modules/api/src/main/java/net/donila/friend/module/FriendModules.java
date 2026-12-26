@@ -160,6 +160,24 @@ public final class FriendModules {
         return enabled("boats") && BoatModule.passenger(borya);
     }
 
+    /** He sits in a boat, with a player or without. */
+    public static boolean inBoat(BoryaEntity borya) {
+        return borya.getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+    }
+
+    /** @return {@code false} when there is only water around and he was not told to jump into it */
+    public static boolean leavesBoat(BoryaEntity borya, boolean swims) {
+        if (!swims && !BoatModule.shoreNearby(borya)) {
+            return false;
+        }
+        BoatModule.leave(borya, true);
+        return true;
+    }
+
+    public static void mayBoard(BoryaEntity borya) {
+        BoatModule.mayBoard(borya);
+    }
+
     public static boolean enabled(String id) {
         for (FriendModule module : active) if (module.id().equals(id)) return true;
         return false;

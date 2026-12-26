@@ -207,10 +207,12 @@ final class WorkDeeds {
 
     /** @return whether there was something of this to give up */
     static boolean stops(BoryaEntity borya) {
-        boolean was = borya.life().dig != null || borya.life().hunt != null || borya.life().trade != null || borya.life().sorts != null || !borya.life().haul.isEmpty();
+        boolean was = borya.life().dig != null || borya.life().hunt != null || borya.life().trade != null || borya.life().book != null || borya.life().sorts != null || !borya.life().haul.isEmpty() || borya.life().supper.busy();
+        borya.life().supper.stops(borya);
         borya.life().dig = null;
         borya.life().hunt = null;
         borya.life().trade = null;
+        borya.life().dropsBook();
         borya.life().sorts = null;
         borya.life().haul.clear();
         if (was && borya.clearing() != null && borya.clearing().quiet) {

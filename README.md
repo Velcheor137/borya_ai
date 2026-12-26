@@ -64,7 +64,9 @@ Open the world to the network as usual. Everybody needs the same version of the 
 | Places | “это склад” (this is the store), “отнеси камень на склад” (take the stone to the store) |
 | Fight | “ты с луком” (you take the bow), “крипера не трогай” (leave the creeper alone) |
 | Bring | “накопай стак булыжника” (dig a stack of cobblestone), “поищи овец” (look for sheep), “сходи на охоту” (go hunting) |
-| Tidy up | “рассортируй сундуки дома” (sort the chests at home, in the order of the creative inventory), “убери камень в сундук” (put the stone away) |
+| Tidy up | “рассортируй сундуки дома” (sort the chests at home, in the order of the creative inventory), “убери камень в сундук” (put the stone away), “подпиши сундуки” (label the chests) |
+| Household | “сделай беседку” (build a gazebo), “давай ужинать” (let's have supper), “займись пасекой” (keep the bees), “заделай дыру после крипера” (mend the creeper hole), “выбей у библиотекаря починку” (get mending from the librarian) |
+| Without you | “сходи сам” (go by yourself) when he invites you to the mine or to fight at night, “потренируйся сам” (train by yourself) at night, “вылезай из лодки” (get out of the boat) |
 | Together | “пойдём порыбачим” (let's fish), “спорим, я больше угля накопаю” (bet I dig more coal), “что сегодня было?” (what happened today?) |
 | Other worlds | “пошли в Ад” (let's go to the Nether), “пойдёшь со мной в Край?” (will you come to the End?) |
 | Learn | “что дальше?” (what is next?), “что тебе качнуть?” (which skill to raise?), “почему ты не сделал?” (why didn't you do it?) |
@@ -85,6 +87,12 @@ Open the world to the network as usual. Everybody needs the same version of the 
   goal still takes. Reminds you himself at most once a day; the behaviour settings turn it off.
 - Looks over the house once a day and points out one thing: a dark corner, a ripe crop, a full chest, a hole in the fence.
 - Tells about the day by the fire in the evening.
+- Asks for a place for a table by the home and builds a gazebo, or the table alone where it is cramped. In the evening he cooks from
+  what the chests hold, calls you and asks how you like it. What you like comes more often, though not every day.
+- Remembers what stood by the home before a creeper blew it up and offers to close the hole with the same blocks.
+- Labels the chests: ores, food, wood. His own without asking, the others with your leave; the text changes with the contents. A click on
+  the sign opens the chest. Your own signs stay as they are.
+- Looks after the hives by the home: a campfire below, flowers around, honeycombs or honey. Makes new hives out of the combs.
 - Remembers the villages, lakes and caves he has passed.
 - Looks closely at villagers and remembers who sells and buys what. If somebody near takes his harvest, he offers to sell it: only as
   much as does not raise the price, and the emeralds are yours. Your own discounts count. You can also ask: “продай урожай” (sell the
@@ -137,6 +145,20 @@ fence, and the old beds stay. A place 4 to 32 blocks away becomes a section of i
 - Stone needs a pickaxe and the mining skill. He leaves alone blocks with things inside and those beside water or lava.
 - He builds with whole cubes; sand and gravel will not do.
 - He works by day. Sleep, food and other orders go first.
+
+## Clipboard
+
+A board with a sheet of paper: planks, a feather and paper in any order. It helps to get the enchanted book you want from a librarian.
+
+1. Put a lectern right beside a jobless villager and better fence them in. Take away other job blocks (barrels, composters,
+   furnaces): a villager takes any free one within 48 blocks.
+2. Put Borya beside it and click the lectern with the clipboard. Choose the book and the level: the list comes from the game, with how
+   often the book turns up and what it costs.
+3. **“Let Borya search”**: he breaks the lectern, waits until the villager forgets the job, places it again and looks at the goods. When
+   he finds the book, he stops and calls you. Buy something from the villager at once, then the goods stay.
+
+At night he waits for the morning: a sleeping villager takes no job. If the villager does not come to the lectern, Borya places it anew,
+and after several failures he stops and the clipboard says why. A villager who has already traded does not change his goods.
 
 ## Wardrobe
 

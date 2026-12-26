@@ -58,7 +58,8 @@ final class MoreDeeds {
             case CONFIRM -> {
                 Confirm.Ask asked = Confirm.now(player.getUUID(), player.level().getServer().getTickCount());
                 yield asked == null ? Deeds.say(player, borya, "Да я ни о чём и не спрашивал.", "Вопроса не было")
-                    : answer(player, asked, call.choice().toLowerCase(Locale.ROOT).startsWith("да"));
+                    : answer(player, asked, asked.alone() != null && call.choice().toLowerCase(Locale.ROOT).startsWith(Confirm.ALONE) ? Confirm.ALONE
+                        : call.choice().toLowerCase(Locale.ROOT).startsWith(Confirm.YES) ? Confirm.YES : Confirm.NO);
             }
             default -> throw new IllegalArgumentException(deed.name());
         };
@@ -76,10 +77,14 @@ final class MoreDeeds {
         return new Deeds.Outcome(question, "Боря спросил и ждёт ответа: " + question);
     }
 
-    static Deeds.Outcome answer(ServerPlayer player, Confirm.Ask asked, boolean yes) {
+    static Deeds.Outcome answer(ServerPlayer player, Confirm.Ask asked, String word) {
         Confirm.clear(player.getUUID());
         Marks.hide(player);
-        return (yes ? asked.yes() : asked.no()).get();
+        return (switch (word) {
+            case Confirm.YES -> asked.yes();
+            case Confirm.ALONE -> asked.alone();
+            default -> asked.no();
+        }).get();
     }
 
     private static Deeds.Outcome dressed(ServerPlayer player, BoryaEntity borya, Deed deed, Reply reply, Dresses.Result result, Map<String, String> look) {

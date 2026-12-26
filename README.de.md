@@ -36,6 +36,9 @@ erlaubst. Der Schlüssel steht im Klartext in `config/mcfriend.json`: Gib diese 
 - sich Orte merken, Absprachen vor dem Kampf einhalten, mit dir angeln, wetten;
 - Blöcke in der Umgebung holen, Tiere suchen und auf deine Bitte jagen;
 - sagen, warum er etwas ablehnt und welche Fähigkeit hilft;
+- mit dem Klemmbrett (Bretter, Feder, Papier) beim Bibliothekar das gewünschte Zauberbuch erwürfeln;
+- Truhen beschriften, eine Laube bauen und zum Abendessen rufen, Bienen halten, Löcher nach einem Creeper schließen;
+- allein in die Mine oder nachts zum Training gehen, wenn du auf seine Einladung „geh allein“ antwortest;
 - von sich aus: nach deinem Tod deine Sachen holen, nach dem Haus sehen, vom Tag erzählen, Geschenke machen, eine eigene Farm anlegen, angeln gehen.
 
 Vor großen Arbeiten und vor allem, was sich nicht rückgängig machen lässt, wartet er auf dein „да“ (ja).

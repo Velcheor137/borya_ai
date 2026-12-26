@@ -378,6 +378,7 @@ final class Follow implements Task {
                 ? 4.5
                 : (this.underGround ? 7.0 : (who.mine().self().trainingNights(who) ? 8.0 : (Appearance.firstBottom(who.level()) ? 16.0 : 32.0)));
             return (now2 == null || now2 instanceof NothingToDo)
+                && !who.mine().self().alone(who)
                 && !who.byHome()
                 && !who.life().works(who)
                 && who.distanceTo(this.player) > LEASH

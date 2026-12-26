@@ -51,11 +51,14 @@ public class ModItems {
     public static final Item EXIT = (Item)Platform.get().registry().register(BuiltInRegistries.ITEM, McFriend.id("exit"), new Exit(Mc.tool("exit")));
     /** «Рулетка»: the only tool here for everybody, with a recipe. The client opens its window. */
     public static final Item TAPE = (Item)Platform.get().registry().register(BuiltInRegistries.ITEM, McFriend.id("tape_measure"), new Item(Mc.tool("tape_measure")));
+    /** «Планшет»: a clipboard with a sheet of paper. The client opens its window. */
+    public static final Item TABLET = (Item)Platform.get().registry().register(BuiltInRegistries.ITEM, McFriend.id("tablet"), new Item(Mc.tool("tablet")));
     public static final Item RECORDER = (Item)Platform.get().registry().register(BuiltInRegistries.ITEM, McFriend.id("recorder"), new Recorder(Mc.tool("recorder")));
 
     public static void register() {
         Platform.get().registry().creativeTab(TOOLS, entries -> {
             entries.accept(TAPE);
+            entries.accept(TABLET);
             entries.accept(WAND);
             entries.accept(MARKER);
             entries.accept(GAUGE);

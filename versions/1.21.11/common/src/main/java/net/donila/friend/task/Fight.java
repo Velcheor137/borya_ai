@@ -346,9 +346,10 @@ public final class Fight implements Task {
         if (!who.mine().self().seeks(who)) {
             return null;
         }
+        boolean alone = who.mine().self().alone(who);
         Player you = who.level().getNearestPlayer(who, ON_PREP_BORYA);
         return who.enemy().angry2().stream()
-            .filter(m -> m instanceof Enemy && !(m instanceof NeutralMob) && m.isAlive() && m.distanceTo(who) <= ON_PREP_BORYA && you != null && m.distanceTo(you) <= ON_PREP_BORYA
+            .filter(m -> m instanceof Enemy && !(m instanceof NeutralMob) && m.isAlive() && m.distanceTo(who) <= ON_PREP_BORYA && (alone || you != null && m.distanceTo(you) <= ON_PREP_BORYA)
                 && who.enemy().saw2(m) && Confidence.canManage(who, m))
             .min(Comparator.comparingDouble(m -> m.distanceToSqr(who))).orElse(null);
     }
@@ -358,6 +359,9 @@ public final class Fight implements Task {
         List<String> all = new ArrayList<>();
         if (who.mine().self().trainingNights(who)) {
             all.add("Этой ночью Боря хочет драться с монстрами вместе с игроком");
+        }
+        if (who.mine().self().alone(who)) {
+            all.add("Этой ночью Боря тренируется один: сам ищет монстров недалеко от дома, до рассвета");
         }
         Mob near = who.enemy().aim(who) != null ? who.enemy().aim(who) : who.enemy().nearest2(who, ON_PREP_BORYA);
         if (who.tasks().current() instanceof Fight fight && fight.goals2 != null) {

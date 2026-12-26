@@ -172,6 +172,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.entity.vehicle.boat.Boat;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntityType;
@@ -786,6 +787,12 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
     @Override
     public Vec3 getVehicleAttachmentPoint(Entity vehicle) {
         return vehicle instanceof Boat ? Player.DEFAULT_VEHICLE_ATTACHMENT : super.getVehicleAttachmentPoint(vehicle);
+    }
+
+    /** An empty boat picks up everybody who touches it; he would sit there and could not get out. */
+    @Override
+    protected boolean canRide(Entity vehicle) {
+        return super.canRide(vehicle) && (!(vehicle instanceof AbstractBoat boat) || boat.getControllingPassenger() instanceof Player);
     }
 
     // Vanilla repositions the rider after tick() and aligns the head with the hull.
@@ -2934,6 +2941,13 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
         McFriend.LOGGER.info("Боря: «Иди домой» — иду домой сам");
     }
 
+    /** He goes away from home on business of his own. */
+    public void leavesHome() {
+        this.homeAlongButton = false;
+        this.homeParted = false;
+        this.byHome = false;
+    }
+
     public boolean silentWithoutYouDat() {
         return this.byHome && this.level().getNearestPlayer(this, 24.0) == null;
     }
@@ -3048,7 +3062,8 @@ public class BoryaEntity extends WalkerEntity implements Faced, Speaks {
             && !this.byHome
             && !died
             && !this.onFootAfterDeaths
-            && !this.ownMine.inTrip()) {
+            && !this.ownMine.inTrip()
+            && !this.mine.self().alone(this)) {
             this.byHome = true;
             McFriend.LOGGER.info("Боря: освободился без тебя — буду у дома");
         }

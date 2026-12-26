@@ -93,6 +93,10 @@ public final class BoryaChat {
     /** He has been told not to chatter: till then he does not begin a talk himself. */
     private static int hushTo;
     private static final int HUSH_TICKS = 72000;
+    /** What he has said first, before the player has answered. */
+    private static final OwnWords own = new OwnWords();
+    /** The same for the line he is thinking about now, or nothing. */
+    private static String began = "";
 
     private record Heard(UUID player, String line) {
     }
@@ -152,6 +156,8 @@ public final class BoryaChat {
         quota.clear();
         activeTo = 0;
         spoken.clear();
+        own.clear();
+        began = "";
         hushTo = 0;
         photoNotBefore = 0;
         toldOff.clear();
@@ -173,6 +179,7 @@ public final class BoryaChat {
             steps = null;
         }
         asked.remove(who);
+        own.clear(who);
         met.remove(who);
         Interpreter.clear(who);
         Confirm.clear(who);
@@ -264,9 +271,10 @@ public final class BoryaChat {
         }
         MinecraftServer server = player.level().getServer();
         if (Rights.alone(server)) {
-            return active(player) || Wheel.waitAnswer(borya) || Confirm.now(player.getUUID(), server.getTickCount()) != null;
+            return active(player) || Wheel.waitAnswer(borya) || Confirm.now(player.getUUID(), server.getTickCount()) != null
+                || asks(player) && own.waits(player.getUUID(), server.getTickCount());
         }
-        return Confirm.answer(line) != null && (Confirm.now(player.getUUID(), server.getTickCount()) != null || Wheel.waitAnswer(borya) && hears(player, borya));
+        return (Confirm.answer(line) != null || Confirm.alone(line)) && (Confirm.now(player.getUUID(), server.getTickCount()) != null || Wheel.waitAnswer(borya) && hears(player, borya));
     }
 
     /** Whose request with several parts is not finished yet, or {@code null}. */
@@ -285,6 +293,9 @@ public final class BoryaChat {
         if (player == null) {
             history.add(line, said, event);
             return;
+        }
+        if (!line.isEmpty()) {
+            own.clear(player.getUUID());
         }
         String name = Rights.alone(player.level().getServer()) ? "" : player.getName().getString();
         BoryaEntity borya = Wheel.nearest2(player);
@@ -455,8 +466,8 @@ public final class BoryaChat {
             boolean mayStop = Rights.disturbs(player, borya) == null;
             Deeds.stop(player, borya, false);
             steps = mayStop ? null : steps;
-        } else if (words.equals(Confirm.YES) || words.equals(Confirm.NO)) {
-            confirmed(player, "", words.equals(Confirm.YES));
+        } else if (words.equals(Confirm.YES) || words.equals(Confirm.NO) || words.equals(Confirm.ALONE)) {
+            confirmed(player, "", words);
         } else if (words.equals(WHERE)) {
             Deeds.show(player, borya, "");
         } else if (Deeds.answers(player, borya).stream().anyMatch(answer -> answer.id().equals(words))) {
@@ -466,19 +477,36 @@ public final class BoryaChat {
         }
     }
 
-    /** @return {@code false} when he has not asked anything */
-    private static boolean confirmed(ServerPlayer player, String line, boolean yes) {
-        Confirm.Ask one = Confirm.now(player.getUUID(), player.level().getServer().getTickCount());
-        if (one == null) {
+    /** «Сходи сам» to his question about the mine: there the answers are the buttons of the wheel. */
+    private static boolean goesAlone(ServerPlayer player, BoryaEntity borya, String line) {
+        if (confirmed(player, line, Confirm.ALONE)) {
+            return true;
+        }
+        if (!borya.mine().waitAnswer()) {
             return false;
         }
+        cancel();
+        begin(player);
+        ServerPlayer other = Rights.disturbs(player, borya);
+        Deeds.Outcome outcome = other != null ? busy(player, borya, other) : Deeds.press(player, borya, Deed.ANSWER, Wheel.MINE_ALONE, "");
+        remember(player, line, outcome.said(), outcome.event());
+        return true;
+    }
+
+    /** @return {@code false} when he has not asked anything, or this is no answer to it */
+    private static boolean confirmed(ServerPlayer player, String line, String word) {
+        Confirm.Ask one = Confirm.now(player.getUUID(), player.level().getServer().getTickCount());
+        if (one == null || word.equals(Confirm.ALONE) && one.alone() == null) {
+            return false;
+        }
+        boolean yes = !word.equals(Confirm.NO);
         if (player.getUUID().equals(thinker)) {
             cancel();
         }
         begin(player);
         BoryaEntity borya = Wheel.nearest2(player);
         ServerPlayer other = yes && borya != null ? Rights.disturbs(player, borya) : null;
-        Deeds.Outcome outcome = other != null ? busy(player, borya, other) : MoreDeeds.answer(player, one, yes);
+        Deeds.Outcome outcome = other != null ? busy(player, borya, other) : MoreDeeds.answer(player, one, word);
         remember(player, line, outcome.said(), outcome.event());
         if (!yes || !outcome.done()) {
             giveUpSteps(player);
@@ -518,6 +546,7 @@ public final class BoryaChat {
                 case WHERE -> "Покажи где";
                 case Confirm.YES -> "Да";
                 case Confirm.NO -> "Нет";
+                case Confirm.ALONE -> "Сходи сам";
                 default -> word;
             }), word)).append(" ");
         }
@@ -531,10 +560,19 @@ public final class BoryaChat {
     /** He says himself how an errand has ended; the talk remembers it for the next question. */
     public static void report(ServerPlayer player, BoryaEntity borya, String said, String event) {
         speak(player, borya, said);
-        if (talked.contains(player.getUUID()) && !(said.isEmpty() && event.isEmpty())) {
+        boolean known = keeps(player);
+        if (known && !(said.isEmpty() && event.isEmpty())) {
             remember(player, "", said, event);
             begin(player);
         }
+        if (!said.isEmpty()) {
+            own.said(player.getUUID(), said, player.level().getServer().getTickCount(), known);
+        }
+    }
+
+    /** Whether the talk with this player is remembered: he has talked already, or may begin at any moment. */
+    private static boolean keeps(ServerPlayer player) {
+        return talked.contains(player.getUUID()) || asks(player);
     }
 
     /**
@@ -568,23 +606,26 @@ public final class BoryaChat {
             no.run();
             return Deeds.say(player, borya, "Ладно, не буду.", "Игрок отказался, ничего не сделано");
         });
-        if (talked.contains(player.getUUID())) {
+        boolean known = keeps(player);
+        if (known) {
             remember(player, "", asked.said(), asked.event());
             begin(player);
         }
+        own.said(player.getUUID(), question, player.level().getServer().getTickCount(), known);
         return true;
     }
 
-    /** He has asked with a ready line of his own: the player may answer «да» or «нет», and the model knows what he waits for. */
-    public static void waits(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes, Supplier<String> no) {
+    /** He has asked with a ready line of his own: the player may answer «да», «нет» or «сходи сам», and the model knows what he waits for. */
+    public static void waits(ServerPlayer player, BoryaEntity borya, String question, Supplier<String> yes, Supplier<String> no, Supplier<String> alone) {
         int now = player.level().getServer().getTickCount();
         if (!Settings.get().chat || Confirm.now(player.getUUID(), now) != null) {
             return;
         }
         Confirm.ask(new Confirm.Ask(player.getUUID(), question, () -> Deeds.say(player, borya, yes.get(), "Игрок согласился: " + question),
-            () -> Deeds.say(player, borya, no.get(), "Игрок отказался: " + question), now + Confirm.TICKS));
-        buttons(player, Confirm.YES, Confirm.NO);
-        if (talked.contains(player.getUUID())) {
+            () -> Deeds.say(player, borya, no.get(), "Игрок отказался: " + question),
+            () -> Deeds.say(player, borya, alone.get(), "Игрок отправил Борю одного: " + question), now + Confirm.TICKS));
+        buttons(player, Confirm.YES, Confirm.NO, Confirm.ALONE);
+        if (keeps(player)) {
             remember(player, "", "", "Боря спросил и ждёт ответа: " + question);
         }
     }
@@ -718,8 +759,11 @@ public final class BoryaChat {
             return;
         }
 
+        if (Confirm.alone(line) && goesAlone(player, borya, line)) {
+            return;
+        }
         Boolean yes = Confirm.answer(line);
-        if (yes != null && confirmed(player, line, yes)) {
+        if (yes != null && confirmed(player, line, yes ? Confirm.YES : Confirm.NO)) {
             return;
         }
 
@@ -745,6 +789,7 @@ public final class BoryaChat {
         }
 
         cancel();
+        answersHim(player);
         begin(player);
         learned = 0;
         moment = Moment.of(player);
@@ -753,6 +798,16 @@ public final class BoryaChat {
         } else {
             lookAround(player, borya, line, false);
         }
+    }
+
+    /** He has spoken first: his words go into the talk before the answer to them, or the model would not know what it is about. */
+    private static void answersHim(ServerPlayer player) {
+        List<OwnWords.Line> first = own.take(player.getUUID(), player.level().getServer().getTickCount());
+        String unknown = first.stream().filter(one -> !one.known()).map(OwnWords.Line::text).collect(Collectors.joining(" "));
+        if (!unknown.isEmpty()) {
+            remember(player, "", unknown, "Боря сам сказал это первым, игрок его ни о чём не спрашивал");
+        }
+        began = first.stream().map(OwnWords.Line::text).collect(Collectors.joining(" "));
     }
 
     private static void begin(ServerPlayer player) {
@@ -798,7 +853,8 @@ public final class BoryaChat {
         }
         recall(player, borya);
         history.into(messages, player.getUUID());
-        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + (goesOn ? "\n\n[Продолжение просьбы]\n" : "\n\n[Игрок говорит]\n") + line));
+        String first = goesOn || began.isEmpty() ? "" : "\n\n[Ты сам заговорил первым]\nТы только что сказал игроку: «" + began + "». Скорее всего, он отвечает на это.";
+        messages.add(new ChatApi.Message("user", "[Что сейчас вокруг]\n" + now + first + (goesOn ? "\n\n[Продолжение просьбы]\n" : "\n\n[Игрок говорит]\n") + line));
         ask(player, messages, reply -> answered(player, goesOn ? "" : line, messages, reply));
     }
 
@@ -995,6 +1051,7 @@ public final class BoryaChat {
                     String text = phrase.textFor(Interpreter.locale(player));
                     if (!text.isEmpty()) {
                         write(player, borya, text);
+                        own.said(player.getUUID(), text, world.getServer().getTickCount(), false);
                     }
                 }
             }

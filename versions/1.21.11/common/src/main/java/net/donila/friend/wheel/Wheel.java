@@ -1,5 +1,8 @@
 package net.donila.friend.wheel;
 
+import net.donila.friend.module.FriendModules;
+import net.donila.friend.task.AsksHimself;
+import net.donila.friend.task.TrainsAlone;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -93,6 +96,12 @@ public final class Wheel {
     public static final String NOT_CONDUCT = "не_провожу";
     public static final String MINE_I_WILL_GO = "шахта_пошли";
     public static final String MINE_NO = "шахта_нет";
+    public static final String MINE_ALONE = "шахта_сам";
+    public static final String TRAIN = "тренировка";
+    public static final String STOP_TRAIN = "тренировка_хватит";
+    public static final String OUT_OF_BOAT = "из_лодки";
+    /** For these he has to walk himself, so he gets out of the boat first. */
+    private static final Set<String> ON_FOOT = Set.of("домой", "не_ходи", "вести_домой", "дерево", "еды", "в_шахту", MINE_ALONE, TRAIN, HELP_BED, HELP_BEAST);
     public static final String GIVING_ORE = "отдай_руду";
     public static final String IN_MINE = "в_шахту";
     public static final String INTERACTION = "Действие…";
@@ -290,6 +299,13 @@ public final class Wheel {
             );
         }
 
+        if (FriendModules.inBoat(borya)) {
+            answer.add(new WheelShow.Answer(OUT_OF_BOAT, "Вылезай из лодки", true, ""));
+        }
+        if (borya.mine().self().alone(borya)) {
+            answer.add(new WheelShow.Answer(STOP_TRAIN, "Хватит тренироваться", true, ""));
+        }
+
         if (borya.isSleeping()) {
             String cannot = player.distanceTo(borya) > 4.0 ? "Подойди к нему" : wait;
             answer.add(new WheelShow.Answer("разбудить", "Разбудить Борю", cannot.isEmpty(), cannot, INTERACTION));
@@ -345,6 +361,8 @@ public final class Wheel {
         }
         if (borya.mine().waitAnswer()) {
             answer.add(new WheelShow.Answer("шахта_пошли", "Пошли", true, ""));
+            String cannotAlone = unable(borya);
+            answer.add(new WheelShow.Answer(MINE_ALONE, "Сходи сам", cannotAlone.isEmpty(), cannotAlone));
             answer.add(new WheelShow.Answer("шахта_нет", "Нет", true, ""));
         }
 
@@ -489,6 +507,10 @@ public final class Wheel {
         String cannotBeast = !OpenSkills.husbandry() ? "Открой навык «Звери»" : occupied;
         answer.add(new WheelShow.Answer(HELP_BED, "Поработай на грядках", cannotGardenBeds.isEmpty(), cannotGardenBeds, ASKED));
         answer.add(new WheelShow.Answer(HELP_BEAST, "Покорми зверей", cannotBeast.isEmpty(), cannotBeast, ASKED));
+        if (OpenSkills.fight() && !borya.mine().self().alone(borya)) {
+            String cannotTrain = !occupied.isEmpty() ? occupied : AsksHimself.cannotAlone(borya);
+            answer.add(new WheelShow.Answer(TRAIN, "Потренируйся сам", cannotTrain.isEmpty(), cannotTrain, ASKED));
+        }
     }
 
     private static void inMine(BoryaEntity borya, List<WheelShow.Answer> answer, String conduct, String wait) {
@@ -517,9 +539,12 @@ public final class Wheel {
 
     public static String inMineCannot(BoryaEntity borya) {
         String conduct = conduct(borya);
-        return !conduct.isEmpty()
-            ? conduct
-            : (
+        return !conduct.isEmpty() ? conduct : unable(borya);
+    }
+
+    /** Why he cannot go into a mine himself, apart from an answer he waits for. */
+    private static String unable(BoryaEntity borya) {
+        return (
                 borya.mine().locked()
                     ? "Сначала выйдите из шахты"
                     : (
@@ -865,8 +890,37 @@ public final class Wheel {
                 borya.life().bet.rests();
             }
             if (RecoveryModule.isChoice(answer.id())) return RecoveryModule.choice(player, borya, answer.id());
+            String button = answer.id().replaceFirst(":.*", "");
+            if (FriendModules.inBoat(borya) && ON_FOOT.contains(button) && !FriendModules.leavesBoat(borya, player.getVehicle() != borya.getVehicle())) {
+                borya.bubble().say2("Кругом вода! Причалим — сделаю.");
+                return true;
+            }
+            if (button.equals("иди") || button.equals("домой") || button.equals("не_ходи")) {
+                borya.mine().self().calledBack(borya);
+            }
             switch (answer.id()) {
+                case OUT_OF_BOAT:
+                    FriendModules.leavesBoat(borya, true);
+                    borya.bubble().say2("Вылезаю!");
+                    return true;
+                case TRAIN:
+                    borya.mine().self().goesAlone(borya, player);
+                    borya.bubble().say2(TrainsAlone.GOES);
+                    return true;
+                case STOP_TRAIN:
+                    borya.mine().self().calledBack(borya);
+                    borya.bubble().say2("Ладно, хватит на сегодня.");
+                    return true;
+                case MINE_ALONE:
+                    borya.mine().sentAlone(borya);
+                    McFriend.LOGGER.info("Боря: колесо — «Сходи сам»: в шахту один");
+                    return inMineBegan(player, borya, OwnMine.Goal.ALL, 0);
                 case "иди":
+                    if (player.getVehicle() == borya.getVehicle() || !FriendModules.inBoat(borya)) {
+                        FriendModules.mayBoard(borya);
+                    } else {
+                        FriendModules.leavesBoat(borya, true);
+                    }
                     if (borya.mine().cannotBehindByYou() && !OpenSkills.mine()) {
                         borya.said().forgets(Lines.MINE_NOT_USEFUL);
                         borya.grumbling2(Lines.MINE_NOT_USEFUL, Set.of(), player);

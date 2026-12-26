@@ -255,5 +255,6 @@ public class McFriendClient {
         Platform.get().client().afterEntities(CraftingTableGhost::render);
         PlacePicker.register();
         TapeMarks.register();
+        TabletScreen.register();
     }
 }

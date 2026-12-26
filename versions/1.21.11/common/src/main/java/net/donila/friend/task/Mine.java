@@ -121,6 +121,15 @@ public final class Mine {
         }
     }
 
+    /** «Сходи сам» instead of «Пошли»: he goes without the player and does not ask again for a while. */
+    public void sentAlone(BoryaEntity who) {
+        if (!this.self.sentAlone()) {
+            this.asked2 = false;
+            this.waitAnswer = false;
+            this.recentlyRefusal(who);
+        }
+    }
+
     public void keptQuiet(BoryaEntity who) {
         if (this.asked2) {
             boolean willSay = Remark.say2(who, Lines.MINE_NOT_TAKE, null);

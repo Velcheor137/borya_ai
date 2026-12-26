@@ -86,8 +86,13 @@ public final class Life {
     public final Angler angler = new Angler();
     public final Quest quest = new Quest();
     public final Traders traders = new Traders();
+    public final Repair repair = new Repair();
+    public final Labels labels = new Labels();
+    public final Supper supper = new Supper();
+    public final Bees bees = new Bees();
     private final List<Part> parts = List.of(this.places, this.rescue, this.tally, this.day, this.dreams, this.nature, this.pact, this.bet, this.gifts, this.room, this.friend,
-        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler, this.quest, this.traders, new Alarm(), new Chatter());
+        this.helps, new HouseLook(), new Finder(), new Signs(), this.arms, this.farm, this.angler, this.quest, this.traders, new Alarm(), new Chatter(),
+        this.repair, this.supper, this.labels, this.bees);
     /** What he has been asked to hide in his own chest. */
     public String stash;
     /** What he digs for the player, and the animals he looks for. */
@@ -95,6 +100,8 @@ public final class Life {
     public HuntOrder hunt;
     /** What he is to sell or to buy. */
     public TradeOrder trade;
+    /** The book he looks for at a librarian. */
+    public BookOrder book;
     /** What is to be taken into the chests of the home, and when he may try again. */
     public final Set<Item> haul = new LinkedHashSet<>();
     public long haulRest;
@@ -162,7 +169,7 @@ public final class Life {
     /** The same in any world. */
     static boolean free(BoryaEntity who) {
         Life life = who.life();
-        return who.tasks().withoutDoes() && who.errand() == null && who.clearing() == null && life.plan == null && life.craft == null && life.dig == null && life.hunt == null && (life.trade == null || life.trade.waits) && !who.isSleeping() && !who.perished()
+        return who.tasks().withoutDoes() && who.errand() == null && who.clearing() == null && life.plan == null && life.craft == null && life.dig == null && life.hunt == null && (life.book == null || !life.book.works()) && (life.trade == null || life.trade.waits) && !who.isSleeping() && !who.perished()
             && !who.inFaint() && !who.notToTalk() && !who.guidingHome() && !who.ownMine().inTrip() && !Foe.nearbyDangerous(who);
     }
 
@@ -183,6 +190,10 @@ public final class Life {
         line(lines, "", this.dig == null ? "" : "По просьбе игрока Боря копает: " + Recipes.name(this.dig.item) + ", есть " + DigsForYou.got(who, this.dig) + " из " + this.dig.number);
         line(lines, "", this.hunt == null ? "" : this.hunt.number == 0 ? "По просьбе игрока Боря ищет зверей" : "По просьбе игрока Боря охотится, добыл " + this.hunt.killed + " из " + this.hunt.number);
         line(lines, "", this.trade == null ? "" : "По просьбе игрока Боря " + (this.trade.sells ? "продаст: " + (this.trade.what.isEmpty() ? "лишний урожай" : this.trade.what) : "купит: " + this.trade.what) + (this.trade.waits ? ", когда рядом будут жители" : ""));
+        line(lines, "", this.book == null ? "" : this.book.words());
+        line(lines, "", this.supper.words(player.getUUID()));
+        int hole = this.repair.hole(world);
+        line(lines, "", hole == 0 ? "" : "Крипер сделал у дома дыру, Боря помнит, что там стояло, блоков " + hole);
         line(lines, "", this.traders.words());
         line(lines, "Уговор на бой до утра: ", this.pact.words());
         line(lines, "", this.bet.words(who, player));
@@ -277,6 +288,17 @@ public final class Life {
         }
     }
 
+    /** The player does not need the book any more: the lectern goes back to its place first. */
+    public void dropsBook() {
+        if (this.book != null && this.book.taken != null) {
+            this.book.ends = true;
+            this.book.paused = false;
+            this.book.found = null;
+        } else {
+            this.book = null;
+        }
+    }
+
     public void finished(Clearing work) {
         this.over(work.fill != null, work.dug);
         if (!work.was.isEmpty()) {
@@ -303,7 +325,7 @@ public final class Life {
 
     /** Blocks for the work he has now: neither for bridges nor for throwing away. */
     public boolean keeps(ItemStack stack) {
-        return this.trade != null && Trades.goods(this.trade, stack) || this.haul.contains(stack.getItem()) || this.farm.exists() && (Farming.seed(stack) || stack.is(Items.BONE_MEAL)) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
+        return this.trade != null && Trades.goods(this.trade, stack) || this.book != null && this.book.taken != null && stack.is(Items.LECTERN) || this.haul.contains(stack.getItem()) || this.farm.exists() && (Farming.seed(stack) || stack.is(Items.BONE_MEAL)) || this.dig != null && Recipes.id(stack).equals(this.dig.item) || this.waiting.contains(stack.getItem()) || this.craft != null && this.craft.reserved.contains(Recipes.id(stack))
             || this.plan != null && this.plan.cells.values().stream().anyMatch(state -> !state.isAir() && Blueprint.materials(state).contains(stack.getItem()));
     }
 
@@ -335,6 +357,9 @@ public final class Life {
         if (this.trade != null) {
             t.put("trade", this.trade.save());
         }
+        if (this.book != null) {
+            t.put("book", this.book.save());
+        }
         ListTag haul = new ListTag();
         this.haul.forEach(item -> haul.add(StringTag.valueOf(Recipes.id(new ItemStack(item)))));
         t.put("haul", haul);
@@ -365,6 +390,7 @@ public final class Life {
         this.stash = t.contains("stash") ? t.getStringOr("stash", "") : null;
         this.dig = t.contains("dig") ? DigOrder.load(t.getCompoundOrEmpty("dig")) : null;
         this.trade = t.contains("trade") ? TradeOrder.load(t.getCompoundOrEmpty("trade")) : null;
+        this.book = t.contains("book") ? BookOrder.load(t.getCompoundOrEmpty("book")) : null;
         this.haul.clear();
         ListTag haul = t.getListOrEmpty("haul");
         for (int i = 0; i < haul.size(); i++) {

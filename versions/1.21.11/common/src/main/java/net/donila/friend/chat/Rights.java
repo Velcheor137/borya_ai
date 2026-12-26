@@ -33,7 +33,7 @@ public final class Rights {
         Deed.SHOW_MEMORY, Deed.FORGET_TALK, Deed.ANSWER, Deed.CONFIRM, Deed.PLACE, Deed.DREAM, Deed.DREAM_DONE, Deed.BAN_WOOD, Deed.SAMPLE
     );
     private static final List<String> WORK_BUTTONS = List.of(
-        "иди", "домой", "вести_домой", "хватит_вести", "дерево", "еды", "в_шахту", "шахта_хватит", "шахта_отмена", "дрова_хватит", "дрова_не_надо", "грядки", "звери"
+        "иди", "домой", "вести_домой", "хватит_вести", "дерево", "еды", "в_шахту", "шахта_сам", "тренировка", "тренировка_хватит", "шахта_хватит", "шахта_отмена", "дрова_хватит", "дрова_не_надо", "грядки", "звери"
     );
 
     private Rights() {
@@ -72,6 +72,9 @@ public final class Rights {
         }
         if (borya.life().hunt != null) {
             return borya.life().hunt.whose;
+        }
+        if (borya.life().book != null && borya.life().book.works()) {
+            return borya.life().book.whose;
         }
         if (borya.life().trade != null && !borya.life().trade.waits) {
             return borya.life().trade.whose;

@@ -1,6 +1,8 @@
 package net.donila.friend.task;
 
+import java.util.UUID;
 import net.donila.friend.McFriend;
+import net.donila.friend.chat.BoryaChat;
 import net.donila.friend.chat.Notice;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
@@ -37,6 +39,10 @@ public final class AsksHimself {
     private boolean askedBrawl;
     private long nightsRequestWord = -1L;
     private long nightsBrawl = -1L;
+    /** The night he trains alone, who has sent him, and how many he had beaten before it. */
+    private long nightAlone = -1L;
+    private UUID sentBy;
+    private int killsBefore;
     static final int NOTIFY = 6;
     private int notify3;
     private String notify2 = "";
@@ -71,6 +77,10 @@ public final class AsksHimself {
         if (who.level() instanceof ServerLevel world3) {
             if (inPlaceInMine) {
                 this.dayInMine = day(world3);
+            }
+
+            if (this.nightAlone >= 0L) {
+                this.watchesAlone(who, world3);
             }
 
             if (Sleep.nights(world3)
@@ -147,14 +157,76 @@ public final class AsksHimself {
         this.askedBrawl = false;
     }
 
+    /** He was sent out this night: he looks for monsters near home without the player. */
+    public boolean alone(BoryaEntity who) {
+        return this.nightAlone >= 0L && who.level() instanceof ServerLevel world3 && Sleep.nights(world3) && this.nightAlone == day(world3);
+    }
+
+    /** Why he cannot be sent out to train now, or an empty string. */
+    public static String cannotAlone(BoryaEntity who) {
+        return !(who.level() instanceof ServerLevel world3) || !OtherWorld.top(world3) ? "Тут не обычный мир"
+            : !Sleep.nights(world3) ? "Дождись ночи"
+            : who.getTags().contains(Fight.WITHOUT_BRAWL) ? "Ему запретили драться"
+            : who.ownMine().inTrip() ? "Боря в шахте"
+            : unfit(who);
+    }
+
+    private static String unfit(BoryaEntity who) {
+        return Tiredness.tired(who) ? "Боря устал" : who.wounded() ? "Боря ранен" : who.meters().value("сытость") < 5.0 ? "Боря голодный" : "";
+    }
+
+    public void goesAlone(BoryaEntity who, Player by) {
+        if (who.level() instanceof ServerLevel world3) {
+            this.refusedNights();
+            this.askedBrawl = false;
+            this.wantsBrawl = false;
+            this.nightAlone = day(world3);
+            this.nightsBrawl = this.nightAlone;
+            this.sentBy = by.getUUID();
+            this.killsBefore = who.life().tally.kills;
+            who.life().pact.alone();
+            who.cancelGuideHome();
+            who.flip(Wheel.FOLLOWS, false);
+            who.stockBlock().release();
+            who.leavesHome();
+            McFriend.LOGGER.info("Боря: ушёл тренироваться один, до рассвета");
+        }
+    }
+
+    /** @return {@code false} when he was not out */
+    public boolean calledBack(BoryaEntity who) {
+        boolean was = this.alone(who);
+        this.nightAlone = -1L;
+        return was;
+    }
+
+    private void watchesAlone(BoryaEntity who, ServerLevel world3) {
+        boolean over = !this.alone(who);
+        String why = over ? "рассвело" : who.inFaint() || who.perished() ? "без сознания" : unfit(who);
+        if (why.isEmpty()) {
+            return;
+        }
+        this.nightAlone = -1L;
+        int beaten = Math.max(0, who.life().tally.kills - this.killsBefore);
+        McFriend.LOGGER.info("Боря: тренировка кончилась — {}, побил {}", why, beaten);
+        ServerPlayer you = this.sentBy == null ? null : world3.getServer().getPlayerList().getPlayer(this.sentBy);
+        if (you != null && !who.inFaint() && !who.perished() && !who.isSleeping()) {
+            String said = beaten > 0 ? "Я с тренировки! Побил монстров: " + beaten : over ? "Всю ночь искал монстров. Попрятались, видно, от меня." : "Всё, хватит с меня тренировки. Иду домой.";
+            BoryaChat.report(you, who, said, "Боря закончил ночную тренировку: " + why + ", побил монстров: " + beaten);
+        }
+        if (who.home().home() != null) {
+            who.home2();
+        }
+    }
+
     public boolean trainingNights(BoryaEntity who) {
-        return who.level() instanceof ServerLevel world3 && Sleep.nights(world3)
+        return !this.alone(who) && who.level() instanceof ServerLevel world3 && Sleep.nights(world3)
             && (this.nightsRequestWord >= 0L && this.nightsRequestWord == day(world3) || who.life().pact.attack());
     }
 
     /** He looks for a fight himself: a night of training, or it was agreed so. */
     boolean seeks(BoryaEntity who) {
-        return (who.life().pact.attack() || this.trainingNights(who)) && youNearby(who) != null;
+        return this.alone(who) || (who.life().pact.attack() || this.trainingNights(who)) && youNearby(who) != null;
     }
 
     void refusedNights() {
@@ -296,6 +368,15 @@ public final class AsksHimself {
         }
     }
 
+    /** The answer was «сходи сам»: the question is over, and he does not follow the player. */
+    boolean sentAlone() {
+        boolean waited = this.waitAnswerInMine();
+        if (waited) {
+            this.ended();
+        }
+        return waited;
+    }
+
     void keptQuiet(BoryaEntity who) {
         if (this.asked2) {
             boolean willSay = Remark.say2(who, Lines.MINE_DAY_NO, null);
@@ -345,6 +426,9 @@ public final class AsksHimself {
         tag.putBoolean("СамХочетДраться", this.wantsBrawl);
         tag.putLong("СамНочьПросьбы", this.nightsRequestWord);
         tag.putLong("СамНочьДраки", this.nightsBrawl);
+        tag.putLong("СамНочьОдин", this.nightAlone);
+        tag.putString("СамКтоПослал", this.sentBy == null ? "" : this.sentBy.toString());
+        tag.putInt("СамПобилДоЭтого", this.killsBefore);
     }
 
     void load(CompoundTag tag) {
@@ -355,6 +439,10 @@ public final class AsksHimself {
         this.wantsBrawl = tag.getBooleanOr("СамХочетДраться", false);
         this.nightsRequestWord = tag.contains("СамНочьПросьбы") ? tag.getLongOr("СамНочьПросьбы", 0L) : -1L;
         this.nightsBrawl = tag.contains("СамНочьДраки") ? tag.getLongOr("СамНочьДраки", 0L) : -1L;
+        this.nightAlone = tag.getLongOr("СамНочьОдин", -1L);
+        String by = tag.getStringOr("СамКтоПослал", "");
+        this.sentBy = by.isEmpty() ? null : UUID.fromString(by);
+        this.killsBefore = tag.getIntOr("СамПобилДоЭтого", 0);
         this.askedBrawl = false;
         this.asked2 = false;
         this.waitAnswer = false;

@@ -90,6 +90,37 @@ class OrdersTest {
     }
 
     @Test
+    void goByYourselfIsAThirdAnswer() {
+        for (String line : new String[] {"Сходи сам", "сам", "нет, иди сам", "Боря, потренируйся сам пожалуйста", "давай сам", "иди один без меня", "go by yourself", "你自己去吧"}) {
+            assertTrue(Confirm.alone(line), line);
+        }
+        for (String line : new String[] {"да", "нет", "не ходи сам", "я сам схожу", "сам ты кто", "сделай сам факелы", ""}) {
+            assertFalse(Confirm.alone(line), line);
+        }
+        assertNull(Confirm.answer("давай сам"), "not a plain «да»");
+        assertNull(new Confirm.Ask(YOU, "Точно?", () -> null, () -> null, 10).alone(), "to most questions it is no answer");
+    }
+
+    @Test
+    void whatHeSaidFirstIsKeptForAWhile() {
+        OwnWords own = new OwnWords();
+        assertTrue(own.take(YOU, 0).isEmpty());
+        for (int i = 0; i < 5; i++) {
+            own.said(YOU, "фраза " + i, 100 * i, i == 4);
+        }
+        assertTrue(own.waits(YOU, 400 + OwnWords.ANSWER));
+        assertFalse(own.waits(YOU, 401 + OwnWords.ANSWER), "too late for an answer without his name");
+        assertFalse(own.waits(new UUID(5L, 5L), 400), "said to somebody else");
+        List<OwnWords.Line> fresh = own.take(YOU, 300 + OwnWords.FRESH);
+        assertEquals(List.of("фраза 3", "фраза 4"), fresh.stream().map(OwnWords.Line::text).toList(), "old ones are gone");
+        assertTrue(fresh.get(1).known() && !fresh.get(0).known());
+        assertTrue(own.take(YOU, 400).isEmpty(), "told once");
+        own.said(YOU, "ещё", 500, false);
+        own.clear(YOU);
+        assertFalse(own.waits(YOU, 500));
+    }
+
+    @Test
     void theWardrobeUnderstandsWords() {
         assertEquals(Map.of(Looks.HAT, "cap", Looks.HAT_COLOR, "red"), Looks.of("красную кепку", false));
         assertEquals(Map.of(Looks.CLOTHES, "sweater", Looks.CLOTHES_COLOR, "light_blue"), Looks.of("голубой свитер", false));

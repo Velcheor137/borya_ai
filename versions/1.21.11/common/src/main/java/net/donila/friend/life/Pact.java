@@ -71,6 +71,13 @@ public final class Pact implements Part {
         return true;
     }
 
+    /** He goes out without the player: there is nobody to stay beside, and he goes there to fight. */
+    public void alone() {
+        this.near = false;
+        this.away = false;
+        this.attack = false;
+    }
+
     private void clear() {
         this.weapon = "";
         this.near = false;

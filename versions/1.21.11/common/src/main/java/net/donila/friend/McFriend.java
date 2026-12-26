@@ -176,6 +176,8 @@ public class McFriend {
         BoryaWindowServer.register();
         Assistant.register();
         TapeServer.register();
+        net.donila.friend.tablet.TabletServer.register();
+        net.donila.friend.life.Labels.register();
         net.donila.friend.skills.HomeSkillNetwork.register();
         Platform.get().network().s2c(BoryaBeds.TYPE, BoryaBeds.CODEC);
         Platform.get().network().s2c(TrackPayload.TYPE, TrackPayload.CODEC);

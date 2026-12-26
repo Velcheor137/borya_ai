@@ -36,6 +36,9 @@ permitir. A chave fica em texto simples em `config/mcfriend.json`: não comparti
 - lembrar lugares, seguir um acordo antes da luta, pescar com você, apostar;
 - trazer blocos dos arredores, procurar animais e caçar a seu pedido;
 - dizer por que recusou e qual habilidade melhorar;
+- conseguir com o bibliotecário o livro encantado escolhido na prancheta (tábuas, pena, papel);
+- etiquetar baús, construir um quiosque e chamar para o jantar, cuidar das abelhas, fechar o buraco de um creeper;
+- ir sozinho à mina ou treinar sozinho à noite, se você responder “vai sozinho” ao convite dele;
 - por conta própria: recolher suas coisas depois da sua morte, inspecionar a casa, contar o dia, dar presentes, cuidar da própria fazenda, ir pescar.
 
 Ele espera um "да" (sim) antes de um trabalho grande e antes do que não dá para desfazer.

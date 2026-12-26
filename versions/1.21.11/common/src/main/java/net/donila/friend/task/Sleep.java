@@ -239,7 +239,7 @@ public final class Sleep implements Task {
         if (!who.mine().locked() && !who.behindMeFar()) {
             boolean behindMe = who.switched("ходить за мной");
             if (!Tiredness.rested(who) && (!Tiredness.tired(who) || behindMe)) {
-                return !maySleep(world3) ? false : nights(world3) && !behindMe && !who.mine().self().trainingNights(who) || youLayDown(world3, who);
+                return !maySleep(world3) ? false : nights(world3) && !behindMe && !who.mine().self().trainingNights(who) && !who.mine().self().alone(who) || youLayDown(world3, who);
             } else {
                 return true;
             }
@@ -268,7 +268,7 @@ public final class Sleep implements Task {
             }
 
             boolean behindMe = who.switched("ходить за мной");
-            return nights(world3) && !behindMe && (!who.mine().self().trainingNights(who) || Tiredness.tired(who)) || youLayDown(world3, who);
+            return nights(world3) && !behindMe && (!who.mine().self().trainingNights(who) && !who.mine().self().alone(who) || Tiredness.tired(who)) || youLayDown(world3, who);
         } else {
             return bedInMine(world3, who) != null || maySleep(world3) && youLayDown(world3, who);
         }

@@ -100,6 +100,7 @@ public final class SortsChests implements Task {
     private void ends(BoryaEntity who) {
         ServerPlayer you = who.level().getServer().getPlayerList().getPlayer(who.life().sorts);
         who.life().sorts = null;
+        who.life().labels.again();
         int missed = this.all.size() - this.seen.size();
         McFriend.LOGGER.info("Боря: сундуки — разобрал {} из {}", this.seen.size(), this.all.size());
         if (you == null) {

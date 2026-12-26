@@ -1,5 +1,6 @@
 package net.donila.friend.chat;
 
+import net.donila.friend.module.FriendModules;
 import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,13 +68,20 @@ final class Deeds {
     private static final List<Deed> NAMED_ABSENT = List.of(Deed.HOME, Deed.GUIDE, Deed.MINE);
     /** Buttons that answer a question Borya has asked. */
     static final List<String> ANSWERS = List.of(
-        "дом_да", "дом_времянка", "шахта_факелы_дам", "шахта_факелы_нет", "шахта_пошли", "шахта_нет", "провожу", "не_провожу",
+        "дом_да", "дом_времянка", "шахта_факелы_дам", "шахта_факелы_нет", "шахта_пошли", "шахта_сам", "шахта_нет", "провожу", "не_провожу",
         "снаряжение_пока", "еда_нет", "верстак_покажу", "верстак_где_хочешь", "дрова_руками", "дрова_можно", "дрова_нельзя", "дрова_отдай", "дрова_пусть",
         "pingwheel_ore_yes", "pingwheel_ore_no", "это_тебе"
     );
 
     private static final String TALKS = "Из прошлых разговоров: ";
     private static final Set<Deed> WORDLESS = EnumSet.of(Deed.TALK, Deed.BYE, Deed.SHOW, Deed.GESTURE, Deed.SHOW_MEMORY, Deed.LOOK, Deed.GAME, Deed.NEXT);
+
+    /** For these he has to walk himself, so he gets out of the boat first. */
+    private static final Set<Deed> ON_FOOT = EnumSet.of(Deed.HOME, Deed.GUIDE, Deed.WOOD, Deed.FOOD, Deed.MINE, Deed.TRAIN, Deed.GARDEN, Deed.ANIMALS, Deed.GATHER, Deed.TAKE, Deed.COME, Deed.WAIT,
+        Deed.GO_THERE, Deed.TO_CHEST, Deed.PLANT, Deed.LEAD_TO, Deed.FISH, Deed.DIG, Deed.FIND_ANIMALS, Deed.HUNT, Deed.MAKE, Deed.SORT, Deed.STASH, Deed.CHECK_CHEST, Deed.FARM, Deed.REPAIR,
+        Deed.SUPPER, Deed.BEES, Deed.LABEL, Deed.SELL, Deed.BUY, Deed.FIND_BOOK);
+    /** After these he does not go on training alone. */
+    private static final Set<Deed> BACK = EnumSet.of(Deed.COME, Deed.WAIT, Deed.REST);
 
     /** What is being done now, for the list of refusals. */
     private static Deed doing = Deed.TALK;
@@ -131,7 +139,9 @@ final class Deeds {
             case LEAD_TO, FORGET_PLACE -> borya.life().places.all().isEmpty() ? "ни одного места он ещё не запомнил" : "";
             case DREAM_DONE -> borya.life().dreams.words().isEmpty() ? "мечты ты ему ещё не рассказывал" : "";
             case FARM -> Farm.able() ? "" : "для своей фермы нужны навыки огорода и каменная мотыга, клавиша K";
-            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null && borya.life().trade == null && borya.life().sorts == null && borya.life().haul.isEmpty() ? "поручения сейчас нет" : "";
+            case STOP_ERRAND -> borya.errand() == null && !borya.life().fishes && borya.life().dig == null && borya.life().hunt == null && borya.life().trade == null && borya.life().book == null && !borya.life().supper.busy() && borya.life().sorts == null && borya.life().haul.isEmpty() && !borya.mine().self().alone(borya) ? "поручения сейчас нет" : "";
+            case REPAIR -> borya.life().repair.hole((ServerLevel)borya.level()) == 0 ? "взорванного у дома он не помнит" : "";
+            case LABEL, SUPPER, BEES -> borya.home().home() == null ? "дома пока нет: скажи «тут наш дом» там, где живёшь" : "";
             case SORT -> borya.home().home() == null ? "дома пока нет: скажи «тут наш дом» там, где живёшь" : HomeChests.all(borya, (ServerLevel)borya.level()).isEmpty() ? "дома нет сундуков, поставь хотя бы один" : "";
             case EMPTY_HAND -> borya.getMainHandItem().isEmpty() ? "в лапе ничего нет" : "";
             case STASH, CHECK_CHEST -> OwnChests.of((ServerLevel)borya.level()).all().isEmpty() ? "личного сундука у него нет: посмотри на сундук и скажи «это твой сундук»" : "";
@@ -191,7 +201,10 @@ final class Deeds {
         }
         Confirm.Ask asked = Confirm.now(player.getUUID(), player.level().getServer().getTickCount());
         if (asked != null) {
-            lines.add("Боря спросил и ждёт «да» или «нет» (подтвердить): " + asked.question());
+            lines.add("Боря спросил и ждёт " + (asked.alone() == null ? "«да» или «нет»" : "«да», «нет» или «сам» — сходить без игрока") + " (подтвердить): " + asked.question());
+        }
+        if (FriendModules.inBoat(borya)) {
+            lines.add("Боря сидит в лодке" + (player.getVehicle() == borya.getVehicle() ? " вместе с игроком." : ", игрока в ней нет."));
         }
         String refused = borya.refusals().words(borya.level().getGameTime());
         if (!refused.isEmpty()) {
@@ -255,6 +268,13 @@ final class Deeds {
             return denied.equals(Rights.FOR_ANOTHER) && other != null ? BoryaChat.busy(player, borya, other)
                 : refuse(player, borya, denied.equals(Rights.HOST_DECIDES) ? "Это пусть хозяин мира решает." : "Не могу, я сейчас с другим иду.", "Не сделано: " + denied);
         }
+        boolean together = player.getVehicle() == borya.getVehicle();
+        if (FriendModules.inBoat(borya) && ON_FOOT.contains(deed) && !(together && deed == Deed.COME) && !FriendModules.leavesBoat(borya, !together)) {
+            return refuse(player, borya, "Кругом вода! Причалим — сделаю.", "Не сделано: Боря в лодке, берега рядом нет");
+        }
+        if (BACK.contains(deed)) {
+            borya.mine().self().calledBack(borya);
+        }
         switch (deed) {
             case AREA, WEAR, TAKE_OFF, HOLD, EMPTY_HAND, LOOKS, SETTING, SKILL, BED, CONFIRM:
                 return MoreDeeds.perform(player, borya, deed, reply, moment);
@@ -266,6 +286,8 @@ final class Deeds {
                 return CraftDeeds.perform(player, borya, deed, reply, moment);
             case CHECK_CHEST, SORT, FARM, DIG, FIND_ANIMALS, HUNT:
                 return WorkDeeds.perform(player, borya, deed, reply, moment);
+            case FIND_BOOK, LABEL, REPAIR, SUPPER, BEES:
+                return HomeDeeds.perform(player, borya, deed, reply, moment);
             case SELL, BUY:
                 return TradeDeeds.perform(player, borya, deed, reply);
             case OTHER_WORLD:
@@ -576,7 +598,7 @@ final class Deeds {
         return borya.bubble().accepted() != before ? new Outcome(borya.bubble().lastAccepted(), event) : say(player, borya, spoken(reply, "Сейчас схожу."), event);
     }
 
-    private static Outcome press(ServerPlayer player, BoryaEntity borya, Deed deed, String id, String words) {
+    static Outcome press(ServerPlayer player, BoryaEntity borya, Deed deed, String id, String words) {
         int before = borya.bubble().accepted();
         boolean pressed = Wheel.choice(player, borya, id, null);
         boolean spoke = borya.bubble().accepted() != before;
@@ -731,6 +753,10 @@ final class Deeds {
             return Deed.STOP_ERRAND.event;
         }
         borya.life().chores.clear();
+        if (borya.mine().self().calledBack(borya)) {
+            BoryaChat.speak(player, borya, "Ладно, хватит на сегодня.");
+            return Deed.STOP_TRAIN.event;
+        }
         if (WorkDeeds.stops(borya)) {
             BoryaChat.speak(player, borya, "Ладно, бросил. Что добыл — у меня.");
             return Deed.STOP_ERRAND.event;
@@ -879,6 +905,9 @@ final class Deeds {
             case STOP_GUIDE -> "он никуда не ведёт";
             case STOP_WOOD -> "он сейчас не рубит";
             case STOP_MINE -> "он сейчас не в шахте";
+            case TRAIN -> "навык боя не открыт, он открывается в окне навыков (клавиша K)";
+            case STOP_TRAIN -> "он сейчас не тренируется";
+            case LEAVE_BOAT -> "он не в лодке";
             case MINE -> "сам ходить в шахту он ещё не научился, это открывается в окне навыков (клавиша K)";
             case OUR_HOME -> "это место уже дом, или тут не обычный мир";
             case GIVE_ORE -> "руду он отдаёт только в шахте";

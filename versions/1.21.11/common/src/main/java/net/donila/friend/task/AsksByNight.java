@@ -131,6 +131,13 @@ public final class AsksByNight implements Task {
             }, () -> {
                 who.mine().self().refusedNights();
                 return "Ладно, в другой раз.";
+            }, () -> {
+                String cannot = AsksHimself.cannotAlone(who);
+                if (!cannot.isEmpty()) {
+                    return "Сам я сейчас не гожусь, давай в другой раз.";
+                }
+                who.mine().self().goesAlone(who, player);
+                return TrainsAlone.GOES;
             });
         }
     }
