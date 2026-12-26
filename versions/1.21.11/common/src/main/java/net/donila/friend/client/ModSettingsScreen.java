@@ -14,6 +14,8 @@ import net.donila.friend.settings.HitReactions;
 import net.donila.friend.settings.IntegrationOptions;
 import net.donila.friend.settings.Onboarding;
 import net.donila.friend.settings.Secrets;
+import net.donila.friend.voice.Ears;
+import net.donila.friend.voice.ModelFiles;
 import net.donila.friend.voice.Voice;
 import net.donila.friend.voice.VoiceModel;
 import net.minecraft.client.Minecraft;
@@ -213,7 +215,10 @@ public final class ModSettingsScreen extends Screen {
             BoryaPreferences::goals, BoryaPreferences::toggleGoals);
         voiceButton = Button.builder(voiceLine(), button -> {
             BoryaPreferences.toggleVoice();
-            if (BoryaPreferences.voice() && Voice.possible()) VoiceModel.again();
+            if (BoryaPreferences.voice() && Voice.possible()) {
+                VoiceModel.again();
+                Ears.again();
+            }
         }).bounds(x, y, w, 20).tooltip(Tooltip.create(Component.translatable("mcfriend.settings.behavior.voice.hint"))).build();
         addRenderableWidget(voiceButton);
         y += row;
@@ -635,9 +640,10 @@ public final class ModSettingsScreen extends Screen {
     private static Component voiceLine() {
         Component name = Component.translatable("mcfriend.settings.behavior.voice");
         if (!BoryaPreferences.voice()) return Component.translatable("mcfriend.settings.line", name, onOff(false));
+        boolean ears = VoiceModel.state() == ModelFiles.State.READY && Ears.state() != ModelFiles.State.NONE;
         Component state = !Voice.possible() ? Component.translatable("mcfriend.settings.behavior.voice.nomod")
-            : !AiSettings.hears() ? Component.translatable("mcfriend.settings.behavior.voice.model") : switch (VoiceModel.state()) {
-            case FETCHES -> Component.translatable("mcfriend.settings.behavior.voice.fetches", VoiceModel.percent());
+            : !AiSettings.hears() && Ears.state() == ModelFiles.State.NONE ? Component.translatable("mcfriend.settings.behavior.voice.model") : switch (ears ? Ears.state() : VoiceModel.state()) {
+            case FETCHES -> Component.translatable("mcfriend.settings.behavior.voice.fetches", ears ? Ears.percent() : VoiceModel.percent());
             case FAILED -> Component.translatable("mcfriend.settings.behavior.voice.failed");
             default -> onOff(true);
         };

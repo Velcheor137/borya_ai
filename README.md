@@ -45,7 +45,8 @@ whichever you like: the mod finds out by itself which one is there. Then open th
 
 - Stand within 24 blocks of him and call him by name: “Боря, что ты делаешь?”. What he has made out appears in the chat in grey. He is not listening while he speaks.
 - He answers aloud only what you have asked aloud. Everything else he says stays in the chat.
-- **Everything you say near him goes to DeepSeek** to be turned into text, so it works only with a DeepSeek key. By their price list it costs about $0.12 for an hour of speech.
+- **Russian is recognized on your computer**, when the game is in Russian. The recognizer is downloaded once, about 230 MB, and your voice is not sent anywhere. It works with any model that answers him.
+- **In the other languages, and until the recognizer is downloaded, everything you say near him goes to DeepSeek** to be turned into text, so a DeepSeek key is needed. By their price list it costs about $0.12 for an hour of speech.
   Only the voice of the host is sent, never the voices of friends. The mod tells you about it before the first phrase is sent.
 - The sound comes from Borya himself and is heard up to 32 blocks away, quieter with distance. His voice has its own volume slider in the voice mod.
 - The voice is downloaded the first time you turn it on, about 145 MB. After that it runs on your computer, offline.
@@ -204,7 +205,8 @@ described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (both in Russian). G
 ## Authors and license
 
 Borya was created by **DoNila** ([the mod's channel](https://t.me/mcfriend_borya)), who holds the rights, see [LICENSE](LICENSE).
-The voice: the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) engine (Apache-2.0) and the [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) model (OpenRAIL-M).
+The voice: the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) engine (Apache-2.0) the [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) model (OpenRAIL-M)
+and the [GigaAM v3](https://github.com/salute-developers/GigaAM) model for Russian speech (MIT).
 The author allowed the community to extend and port the mod on one condition: **do not make money from it**. The basis is in
 [`docs/AUTHOR_PERMISSION.md`](docs/AUTHOR_PERMISSION.md). So the mod is free, with no ads and no paid access.
 

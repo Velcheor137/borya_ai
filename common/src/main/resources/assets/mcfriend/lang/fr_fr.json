@@ -187,7 +187,7 @@
   "mcfriend.settings.behavior.goals": "Rappeler le but",
   "mcfriend.settings.behavior.goals.hint": "Borya rappelle la suite de la partie : le fer, le Nether, le dragon. Une fois par jour au plus. Désactivé, il ne répond que si tu demandes.",
   "mcfriend.settings.behavior.voice": "Parler à voix haute",
-  "mcfriend.settings.behavior.voice.hint": "Borya t’entend avec Simple Voice Chat ou Plasmo Voice, selon celui qui est installé, et répond à voix haute quand tu lui parles. Appelle-le par son nom. Pour comprendre les mots, tout ce que tu dis près de Borya est envoyé à DeepSeek. Sa voix se télécharge à la première activation, environ 145 Mo.",
+  "mcfriend.settings.behavior.voice.hint": "Borya t’entend avec Simple Voice Chat ou Plasmo Voice, selon celui qui est installé, et répond à voix haute quand tu lui parles. Appelle-le par son nom. Pour comprendre les mots, tout ce que tu dis près de Borya est envoyé à DeepSeek ; seul le russe est reconnu sur ton ordinateur. Sa voix se télécharge à la première activation, environ 145 Mo, et pour le russe environ 230 Mo de plus.",
   "mcfriend.settings.behavior.voice.nomod": "il faut un mod de chat vocal",
   "mcfriend.settings.behavior.voice.model": "il faut DeepSeek",
   "mcfriend.settings.behavior.voice.fetches": "téléchargement, %s%%",

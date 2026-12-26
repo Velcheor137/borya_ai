@@ -217,7 +217,7 @@
   "mcfriend.settings.behavior.goals": "Напоминать о цели",
   "mcfriend.settings.behavior.goals.hint": "Боря сам напоминает, что дальше в игре: железо, Ад, дракон. Не чаще раза в день. Если выключить, ответит, только когда спросишь.",
   "mcfriend.settings.behavior.voice": "Разговор голосом",
-  "mcfriend.settings.behavior.voice.hint": "Боря слышит тебя через Simple Voice Chat или Plasmo Voice, какой из них установлен, и на вопрос голосом отвечает вслух. Позови его по имени. Чтобы разобрать слова, всё, что ты говоришь рядом с Борей, уходит в DeepSeek. При первом включении скачается его голос, около 145 МБ.",
+  "mcfriend.settings.behavior.voice.hint": "Боря слышит тебя через Simple Voice Chat или Plasmo Voice, какой из них установлен, и на вопрос голосом отвечает вслух. Позови его по имени. Русскую речь он разбирает прямо на твоём компьютере. На других языках и пока распознавание не скачалось, сказанное рядом с Борей уходит в DeepSeek. При первом включении скачаются голос, около 145 МБ, и распознавание, около 230 МБ.",
   "mcfriend.settings.behavior.voice.nomod": "нужен голосовой мод",
   "mcfriend.settings.behavior.voice.model": "нужен DeepSeek",
   "mcfriend.settings.behavior.voice.fetches": "скачиваю, %s%%",

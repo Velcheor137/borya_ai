@@ -187,7 +187,7 @@
   "mcfriend.settings.behavior.goals": "Lembrar o objetivo",
   "mcfriend.settings.behavior.goals.hint": "O Borya lembra o que vem a seguir no jogo: ferro, Nether, dragão. No máximo uma vez por dia. Desligado, só responde se perguntares.",
   "mcfriend.settings.behavior.voice": "Conversar por voz",
-  "mcfriend.settings.behavior.voice.hint": "O Borya ouve-te pelo Simple Voice Chat ou pelo Plasmo Voice, o que estiver instalado, e responde em voz alta quando perguntas em voz alta. Chama-o pelo nome. Para perceber as palavras, tudo o que dizes perto do Borya é enviado ao DeepSeek. A voz dele é transferida na primeira ativação, cerca de 145 MB.",
+  "mcfriend.settings.behavior.voice.hint": "O Borya ouve-te pelo Simple Voice Chat ou pelo Plasmo Voice, o que estiver instalado, e responde em voz alta quando perguntas em voz alta. Chama-o pelo nome. Para perceber as palavras, tudo o que dizes perto do Borya é enviado ao DeepSeek; só o russo é reconhecido no teu computador. A voz dele é transferida na primeira ativação, cerca de 145 MB, e para o russo mais uns 230 MB.",
   "mcfriend.settings.behavior.voice.nomod": "precisa de um mod de voz",
   "mcfriend.settings.behavior.voice.model": "precisa do DeepSeek",
   "mcfriend.settings.behavior.voice.fetches": "a transferir, %s%%",

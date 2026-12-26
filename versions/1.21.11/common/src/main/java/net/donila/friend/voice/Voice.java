@@ -1,5 +1,6 @@
 package net.donila.friend.voice;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -33,7 +34,16 @@ public final class Voice {
         return thread;
     }, new ThreadPoolExecutor.DiscardOldestPolicy());
 
+    /** A shorter piece is said together with the next one, a longer one is cut at a comma. */
+    private static final int SHORT = 15;
+    private static final int LONG = 80;
+    /** The first piece is waited for, so it is cut sooner. */
+    private static final int FIRST = 45;
+    /** Between two pieces, in milliseconds. */
+    private static final long BREATH = 120L;
+
     private static volatile long speaksTo;
+    private static boolean loads;
 
     private Voice() {
     }
@@ -63,17 +73,65 @@ public final class Voice {
             return;
         }
         MOUTH.execute(() -> {
-            short[] sound = VoiceModel.sound(words, language);
-            if (sound.length == 0) {
-                return;
-            }
-            world.getServer().execute(() -> play(borya, sound));
             try {
-                Thread.sleep(sound.length * 1000L / RATE);
+                long began = System.currentTimeMillis();
+                long until = 0L;
+                for (String piece : pieces(words)) {
+                    short[] sound = VoiceModel.sound(piece, language, until - System.currentTimeMillis());
+                    if (sound.length == 0) {
+                        return;
+                    }
+                    if (until == 0L) {
+                        McFriend.LOGGER.info("Голос: заговорил через {} мс", System.currentTimeMillis() - began);
+                    }
+                    Thread.sleep(Math.max(until - System.currentTimeMillis(), 0L));
+                    world.getServer().execute(() -> play(borya, sound));
+                    until = System.currentTimeMillis() + sound.length * 1000L / RATE + BREATH;
+                }
+                Thread.sleep(Math.max(until - System.currentTimeMillis(), 0L));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
         });
+    }
+
+    /** Gets the voice ready ahead of the first line. Called often. */
+    public static void want() {
+        VoiceModel.want();
+        if (VoiceModel.ready() && !loads) {
+            loads = true;
+            MOUTH.execute(VoiceModel::load);
+        }
+    }
+
+    /** The line by sentences: the first one sounds while the next ones are being made. */
+    static List<String> pieces(String words) {
+        List<String> pieces = new ArrayList<>();
+        String waits = "";
+        for (String sentence : words.split("(?<=[.!?…])\\s+")) {
+            String rest = waits.isEmpty() ? sentence : waits + " " + sentence;
+            waits = "";
+            for (int most = pieces.isEmpty() ? FIRST : LONG; rest.length() > most; most = LONG) {
+                int comma = Math.max(rest.lastIndexOf(", ", most), rest.lastIndexOf(" — ", most));
+                if (comma < SHORT) {
+                    if (most == LONG) {
+                        break;
+                    }
+                    continue;
+                }
+                pieces.add(rest.substring(0, comma + 1).strip());
+                rest = rest.substring(comma + 1).strip();
+            }
+            if (rest.length() < SHORT) {
+                waits = rest;
+            } else {
+                pieces.add(rest);
+            }
+        }
+        if (!waits.isEmpty()) {
+            pieces.add(waits);
+        }
+        return pieces;
     }
 
     private static void play(BoryaEntity borya, short[] sound) {

@@ -217,7 +217,7 @@
   "mcfriend.settings.behavior.goals": "Remind of the goal",
   "mcfriend.settings.behavior.goals.hint": "Borya reminds you what comes next in the game: iron, the Nether, the dragon. At most once a day. When off, he answers only if you ask.",
   "mcfriend.settings.behavior.voice": "Talk by voice",
-  "mcfriend.settings.behavior.voice.hint": "Borya hears you through Simple Voice Chat or Plasmo Voice, whichever is installed, and answers aloud when you ask aloud. Call him by name. To make out the words, everything you say near Borya is sent to DeepSeek. His voice is downloaded the first time you turn this on, about 145 MB.",
+  "mcfriend.settings.behavior.voice.hint": "Borya hears you through Simple Voice Chat or Plasmo Voice, whichever is installed, and answers aloud when you ask aloud. Call him by name. To make out the words, everything you say near Borya is sent to DeepSeek; only Russian is recognized on your computer. His voice is downloaded the first time you turn this on, about 145 MB, and for Russian about 230 MB more.",
   "mcfriend.settings.behavior.voice.nomod": "needs a voice chat mod",
   "mcfriend.settings.behavior.voice.model": "needs DeepSeek",
   "mcfriend.settings.behavior.voice.fetches": "downloading, %s%%",

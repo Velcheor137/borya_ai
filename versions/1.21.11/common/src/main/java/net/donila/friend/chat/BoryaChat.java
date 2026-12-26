@@ -27,7 +27,9 @@ import net.donila.friend.settings.AiSettings;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.task.Foe;
 import net.donila.friend.wheel.Wheel;
+import net.donila.friend.voice.Ears;
 import net.donila.friend.voice.Hearing;
+import net.donila.friend.voice.ModelFiles;
 import net.donila.friend.voice.Voice;
 import net.donila.friend.wheel.WheelShow;
 import net.minecraft.ChatFormatting;
@@ -39,6 +41,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
@@ -226,6 +230,13 @@ public final class BoryaChat {
             server.getPlayerList().getPlayers().forEach(BoryaChat::remindAndAsk);
             goOn(server);
             Hearing.open(server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).map(ServerPlayer::getUUID).findFirst().orElse(null));
+            if (Hearing.sounds()) {
+                server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).findFirst().ifPresent(BoryaChat::getsReady);
+            }
+        }
+        short[] guess = Hearing.guess(System.currentTimeMillis());
+        if (guess != null && server.getPlayerList().getPlayers().stream().filter(BoryaChat::listensTo).anyMatch(BoryaChat::ownEars)) {
+            Ears.words(guess);
         }
         short[] phrase = Hearing.take(System.currentTimeMillis());
         if (phrase != null) {
@@ -268,25 +279,53 @@ public final class BoryaChat {
 
     /** His ears are open only for the host beside him, and only when the words can be made out. */
     private static boolean listensTo(ServerPlayer player) {
-        if (!Settings.get().voice || !Settings.get().chat || !AiSettings.hears() || !Rights.host(player) || !AI_OK.equals(status())) {
+        if (!Settings.get().voice || !Settings.get().chat || !Rights.host(player) || !AI_OK.equals(status()) || !AiSettings.hears() && !Ears.knows(Interpreter.locale(player))) {
             return false;
         }
         BoryaEntity borya = Wheel.nearest2(player);
         return borya != null && hears(player, borya) && silent(borya).isEmpty();
     }
 
+    /** The voice and the ears are fetched and loaded as soon as the player speaks near him. */
+    private static void getsReady(ServerPlayer player) {
+        Voice.want();
+        if (Ears.knows(Interpreter.locale(player))) {
+            boolean had = Ears.state() != ModelFiles.State.NONE;
+            Ears.want();
+            if (!had && Ears.state() == ModelFiles.State.FETCHES) {
+                tell(player, "Скачиваю Боре распознавание речи, около 230 МБ, один раз. Потом он будет понимать тебя быстрее, и твой голос не будет уходить в интернет.");
+            }
+        }
+    }
+
+    /** The words are made out on this computer. */
+    private static boolean ownEars(ServerPlayer player) {
+        return Ears.ready() && Ears.knows(Interpreter.locale(player));
+    }
+
+    private static CompletableFuture<String> words(ServerPlayer player, short[] phrase) {
+        if (!ownEars(player)) {
+            return SpeechApi.words(AiSettings.apiKey(), Hearing.wav(phrase));
+        }
+        return Ears.words(phrase);
+    }
+
     private static void understand(ServerPlayer player, short[] phrase) {
+        if (!ownEars(player) && !AiSettings.hears()) {
+            // The ears are not here yet, and there is nobody else to ask.
+            return;
+        }
         Settings settings = Settings.get();
-        if (!settings.voiceTold) {
+        if (!settings.voiceTold && !ownEars(player)) {
             settings.voiceTold = true;
             settings.save();
-            tell(player, "Боря слышит твой голос, когда ты рядом. Чтобы разобрать слова, сказанное уходит в DeepSeek. Выключить: Настройки Бори → Поведение → Разговор голосом. Эту фразу я никуда не отправил, скажи её ещё раз.");
+            tell(player, "Боря слышит твой голос, когда ты рядом. Чтобы разобрать слова, сказанное уходит в DeepSeek" + (Ears.state() == ModelFiles.State.FETCHES ? ", пока не скачается распознавание" : "") + ". Выключить: Настройки Бори → Поведение → Разговор голосом. Эту фразу я никуда не отправил, скажи её ещё раз.");
             return;
         }
         MinecraftServer server = player.level().getServer();
         UUID who = player.getUUID();
         long began = System.currentTimeMillis();
-        SpeechApi.words(AiSettings.apiKey(), Hearing.wav(phrase)).whenComplete((words, error) -> server.execute(() -> {
+        words(player, phrase).whenComplete((words, error) -> server.execute(() -> {
             ServerPlayer you = server.getPlayerList().getPlayer(who);
             if (you == null) {
                 return;
@@ -820,6 +859,10 @@ public final class BoryaChat {
 
         cancel();
         begin(player);
+        if (aloud) {
+            // At once, while he thinks: the player knows he has been heard.
+            borya.level().playSound(null, borya.getX(), borya.getY(), borya.getZ(), SoundEvents.CAT_PURREOW, SoundSource.NEUTRAL, 0.7F, 1.1F + borya.getRandom().nextFloat() * 0.2F);
+        }
         voiced = aloud;
         learned = 0;
         moment = Moment.of(player);
